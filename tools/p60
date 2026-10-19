@@ -853,7 +853,7 @@ cmd_init() {
   local carpetas=(
     "contexto/negocio" "contexto/mercado-usuario" "contexto/equipo" "contexto/dominio"
     "contexto/estrategia" "contexto/evidencia/_inbox" "contexto/evidencia/fichas" "contexto/evidencia/originales"
-    "shape/entrevistas/transcripciones" "shape/entrevistas/snapshots" "shape/_retro"
+    "shape/entrevistas/transcripciones" "shape/entrevistas/snapshots" "shape/guia-entrevistas" "shape/_retro"
     "ideate/oportunidades" "ideate/_retro"
     "validate/oportunidades" "validate/_retro"
     "handoff-delivery/epicas" "handoff-delivery/_retro"

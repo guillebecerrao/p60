@@ -2,6 +2,10 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
+## Sin publicar
+
+- `p60 init` crea `p60/shape/guia-entrevistas/`, la carpeta donde el skill `brief-entrevista` guarda sus guías.
+
 ## v2.1.2 — 2026-10-19
 
 - `p60 update` lista en el plan los metadatos que siempre cambian (`config.yaml`, `manifest.json`).
