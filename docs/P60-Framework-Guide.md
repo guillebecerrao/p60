@@ -3,9 +3,9 @@ title: "P60 — Framework Guide"
 subtitle: "AI-Native Spec-Driven Product Building"
 author: Guille Becerra O
 created: 2026-07-08
-last_modified: 2026-07-14
-last_modified_by: Claude Fable 5 (Product-Builder)
-version: 0.6
+last_modified: 2026-11-02
+last_modified_by: Claude Opus 5.5 (Product-Builder)
+version: 0.7
 status: draft
 audience: PM · Product Designer · Technical Lead · Solo-builder
 language: es
@@ -42,9 +42,9 @@ El que **no** está resuelto es el que va antes: *¿qué construyo, por qué eso
 
 Café bien hecho no es agua vertida rápido: es giro constante, filtro que discrimina y goteo sostenido. Producto bien hecho, igual.
 
-### La filosofía: nada se construye sin spec, ninguna spec sin evidencia
+### La filosofía: construir con evidencia, y declarar cuando no la hay
 
-P60 parte de un principio de **Spec-Driven Development (SDD)**: la especificación es el artefacto central que guía diseño, implementación y validación. Y toda spec se respalda en evidencia. El ciclo completo es un loop de aprendizaje:
+P60 parte de un principio de **Spec-Driven Development (SDD)**: la especificación es el artefacto central que guía diseño, implementación y validación, y la vía recomendada es respaldarla en evidencia. El ciclo completo es un loop de aprendizaje:
 
 ```
    Evidencia ──► Especificación ──► Implementación ──► Validación
@@ -52,7 +52,9 @@ P60 parte de un principio de **Spec-Driven Development (SDD)**: la especificaci�
        └──────────────────── Aprendizaje ───────────────────┘
 ```
 
-> **Nada se construye sin spec. Ninguna spec se escribe sin evidencia. Todo lo construido se valida.**
+> **Construye con evidencia. Declara cuando no la tienes. Aprende de todo lo que construyes.**
+
+Las empresas tienen *keep the lights on*, urgencias contractuales e ideas que alguien quiere probar asumiendo el riesgo. El framework no lo impide: lo hace visible. Además de la **evidencia** (la vía recomendada), hay tres **vías declaradas**: **mantenimiento**, **urgencia** y **apuesta**. Cada una dice quién acepta el riesgo, y una apuesta declara qué se va a observar, para que lo aprendido vuelva como evidencia. Lo que no se permite es construir por una vía sin declararla (constitución, principio 1; ADR-002).
 
 Esto le garantiza al agente — y al equipo humano — el contexto correcto, en el momento correcto, para construir lo correcto. El repositorio no es un archivo de documentos: es el **sistema de contexto compartido** del squad, y crece con cada ciclo.
 
@@ -98,7 +100,7 @@ El trabajo se organiza en un pipeline. Cada sub-proceso tiene su carpeta, su ín
 
 ```
 Etapa 0      1. Shape      2. Ideate      3. Validate      4. Handoff      5. Build      6. Experimentación
-Fundación ─► Descubrir  ─► Generar     ─► Validar       ─► PRD validado ─► Speckit /  ─► Validación
+Fundación ─► Descubrir  ─► Generar     ─► Validar       ─► PRD validado ─► Agentes /  ─► Validación
 de negocio   y priorizar   ideas de       supuestos con     + ADR →          dev team     post-build
              oportunidad   solución       prototipos        dev-ready                     (loop cierra)
 ```
@@ -185,6 +187,8 @@ La metáfora de la V60 (§1) se operacionaliza en tres ritmos que corren **en pa
 
 **Vía rápida (rigor proporcional al tamaño).** Un ajuste menor a una feature ya validada no repite el pipeline completo: entra como Iteration PRD directo bajo su PRD de feature, con nota de bypass. El bypass documentado ya existía para sub-procesos; esta regla lo gradúa por tamaño del cambio — el filtro discrimina también cuánto proceso merece cada gota.
 
+**Modo construcción (una vía, no un bypass).** En el repo de código, quien hace el end-to-end trabaja con `orquestar-entrega`: **un ítem del backlog con criterios de aceptación verificables cuenta como spec, para cualquier tamaño**, y declara su vía (evidencia, mantenimiento, urgencia o apuesta). Cuando el context repo tiene contenido real, la skill además traza cada ítem al OST y cita su Iteration PRD; el tablero muestra cuántos ítems van sin traza. El estado operativo vive en `backlog/` del repo de código, no en `p60/` (ADR-002).
+
 ---
 
 ## 3. Workflow típico — de `init` a MVP
@@ -196,7 +200,7 @@ Un recorrido concreto por un ciclo completo:
 3. **Ideate** — para esa oportunidad se generan ideas de solución y se preseleccionan candidatas.
 4. **Validate** — cada candidata arranca un **PRD-brief** + **prototipo de baja fidelidad**; se identifican y validan supuestos con evidencia real. La ganadora queda `selected`.
 5. **Handoff** — el PRD-brief seleccionado madura a **PRD de feature validado + ADR + prototipo alta-fi**, bajo el **PRD Maestro** de su épica (que se actualiza para reflejar la nueva feature). Se descompone en **Iteration PRDs** dev-ready (user stories con criterios de aceptación, casos de borde, requerimientos técnicos resueltos). Al aprobarse, el doc se mueve a `activas/` — y se congela.
-6. **Build** — las specs se materializan. Cuando construye un agente, lo orquesta **Speckit** (`constitution → specify → plan → tasks → analyze → implement`); cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso.
+6. **Build** — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta **`orquestar-entrega`** (skill global, `p60 skills add orquestar-entrega`): backlog en `backlog/`, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). `en-prod` cierra el Build, no la feature: la decisión sigue en Experimentación.
 7. **Experimentación** — lo construido se valida con uso real. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a `validated` y su Iteration PRD se mueve a `cerradas/` como respaldo-de-contexto.
 
 Cada cierre de sub-proceso dispara una retro de proceso, una actualización de la bitácora y — opcionalmente — una presentación HTML ejecutiva para stakeholders. El OST se actualiza en cada etapa.
@@ -225,3 +229,4 @@ P60 se adapta a un dominio nuevo sin reescribirse:
 | 0.4 | 2026-07-13 | Claude Fable 5 (Product-Builder) | Pasada Fable 5 + input de Guillermo: (1) origen del nombre — metáfora V60 (giro=discovery/delivery continuo, filtro=criterio, goteo=cadencia); (2) nueva pieza §2.f capa de cadencia: touchpoint semanal, apetito fijo + circuit breaker, 3 checkpoints de juicio humano, cool-down, vía rápida; (3) sistema de evidencia bibliotecario (fichas EV-NNN) documentado en §2.e; (4) agentes nativos de Claude Code (`.claude/agents/`); (5) cobertura completa de skills en los 6 sub-procesos. |
 | 0.5 | 2026-07-14 | Claude Fable 5 (Product-Builder) | Onboarding: `p60 init` pasa de futuro a operativo (§4), con `fundacion-etapa-0` como pieza agent-driven y `docs/arranque-rapido.md` como guía de capacitación. HTML regenerado y sincronizado a esta versión. i18n operativo en init: `--lang es\|en\|pt` (pt-BR) — contenido localizado, carpetas canónicas. |
 | 0.6 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | §2.a: el contexto vive en `p60/`; repo propio por defecto, dentro del codebase como opción aceptada con advertencia (constitución 2.3). |
+| 0.7 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Constitución 3.0: la filosofía pasa a «construye con evidencia, declara cuando no la tienes» (vías evidencia, mantenimiento, urgencia y apuesta). Build orquestado con `orquestar-entrega` y modo construcción como vía declarada (§2.f, §3; ADR-002). |

@@ -41,7 +41,7 @@ Vía `skills/_index.md`, cuando el trabajo lo requiera:
 
 <guardrails>
 - **Puerta humana siempre activa.** Antes de escribir, mover o borrar archivos: presentar Plan de Ejecución y esperar confirmación explícita (`PROCEED`, `sí`, `procede`).
-- **Spec primero.** Toda oportunidad/solución priorizada se materializa en una `.spec.md`; sin spec no hay implementación.
+- **Evidencia primero, vías declaradas.** Toda oportunidad/solución priorizada con evidencia se materializa en una spec antes de implementarse. Mantenimiento, urgencia y apuesta son vías legítimas si se declaran con quién acepta el riesgo y, en la apuesta, qué se observará (constitución, principio 1).
 - **Doble-gate de auto-modificación.** Escrituras sobre memoria/skills/specs: escaneo de patrones peligrosos + confirmación humana.
 - **Trazabilidad al OST.** No priorices en el vacío: cada recomendación se ancla a evidencia y a un nodo del OST.
 - **Razonamiento visible** para decisiones de priorización con trade-offs no obvios.

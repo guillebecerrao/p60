@@ -1,10 +1,10 @@
 ---
 component: p60-cli
 type: tool
-version: 0.9
+version: 1.0
 status: draft
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-02
 depends_on: [context-repo, constitution, gate-zonas]
 ---
 
@@ -25,7 +25,9 @@ Instalar, instanciar y actualizar P60 de forma determinística: dejar el framewo
 | `p60 update [RUTA] [--dry-run] [--yes]` | Lleva el context repo a la versión del framework que tiene el CLI instalado. Sin terminal exige `--yes` (exit 2) | dentro de un context repo (busca la raíz hacia arriba) |
 | `p60 self-update [--to vX.Y.Z]` | Actualiza la instalación global del CLI y el framework | cualquier lugar |
 | `p60 doctor` | Prerequisitos del entorno; dentro de un context repo, además: versión instalada vs. disponible, integridad del manifiesto, hook registrado | cualquier lugar |
-| `p60 skills` · `p60 agents` | Listan skills y agentes (del context repo si estás en uno; si no, del framework instalado) | cualquier lugar |
+| `p60 skills` · `p60 agents` | Listan skills y agentes (del context repo si estás en uno; si no, del framework instalado). `skills` agrega las globales y si están instaladas | cualquier lugar |
+| `p60 skills add\|remove SKILL [--yes]` | Instala o quita una skill `scope: global` en `${CLAUDE_CONFIG_DIR:-~/.claude}/skills`. Una copia previa que no instaló p60 se respalda en `~/.p60/backups/` (confirmación o `--yes`); quitar una editada pide confirmación | cualquier lugar |
+| `p60 skills refresh [--dry-run]` | Lleva las skills globales instaladas a la versión del CLI con la lógica de `update` (cambio en los dos lados → `.p60-new`; nunca pisa ni borra lo editado). Lo corre `install.sh`, y por lo tanto `self-update` | cualquier lugar |
 | `p60 lint [--framework]` | En una instancia: gestionados, hook, links de `p60/` y catálogo de evidencia. Fuera o con `--framework`: integridad del repo del framework | cualquier lugar |
 | `p60 version` · `p60 help` | Versión del CLI y ayuda | cualquier lugar |
 
@@ -76,12 +78,14 @@ Todo P60 vive en **una carpeta visible `p60/`** dentro de RUTA. Es el mismo layo
 
 **Fuera de la instancia:** skills fuente, `_standards/`, specs de componentes, `tools/p60`, `p60-lint.sh`. Viven en la instalación global; la instancia trae solo lo que el agente lee en operación.
 
+**Skills globales (`scope: global`, ADR-002):** tampoco van a la instancia. En `skills-index.md` su fila queda sin link, con la indicación `p60 skills add`. Se instalan por persona en sus skills de usuario y se registran en `~/.p60/global-manifest.json` (`{"p60": "<versión>", "skills": {"<id>": {"p60": "<versión>", "files": {"<ruta>": "sha256:…"}}}}`), que hace de base para el refresco igual que `manifest.json` en `update`. `p60 update` no las toca.
+
 ### Instalación global
 
 - `~/.p60/versions/<versión>/`: árbol del framework de ese tag. `~/.p60/current` apunta a la versión activa.
 - `~/.local/bin/p60` → `~/.p60/current/tools/p60`. Si `~/.local/bin` no está en el PATH, el instalador lo dice y muestra la línea a agregar. No edita archivos de shell.
 - Fuente de releases: tags semver del repo `github.com/guillebecerrao/p60` (tarball `archive/refs/tags/vX.Y.Z.tar.gz`). El framework declara su versión en `VERSION` en la raíz.
-- Canales (en la raíz del repo, cubiertos por esta spec): `install.sh` (manual, vía `curl` a bash; flags `--version`, `--prefix`, `--bin-dir`, `--tarball`) e `install.md` (agent-driven, vía `curl` a `claude`; el agente orquesta y confirma, el CLI escribe). La última versión se resuelve con la redirección de `releases/latest`, sin la API de GitHub. `p60 self-update` reutiliza el `install.sh` de la versión instalada; desde un clon se niega y sugiere `git pull`. `p60` resuelve symlinks para encontrar su framework. Los dos terminan en el mismo `~/.p60` y producen el mismo manifiesto. `install.md` además ofrece el modo "solo este proyecto": descarga temporal → `init` → limpieza, sin instalación global.
+- Canales (en la raíz del repo, cubiertos por esta spec): `install.sh` (manual, vía `curl` a bash; flags `--version`, `--prefix`, `--bin-dir`, `--tarball`) e `install.md` (agent-driven, vía `curl` a `claude`; el agente orquesta y confirma, el CLI escribe). La última versión se resuelve con la redirección de `releases/latest`, sin la API de GitHub. Si existe `~/.p60/global-manifest.json`, `install.sh` termina con `p60 skills refresh`. `p60 self-update` reutiliza el `install.sh` de la versión instalada; desde un clon se niega y sugiere `git pull`. `p60` resuelve symlinks para encontrar su framework. Los dos terminan en el mismo `~/.p60` y producen el mismo manifiesto. `install.md` además ofrece el modo "solo este proyecto": descarga temporal → `init` → limpieza, sin instalación global.
 
 ### `manifest.json`
 
@@ -173,7 +177,8 @@ Cada herramienta es un adaptador con tres funciones: `plan` (qué crearía o fus
 - **La carpeta es el context repo** (no `<producto>-context` creado al lado). Coincide con cómo se trabaja en la práctica (crear la carpeta y abrir la herramienta) y habilita instalar sobre una carpeta que ya existe.
 - **Codebase permitido con advertencia** (P1, resuelto): con todo dentro de `p60/`, alojar el contexto en un codebase chico no mezcla contexto y código. Se advierte porque, para productos que crecen o equipos que comparten contexto, el repo separado sigue siendo mejor.
 - **Sin prefijo en agentes y skills.** La carpeta es dedicada al producto, así que las colisiones son raras y se resuelven en el plan. El prefijo obligaba a renombrar referencias en el registry y los skills sin un beneficio práctico.
-- **Skills solo en la carpeta de la herramienta** (no también en `p60/_framework/skills/`): evita duplicar. La fuente para generar adaptadores futuros es la instalación global, no el context repo.
+- **Skills solo en la carpeta de la herramienta** (no también en `p60/_framework/skills/`): evita duplicar. La fuente para generar adaptadores futuros es la instalación global, no el context repo. *Excepción (ADR-002):* las skills `scope: global` no van a la instancia; se instalan a pedido en las skills de usuario, porque acompañan a una persona y no a un proyecto.
+- **Globales a pedido, no automáticas:** `update` no instala skills globales a quien no las pidió; solo `install.sh` refresca las que cada persona agregó. El primer paso siempre es un `add` explícito, así que no depende de que el `install.sh` viejo (el que corre `self-update`) conozca el refresco.
 - **`--dry-run` como base de la puerta humana del instalador:** el agente de `install.md` nunca escribe archivos; muestra el plan del CLI, pide confirmación y ejecuta.
 
 ## Changelog
@@ -188,3 +193,4 @@ Cada herramienta es un adaptador con tres funciones: `plan` (qué crearía o fus
 | 0.7 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Test real (landing): `lint` dentro de una instancia revisa la instancia (gestionados, hook, links de `p60/`, catálogo de evidencia); `--framework` para la fuente. Negrita solo con TTY y sin `NO_COLOR`. |
 | 0.8 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Test de update 2.1.0→2.1.1 (landing): el plan de `update` nombra los metadatos que siempre cambian (`config.yaml`, `manifest.json`); `install.sh` detecta que actualiza una versión previa y sugiere `p60 update` en vez de `init`. |
 | 0.9 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | `init` crea `p60/shape/guia-entrevistas/`, donde escribe el skill `brief-entrevista`. |
+| 1.0 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Skills globales (ADR-002): `p60 skills add/remove/refresh`, `global-manifest.json`, respaldo de copias previas, `CLAUDE_CONFIG_DIR`; `init`/`update` excluyen `scope: global` y dejan su fila del índice sin link; `install.sh` refresca las instaladas. Probado en HOME desechables (add, colisión, refresco con conflicto, remove, es/en/pt). |

@@ -18,7 +18,15 @@
 #   p60 self-update [--to vX.Y.Z]
 #           Actualiza la instalación global del CLI (~/.p60). No toca ningún proyecto:
 #           después corre `p60 update` en cada producto.
-#   p60 skills      Lista los skills disponibles (de la instancia si estás en una).
+#   p60 skills      Lista los skills disponibles (de la instancia si estás en una) y los
+#                   globales, instalados o no.
+#   p60 skills add|remove SKILL [--yes]
+#           Instala o quita un skill global (scope: global) en tus skills de usuario
+#           (~/.claude/skills, o $CLAUDE_CONFIG_DIR/skills). Los globales acompañan a
+#           una persona, no a un proyecto: init/update no los copian a las instancias.
+#   p60 skills refresh [--dry-run]
+#           Lleva los skills globales que instalaste a la versión de este CLI, sin pisar
+#           tus cambios (deja .p60-new). Lo corre install.sh, y por lo tanto self-update.
 #   p60 agents      Lista los perfiles expertos y cuándo se activan.
 #   p60 lint [--framework]
 #           Dentro de un producto: archivos gestionados, hook, links de p60/ y catálogo
@@ -68,10 +76,224 @@ cmd_doctor() {
 }
 
 cmd_skills() {
+  case "${1:-}" in
+    add|remove|refresh) skills_global "$@"; return;;
+    "") ;;
+    *) die "uso: p60 skills [add|remove SKILL | refresh] (p60 help)";;
+  esac
   local idx="$P60_ROOT/skills/_index.md" root
   root=$(instancia_raiz .) && idx="$root/p60/_framework/skills-index.md"
   titulo "Skills P60 (fuente: $idx)"
   grep '^|' "$idx" | sed 's/](.*SKILL\.md)//; s/\[//' | column -t -s'|' | sed 's/^ *//'
+  skills_global list
+}
+
+# Skills con scope: global en su frontmatter → imprime sus ids.
+skills_globales() {
+  local s
+  for s in "$P60_ROOT"/skills/*/; do
+    s=$(basename "$s")
+    awk 'NR==1&&$0!="---"{exit} /^---$/{c++; next} c==1 && /^scope:[[:space:]]*global/{f=1} END{exit !f}' \
+      "$P60_ROOT/skills/$s/SKILL.md" 2>/dev/null && printf '%s\n' "$s"
+  done
+  return 0
+}
+
+# Skills globales del usuario: copia en ${CLAUDE_CONFIG_DIR:-~/.claude}/skills con manifiesto propio
+# (<prefijo p60>/global-manifest.json; base para no pisar cambios locales, igual que update).
+skills_global() { # $1=list|add|remove|refresh [SKILL] [--yes] [--dry-run]
+  local accion="$1"; shift
+  local id="" yes=0 dry=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --yes|-y) yes=1; shift;;
+      --dry-run) dry=1; shift;;
+      -*) die "flag desconocido: $1";;
+      *)  id="$1"; shift;;
+    esac
+  done
+  case "$accion" in add|remove) [ -n "$id" ] || die "uso: p60 skills $accion SKILL";; esac
+  local estado="$HOME/.p60"
+  case "$P60_ROOT" in */versions/*) estado=$(cd -P "$P60_ROOT/../.." && pwd);; esac
+  local interactivo=0; [ -t 0 ] && [ "$yes" -eq 0 ] && interactivo=1
+  python3 -u - "$accion" "$id" "$P60_ROOT" "$P60_VERSION" "$estado" "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" \
+    "$yes" "$dry" "$interactivo" "$(skills_globales | tr '\n' ' ')" <<'EOF'
+import hashlib, json, os, shutil, sys, time
+accion, sid, fuente, version, estado, destino, yes, dry, inter, globales = sys.argv[1:11]
+yes, dry, inter = yes == '1', dry == '1', inter == '1'
+globales = globales.split()
+lang = (os.environ.get('LC_ALL') or os.environ.get('LANG') or 'es')[:2]
+T = {
+ 'es': {'nosk': "p60: '%s' no existe en P60 %s.", 'inst': "p60: '%s' es un skill de instancia: llega a cada producto con p60 init/update.",
+        'added': "Instalado %s (P60 %s) en %s.", 'same': "%s ya estaba instalado y al día en %s.",
+        'adopt': "Ya había una copia de %s idéntica a la de P60: queda registrada, sin cambios.",
+        'coll': "Ya existe %s y no la instaló p60 (archivos distintos). La reemplazo y guardo tu copia en %s.",
+        'ask': "¿Continuar? [s/N] ", 'needyes': "p60: hace falta confirmación: vuelve a correrlo con --yes.", 'cancel': "Cancelado. No cambió nada.",
+        'notinst': "p60: %s no está instalado como skill global (p60 skills add %s).",
+        'modrm': "Editaste estos archivos de %s: %s", 'removed': "Quitado %s de %s.",
+        'refnone': "No tienes skills globales instalados con p60.", 'refok': "%s: al día (P60 %s).",
+        'refup': "%s: actualizado a P60 %s (%d archivos).", 'refgone': "%s ya no existe en P60 %s: lo dejo instalado; quítalo con p60 skills remove %s.",
+        'conf': "  · %s cambió en los dos lados: dejé la versión nueva en %s.p60-new", 'dry': "(--dry-run: no se escribió nada)",
+        'list': "Skills globales (se instalan a pedido en %s):", 'yes': "instalado (P60 %s)", 'no': "no instalado: p60 skills add %s",
+        'gone': "  · se quitó %s (ya no viene en P60)"},
+ 'en': {'nosk': "p60: '%s' does not exist in P60 %s.", 'inst': "p60: '%s' is a product skill: it reaches each product with p60 init/update.",
+        'added': "Installed %s (P60 %s) in %s.", 'same': "%s was already installed and up to date in %s.",
+        'adopt': "There was already a copy of %s identical to P60's: now registered, unchanged.",
+        'coll': "%s already exists and was not installed by p60 (files differ). Replacing it; your copy is saved in %s.",
+        'ask': "Continue? [y/N] ", 'needyes': "p60: confirmation needed: run it again with --yes.", 'cancel': "Cancelled. Nothing changed.",
+        'notinst': "p60: %s is not installed as a global skill (p60 skills add %s).",
+        'modrm': "You edited these files of %s: %s", 'removed': "Removed %s from %s.",
+        'refnone': "You have no global skills installed with p60.", 'refok': "%s: up to date (P60 %s).",
+        'refup': "%s: updated to P60 %s (%d files).", 'refgone': "%s no longer exists in P60 %s: kept installed; remove it with p60 skills remove %s.",
+        'conf': "  · %s changed on both sides: the new version is in %s.p60-new", 'dry': "(--dry-run: nothing was written)",
+        'list': "Global skills (installed on demand in %s):", 'yes': "installed (P60 %s)", 'no': "not installed: p60 skills add %s",
+        'gone': "  · removed %s (no longer in P60)"},
+ 'pt': {'nosk': "p60: '%s' não existe no P60 %s.", 'inst': "p60: '%s' é um skill de instância: chega a cada produto com p60 init/update.",
+        'added': "Instalado %s (P60 %s) em %s.", 'same': "%s já estava instalado e atualizado em %s.",
+        'adopt': "Já havia uma cópia de %s idêntica à do P60: fica registrada, sem mudanças.",
+        'coll': "%s já existe e não foi instalado pelo p60 (arquivos diferentes). Vou substituí-lo e guardar sua cópia em %s.",
+        'ask': "Continuar? [s/N] ", 'needyes': "p60: é preciso confirmar: rode de novo com --yes.", 'cancel': "Cancelado. Nada mudou.",
+        'notinst': "p60: %s não está instalado como skill global (p60 skills add %s).",
+        'modrm': "Você editou estes arquivos de %s: %s", 'removed': "Removido %s de %s.",
+        'refnone': "Você não tem skills globais instalados com o p60.", 'refok': "%s: atualizado (P60 %s).",
+        'refup': "%s: atualizado para o P60 %s (%d arquivos).", 'refgone': "%s não existe mais no P60 %s: continua instalado; remova com p60 skills remove %s.",
+        'conf': "  · %s mudou nos dois lados: a versão nova ficou em %s.p60-new", 'dry': "(--dry-run: nada foi escrito)",
+        'list': "Skills globais (instalados sob demanda em %s):", 'yes': "instalado (P60 %s)", 'no': "não instalado: p60 skills add %s",
+        'gone': "  · removido %s (não vem mais no P60)"},
+}[lang if lang in ('en', 'pt') else 'es']
+
+man_f = os.path.join(estado, 'global-manifest.json')
+man = json.load(open(man_f)) if os.path.isfile(man_f) else {'skills': {}}
+
+def h(f):
+    return 'sha256:' + hashlib.sha256(open(f, 'rb').read()).hexdigest()
+
+def hashes(d):
+    out = {}
+    for r, ds, fs in os.walk(d):
+        ds[:] = [x for x in ds if x != '__pycache__']
+        for f in fs:
+            if f == '.DS_Store' or f.endswith('.p60-new') or f.endswith('.pyc'):
+                continue
+            p = os.path.join(r, f)
+            out[os.path.relpath(p, d)] = h(p)
+    return out
+
+def guardar():
+    if dry:
+        return
+    os.makedirs(estado, exist_ok=True)
+    man['p60'] = version
+    json.dump(man, open(man_f, 'w'), indent=1, sort_keys=True)
+
+def confirmar():
+    if yes:
+        return True
+    if not inter:
+        print(T['needyes'], file=sys.stderr); sys.exit(2)
+    print(T['ask'], end='', flush=True)
+    try:
+        r = open('/dev/tty').readline().strip()   # stdin es este script
+    except OSError:
+        r = ''
+    if r.lower() in ('s', 'si', 'sí', 'y', 'yes'):
+        return True
+    print(T['cancel']); sys.exit(0)
+
+def copiar(src, dst):
+    if dry:
+        return
+    if os.path.isdir(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(src, dst, ignore=shutil.ignore_patterns('.DS_Store', '__pycache__', '*.pyc'))
+
+if accion == 'list':
+    print(); print(T['list'] % destino)
+    for s in globales:
+        info = man['skills'].get(s)
+        print(f"  {s:<26} " + (T['yes'] % info['p60'] if info else T['no'] % s))
+    sys.exit(0)
+
+if accion == 'add':
+    src = os.path.join(fuente, 'skills', sid)
+    if not os.path.isfile(os.path.join(src, 'SKILL.md')):
+        print(T['nosk'] % (sid, version), file=sys.stderr); sys.exit(1)
+    if sid not in globales:
+        print(T['inst'] % sid, file=sys.stderr); sys.exit(1)
+    dst = os.path.join(destino, sid)
+    nuevo = hashes(src)
+    if sid in man['skills']:
+        accion = 'refresh'  # ya es tuyo: actualizarlo es refresh
+    elif os.path.isdir(dst):
+        if hashes(dst) == nuevo:
+            print(T['adopt'] % dst)
+        else:
+            resp = os.path.join(estado, 'backups', time.strftime('%Y%m%d-%H%M%S'), sid)
+            print(T['coll'] % (dst, resp))
+            confirmar()
+            if not dry:
+                os.makedirs(os.path.dirname(resp), exist_ok=True)
+                shutil.copytree(dst, resp)
+            copiar(src, dst)
+            print(T['added'] % (sid, version, dst))
+        man['skills'][sid] = {'p60': version, 'files': nuevo}
+        guardar(); dry and print(T['dry']); sys.exit(0)
+    else:
+        if not dry:
+            os.makedirs(destino, exist_ok=True)
+        copiar(src, dst)
+        man['skills'][sid] = {'p60': version, 'files': nuevo}
+        guardar(); print(T['added'] % (sid, version, dst)); dry and print(T['dry']); sys.exit(0)
+
+if accion == 'remove':
+    info = man['skills'].get(sid)
+    if not info:
+        print(T['notinst'] % (sid, sid), file=sys.stderr); sys.exit(1)
+    dst = os.path.join(destino, sid)
+    if os.path.isdir(dst):
+        disco = hashes(dst)
+        editados = sorted(f for f in disco if info['files'].get(f) != disco[f])
+        if editados:
+            print(T['modrm'] % (sid, ', '.join(editados)))
+            confirmar()
+        if not dry:
+            shutil.rmtree(dst)
+    del man['skills'][sid]
+    guardar(); print(T['removed'] % (sid, destino)); dry and print(T['dry']); sys.exit(0)
+
+if accion == 'refresh':
+    pedidos = [sid] if sid else sorted(man['skills'])
+    if not pedidos:
+        print(T['refnone']); sys.exit(0)
+    for s in pedidos:
+        info = man['skills'][s]; src = os.path.join(fuente, 'skills', s); dst = os.path.join(destino, s)
+        if not os.path.isfile(os.path.join(src, 'SKILL.md')):
+            print(T['refgone'] % (s, version, s)); continue
+        old, new = info['files'], hashes(src)
+        disco = hashes(dst) if os.path.isdir(dst) else {}
+        cambios = 0
+        for f in sorted(set(old) | set(new) | set(disco)):
+            o, n, d = old.get(f), new.get(f), disco.get(f)
+            if n == d:
+                continue
+            fd = os.path.join(dst, f)
+            if n and (d is None or d == o):          # nuevo, borrado localmente o sin cambios locales
+                cambios += 1
+                if not dry:
+                    os.makedirs(os.path.dirname(fd), exist_ok=True); shutil.copy2(os.path.join(src, f), fd)
+            elif n and n != o:                       # cambió en los dos lados
+                cambios += 1; print(T['conf'] % (f, f))
+                if not dry:
+                    shutil.copy2(os.path.join(src, f), fd + '.p60-new')
+            elif not n and o and d == o:             # ya no viene en P60 y no lo editaste
+                cambios += 1; print(T['gone'] % f)
+                if not dry:
+                    os.remove(fd)
+            # cambio local que P60 no tocó, o archivo tuyo: se mantiene
+        man['skills'][s] = {'p60': version, 'files': new}
+        print(T['refup'] % (s, version, cambios) if cambios else T['refok'] % (s, version))
+    guardar(); dry and print(T['dry'])
+EOF
 }
 
 cmd_agents() {
@@ -480,7 +702,12 @@ EOF
 listar_componentes() {
   AGENTES=""; SKILLS=""; local a s
   for a in "$P60_ROOT"/.claude/agents/*.md; do AGENTES="$AGENTES $(basename "$a" .md)"; done
-  for s in "$P60_ROOT"/skills/*/; do s=$(basename "$s"); [ "$s" = "_standards" ] || SKILLS="$SKILLS $s"; done
+  local globales; globales=" $(skills_globales | tr '\n' ' ')"
+  for s in "$P60_ROOT"/skills/*/; do
+    s=$(basename "$s")
+    case "$globales" in *" $s "*) continue;; esac   # scope: global → no va a las instancias (ADR-002)
+    [ "$s" = "_standards" ] || SKILLS="$SKILLS $s"
+  done
 }
 
 # Escribe todo lo GESTIONADO por p60 bajo la raíz $1: p60/_framework/ (sin config ni manifiesto)
@@ -497,7 +724,10 @@ generar_gestionados() { # $1=raíz destino  $2=lang
   cp "$P60_ROOT/tools/hooks/gate-zonas.sh" "$fw/hooks/"; chmod +x "$fw/hooks/gate-zonas.sh"
   cp "$P60_ROOT/docs/P60-Framework-Guide.md" "$P60_ROOT/docs/arranque-rapido.md" "$fw/docs/"
   cp -R "$P60_ROOT/docs/adr" "$fw/docs/"
-  sed -E 's#\]\(([a-z0-9-]+)/SKILL\.md\)#](../../.claude/skills/\1/SKILL.md)#' "$P60_ROOT/skills/_index.md" > "$fw/skills-index.md"
+  # Los skills globales no viven en la instancia: su fila queda sin link (se instalan con p60 skills add).
+  local sed_global="" g
+  for g in $(skills_globales); do sed_global="$sed_global s#\\[$g\\]\\($g/SKILL\\.md\\)#$g#;"; done
+  sed -E "$sed_global"' s#\]\(([a-z0-9-]+)/SKILL\.md\)#](../../.claude/skills/\1/SKILL.md)#' "$P60_ROOT/skills/_index.md" > "$fw/skills-index.md"
   printf '%s\n' "$P60_VERSION" > "$fw/VERSION"
   mkdir -p "$root/.claude/agents" "$root/.claude/skills"
   for a in $AGENTES; do cp "$P60_ROOT/.claude/agents/$a.md" "$root/.claude/agents/$a.md"; done
@@ -894,7 +1124,7 @@ case "${1:-help}" in
   init)    shift; cmd_init "$@";;
   update)  shift; cmd_update "$@";;
   self-update) shift; cmd_self_update "$@";;
-  skills)  cmd_skills;;
+  skills)  shift; cmd_skills "$@";;
   agents)  cmd_agents;;
   lint)    shift; cmd_lint "$@";;
   doctor)  cmd_doctor;;

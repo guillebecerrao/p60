@@ -1,10 +1,10 @@
 ---
 component: product-management
 type: agent
-version: 2.2
+version: 2.3
 status: active
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-02
 depends_on: [constitution, component-spec, product-builder]
 ---
 
@@ -35,3 +35,4 @@ Perfil experto en gestión de producto: aporta juicio senior en discovery, prior
 | 2.0 | 2026-07-08 | Claude (P60 v2) | Spec inicial del agente experto, migrado desde el system-prompt v1.2 a la arquitectura v2. |
 | 2.1 | 2026-07-13 | Claude Fable 5 (Product-Builder) | Wrapper nativo `.claude/agents/product-management.md` para descubrimiento y delegación automática de Claude Code (fuente única sigue en `agents/product-management.md`). |
 | 2.2 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Rutas de instancia explícitas `p60/…` (layout único, `p60-cli.spec` 0.2). |
+| 2.3 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Regla «Spec primero» → «Evidencia primero, vías declaradas» (constitución 3.0, ADR-002). |

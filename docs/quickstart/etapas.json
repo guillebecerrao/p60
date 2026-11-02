@@ -299,19 +299,24 @@
         "pt": "Construir a fatia no repo de código, com o Iteration PRD como input.",
         "en": "Build the slice in the code repo, with the Iteration PRD as input."
       },
-      "comandos": [],
-      "frases": [],
-      "skills": [],
+      "comandos": ["p60 skills add orquestar-entrega"],
+      "frases": [
+        { "es": "Sigue con el backlog", "pt": "Continue com o backlog", "en": "Keep going with the backlog" },
+        { "es": "¿Qué me toca revisar?", "pt": "O que eu preciso revisar?", "en": "What do I need to review?" }
+      ],
+      "skills": ["orquestar-entrega"],
       "nota": {
-        "es": "Si construye un agente, lo orquesta Speckit (specify → plan → tasks → implement). Si construye un equipo de desarrollo, usa su propio proceso.",
-        "pt": "Se quem constrói é um agente, o Speckit orquestra (specify → plan → tasks → implement). Se é uma equipe de desenvolvimento, ela usa seu próprio processo.",
-        "en": "If an agent builds it, Speckit orchestrates (specify → plan → tasks → implement). If a dev team builds it, they use their own process."
+        "es": "Si construyes tú con agentes, orquestar-entrega reparte el trabajo en paralelo desde un backlog en el repo de código (skill global: se instala una vez por persona). Si construye un equipo de desarrollo, usa su propio proceso.",
+        "pt": "Se você constrói com agentes, o orquestar-entrega distribui o trabalho em paralelo a partir de um backlog no repo de código (skill global, por enquanto em espanhol: instala-se uma vez por pessoa). Se é uma equipe de desenvolvimento, ela usa seu próprio processo.",
+        "en": "If you build with agents, orquestar-entrega spreads the work in parallel from a backlog in the code repo (global skill, in Spanish for now: installed once per person). If a dev team builds it, they use their own process."
       },
-      "artefactos": [],
+      "artefactos": [
+        { "ruta": "backlog/", "es": "Backlog de construcción en el repo de código (ítems, tablero, perfil)", "pt": "Backlog de construção no repo de código (itens, quadro, perfil)", "en": "Build backlog in the code repo (items, board, profile)" }
+      ],
       "preguntas": {
-        "es": ["¿Quién construye: un agente o un equipo?", "¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado, no se extiende."],
-        "pt": ["Quem constrói: um agente ou uma equipe?", "Cabe no apetite? Se não couber, volta ao Shape redimensionado, não se estende."],
-        "en": ["Who builds it: an agent or a team?", "Does it fit the appetite? If not, it goes back to Shape resized; it doesn't get extended."]
+        "es": ["¿Quién construye: tú con agentes o un equipo?", "¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado, no se extiende."],
+        "pt": ["Quem constrói: você com agentes ou uma equipe?", "Cabe no apetite? Se não couber, volta ao Shape redimensionado, não se estende."],
+        "en": ["Who builds it: you with agents, or a team?", "Does it fit the appetite? If not, it goes back to Shape resized; it doesn't get extended."]
       },
       "checkpoint": null,
       "sales_cuando": {

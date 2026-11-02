@@ -16,7 +16,7 @@ Con agentes de IA, construir rápido dejó de ser el problema. El problema es lo
 
 P60 convierte una carpeta en el **sistema de contexto de tu producto**: estrategia, evidencia, oportunidades y specs en markdown versionado con git, operado con Claude Code. Sirve para una persona sola (product builder), una tríada o un squad. **El agente prepara y recomienda; tú decides.**
 
-> **Nada se construye sin spec. Ninguna spec se escribe sin evidencia. Todo lo construido se valida.**
+> **Construye con evidencia. Declara cuando no la tienes. Aprende de todo lo que construyes.**
 
 ### Míralo funcionar
 
@@ -78,7 +78,7 @@ Instalar → Etapa 0 → Shape → Ideate → Validate → Handoff → Build →
 | **Ideate** | "Generemos ideas para la oportunidad target" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` | **Tú** preseleccionas candidatas |
 | **Validate** | "Mapea los supuestos de esta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de supuestos y PRD-brief en `p60/validate/` | Hay una solución `selected` con evidencia |
 | **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro, PRD de feature, ADR e Iteration PRDs en `p60/handoff-delivery/` | **Tú** apruebas el Iteration PRD (queda congelado) |
-| **Build** | *(en el repo de código, con el Iteration PRD como input)* | Speckit o tu equipo | Producto funcionando | Desplegado y verificado |
+| **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código, con el Iteration PRD como input)* | `orquestar-entrega` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
 | **Experimentación** | "Diseñemos el experimento" · "Llegó el corte: decidamos" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` | **Tú** decides ship, no-ship o iterar |
 
 **En cualquier momento:** "deja esto en el inbox" (`bibliotecario-evidencia`: ficha `EV-NNN` buscable), "cerremos el ciclo" (`cierre-de-ciclo`), "genera el HTML del OST para presentarlo" (`generar-presentacion-html`).
@@ -130,6 +130,7 @@ Todo queda en una carpeta `p60/` autocontenida y compartible por git; afuera sol
 | `p60 update` | Actualiza el framework sin pisar lo que editaste |
 | `p60 doctor` | Revisa prerequisitos, versión y guardarraíles |
 | `p60 skills` · `p60 agents` | Qué sabe hacer el agente y sus perfiles expertos |
+| `p60 skills add <skill>` | Instala una skill global en tus skills de usuario (p. ej. `orquestar-entrega`, para construir con agentes en el repo de código) |
 | `p60 self-update` | Actualiza el comando en tu computador |
 
 ### Seguir leyendo
@@ -174,7 +175,7 @@ Com agentes de IA, construir rápido deixou de ser o problema. O problema é o q
 
 O P60 transforma uma pasta no **sistema de contexto do seu produto**: estratégia, evidências, oportunidades e specs em markdown versionado com git, operado com o Claude Code. Serve para uma pessoa sozinha (product builder), uma tríade ou um squad. **O agente prepara e recomenda; você decide.**
 
-> **Nada se constrói sem spec. Nenhuma spec se escreve sem evidência. Tudo o que é construído é validado.**
+> **Construa com evidência. Declare quando não a tiver. Aprenda com tudo o que constrói.**
 
 ### Veja funcionando
 
@@ -221,7 +222,7 @@ O nome vem da **V60**, a cafeteira de filtragem manual. O P é de produto.
 | **Ideate** | "Vamos gerar ideias para a oportunidade alvo" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Mapeie as premissas desta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de premissas e PRD-brief em `p60/validate/` |
 | **Handoff** | "Amadureça o brief selecionado em PRD" | `redactar-prd` | PRD Mestre, PRD de feature, ADR e Iteration PRDs em `p60/handoff-delivery/` |
-| **Build** | *(no repo de código, com o Iteration PRD como input)* | Speckit ou sua equipe | Produto funcionando |
+| **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código, com o Iteration PRD como input)* | `orquestar-entrega` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
 | **Experimentação** | "Vamos desenhar o experimento" · "Chegou o corte: vamos decidir" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 Os skills podem ser chamados em qualquer idioma; os nomes de pastas são canônicos e não mudam.
@@ -254,7 +255,7 @@ With AI agents, building fast is no longer the problem. The problem is what come
 
 P60 turns a folder into your **product's context system**: strategy, evidence, opportunities and specs as git-versioned markdown, run with Claude Code. It works for a solo product builder, a triad or a full squad. **The agent prepares and recommends; you decide.**
 
-> **Nothing gets built without a spec. No spec gets written without evidence. Everything built gets validated.**
+> **Build with evidence. Declare it when you don't have it. Learn from everything you build.**
 
 ### See it work
 
@@ -301,7 +302,7 @@ The name comes from the **V60**, the pour-over coffee dripper. The P is for prod
 | **Ideate** | "Let's generate ideas for the target opportunity" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Map this candidate's assumptions" | `assumption-testing` `brief-test-no-moderado` | Assumption map and PRD-brief in `p60/validate/` |
 | **Handoff** | "Mature the selected brief into a PRD" | `redactar-prd` | Master PRD, feature PRD, ADR and Iteration PRDs in `p60/handoff-delivery/` |
-| **Build** | *(in the code repo, with the Iteration PRD as input)* | Speckit or your team | Working product |
+| **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo, with the Iteration PRD as input)* | `orquestar-entrega` (in Spanish) or your team | `backlog/` in the code repo; working product |
 | **Experimentation** | "Let's design the experiment" · "Cut-off reached: let's decide" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 You can call skills in any language; folder names are canonical and stay the same.

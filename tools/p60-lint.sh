@@ -38,6 +38,8 @@ for dir in skills/*/; do
     v=$(frontmatter_field "$dir/SKILL.md" "$field")
     [ -n "$v" ] || fail "skill '$name': frontmatter sin '$field'"
   done
+  scope=$(frontmatter_field "$dir/SKILL.md" "scope")
+  case "${scope:-instancia}" in instancia|global) ;; *) fail "skill '$name': scope='$scope' (instancia | global)";; esac
   fmname=$(frontmatter_field "$dir/SKILL.md" "name")
   [ "$fmname" = "$name" ] || fail "skill '$name': frontmatter name='$fmname' ≠ carpeta"
 done

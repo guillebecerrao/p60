@@ -1,0 +1,61 @@
+---
+component: orquestar-entrega
+type: skill
+version: 1.0
+status: active
+agent_role: architect
+last_sync: 2026-11-02
+depends_on: [SKILL-format, ADR-002, redactar-prd, disenar-experimento, decision-ship, bibliotecario-evidencia]
+---
+
+# Orquestar entrega — Spec
+
+## Propósito
+Orquestar el Build con agentes en paralelo desde un backlog en archivos del repo de código, para quien hace el
+end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcance, valida y autoriza producción.
+
+## Contrato
+- **Alcance de instalación:** `scope: global`. Se distribuye con P60 pero **no** se copia a las instancias; cada
+  persona la instala en sus skills de usuario con `p60 skills add orquestar-entrega` y `self-update` la mantiene
+  (ADR-002, `tools/_specs/p60-cli.spec.md`).
+- **Input:** lo que dice la persona responsable; el repo de código (git, CI, worktrees); `backlog/PERFIL.md`; en modo
+  P60, el context repo declarado en `contexto:` (OST e Iteration PRDs aprobados, solo lectura).
+- **Output:** `backlog/` en la raíz del repo de código (ítems `BL-NNN`, tablero generado, perfil, aprendizajes,
+  decisiones, revisiones, punto de retorno); ramas, worktrees y PRs por carril; en modo P60, al cerrar cada lote: retro
+  en `handoff-delivery/_retro/`, material bruto en `contexto/evidencia/_inbox/` y una fila en la bitácora agéntica.
+- **Dos modos, una skill:** `construccion` (el backlog manda; un ítem con criterios verificables es la spec, de
+  cualquier tamaño) y `p60` (además traza al OST, cita el Iteration PRD y deja experimento y ship a sus skills). Lo
+  decide el contenido real del context repo y el perfil, no la mera presencia de P60.
+- **Vías declaradas:** cada ítem declara `via: evidencia | mantenimiento | urgencia | apuesta`; fuera de `evidencia`,
+  `acepta` nombra a quien asume el riesgo. El tablero y las métricas separan por vía.
+- **Invariantes:**
+  - Nunca escribe en `activas/`, el OST, PRDs ni fichas EV; nunca decide ship/no-ship (constitución, reglas 3 y 5).
+  - Todo ítem nace en `borrador` (regla 4); `aprobado` y `validado` los mueve la persona responsable.
+  - Si el proyecto tiene su propia skill de orquestación, esa manda.
+  - Sin P60 se comporta igual que fuera del framework: `references/p60.md` solo se carga en modo P60.
+
+## Criterios de aceptación
+- [x] `SKILL.md` con las 4 secciones del estándar; estados, comunicación y modo P60 en `references/`.
+- [x] `description` en una línea, empieza con verbo, sin disparadores que compitan con discovery («qué viene», «anota esto»).
+- [x] `references/p60.md` con las guardas: cita sin copiar, `activas/` intocable, `en-prod` ≠ ship, experimento manda
+      sobre el vistazo a 7 días, vuelta al context repo por lote, apetito y circuit breaker.
+- [x] `scripts/backlog.py`: `--via`/`--acepta` en `nuevo`; tablero y métricas por vía; «sin traza al OST» cuando el
+      perfil declara un context repo; `chequeo` avisa vía o `acepta` faltantes en ítems aprobados.
+- [x] `templates/item.md` con `via`, `acepta`, `trazabilidad.evidencia`, `trazabilidad.spec`, `resultado.experimento`.
+- [x] Registrada en `skills/_index.md` como transversal de Build.
+- [x] Prueba en frío con un agente sin contexto en ambos modos (2026-11-02). Corregido lo que encontró: `campo()` con valor vacío y comentario, `--origen` a `trazabilidad.origen`, chequeo de evidencia sin respaldo, camino sin remoto ni CI, dónde vive `backlog/` (rutas absolutas en el encargo), cierre del lote al mergear, analyze-gate en modo P60, cita del Iteration PRD como `<epica>/<feature>#<NN>`, «sin traza» solo para evidencia o sin vía.
+
+## Decisiones (ADR inline)
+- **Carpeta `scripts/`** (no está en el estándar original de skills): `backlog.py` es el único lugar que genera el
+  tablero y las métricas; mantenerlo a mano se desactualiza. El estándar ahora la admite para skills que necesitan
+  código determinista.
+- **Una sola skill con dos modos** en vez de una variante P60: se comparte con gente que no usa P60, y dos copias
+  derivan. El costo es una referencia condicional (`p60.md`).
+- **`validado` conserva su nombre** aunque en P60 `validated` llega tras el experimento: renombrarlo a `aceptado`
+  rompería los backlogs existentes. La diferencia se explica en `references/estados.md` §1. *Revisar* en la próxima
+  versión mayor.
+
+## Changelog
+| Version | Date | Author | Description |
+|---------|------|--------|-------------|
+| 1.0 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Incorporada a P60 desde la skill global nacida en Builderia: formato del estándar, modos construcción y P60, vías declaradas, `scope: global`. Decisiones de Guille Becerra O. |

@@ -14,6 +14,7 @@
 # Qué hace: baja el release, lo deja en PREFIX/versions/<versión>/, apunta PREFIX/current
 # a esa versión y crea BIN-DIR/p60. No usa sudo, no edita archivos de tu shell y no toca
 # ningún proyecto: para instalar P60 en un producto, después corre `p60 init`.
+# Si instalaste skills globales (`p60 skills add`), los lleva a la versión nueva sin pisar tus cambios.
 
 set -euo pipefail
 REPO="guillebecerrao/p60"
@@ -107,4 +108,6 @@ case ":$PATH:" in
     ;;
   *) t path "$BIN_DIR";;
 esac
+# Skills globales que esta persona instaló (p60 skills add): se refrescan con la versión nueva.
+[ -f "$PREFIX/global-manifest.json" ] && "$PREFIX/current/tools/p60" skills refresh || true
 if [ -n "$previa" ] && [ "$previa" != "$ver" ]; then echo "$(t next_up "$previa")"; else echo "$(t next)"; fi

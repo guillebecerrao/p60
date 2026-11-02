@@ -1,9 +1,9 @@
 ---
 title: "P60 — Constitución"
 type: constitution
-version: 2.4
+version: 3.0
 status: active
-last_sync: 2026-10-19
+last_sync: 2026-11-02
 ---
 
 # P60 — Constitución
@@ -13,7 +13,7 @@ last_sync: 2026-10-19
 
 ## Principios
 
-1. **Nada se construye sin spec. Ninguna spec sin evidencia. Todo lo construido se valida.** El loop `Evidencia → Especificación → Implementación → Validación → Aprendizaje` es la ley del framework.
+1. **Se construye con evidencia, y cualquier otra vía se declara.** La vía recomendada es la evidencia: un método para obtenerla, y la evidencia y la estrategia disponibles definen qué construir (`Evidencia → Especificación → Implementación → Validación → Aprendizaje`). Mantenimiento, urgencia y apuesta son vías legítimas si se declaran y alguien acepta el riesgo. Lo que se construye por ellas se observa y vuelve como evidencia. Todo lo construido se valida.
 2. **La evidencia raíz es más amplia que el research de usuario.** Ancla en la estrategia de negocio (Etapa 0) y admite mercado y usuario temprano. Sin fundación, el discovery prioriza en el vacío.
 3. **El contexto vive autocontenido en su carpeta `p60/`, por defecto en un repo propio separado del código.** Instalarlo dentro de un codebase (p. ej. una landing o un proyecto chico) es una opción aceptada: el framework lo advierte y sugiere el repo separado, pero no lo impide. En ambos casos el contexto no se mezcla con el código: todo vive en `p60/`.
 4. **Fuente única del OST.** Toda oportunidad, solución y spec se traza a un nodo del Opportunity Solution Tree. Nunca se copia ni duplica.
@@ -55,3 +55,4 @@ last_sync: 2026-10-19
 | 2.2 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Regla 1 incluye el tipo `tool` (CLI, scripts, hooks), alineado con `_standards/component-spec.md`. Aprobado por Guille Becerra O. |
 | 2.3 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Principio 3 enmendado: el contexto vive autocontenido en `p60/`; repo propio por defecto, dentro de un codebase como opción aceptada con advertencia. Decisión de Guille Becerra O. |
 | 2.4 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Regla 13: `p60 lint` revisa el producto donde corre; `--framework` (o `tools/p60-lint.sh`) la fuente. Antes apuntaba a un script que no existe en los productos. Aprobado por Guille Becerra O. |
+| 3.0 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Principio 1 enmendado: de «nada se construye sin spec» a «se construye con evidencia, y cualquier otra vía se declara» (mantenimiento, urgencia, apuesta, con quien acepta el riesgo). La regla 1 (todo componente con `.spec.md`) no cambia. Ver ADR-002. Decisión de Guille Becerra O. |

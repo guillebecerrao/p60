@@ -2,7 +2,7 @@
 title: "P60 — Instalación"
 author: Guille Becerra O
 created: 2026-10-19
-version: 1.0
+version: 1.1
 status: active
 audience: cualquier persona que quiera usar P60 en un producto
 language: es
@@ -87,10 +87,22 @@ p60 update               # aplica
 
 `update` actualiza lo que no tocaste, te pregunta por lo que editaste (o deja la versión nueva al lado, como `.p60-new`), restaura lo que falte y nunca borra sin confirmación. No hace commit.
 
+## Skills globales
+
+Algunas skills acompañan a una **persona**, no a un proyecto: por ejemplo `orquestar-entrega`, que orquesta la construcción con agentes en el repo de código. No se copian a cada producto; las instalas tú en tus skills de usuario (`~/.claude/skills`, o `$CLAUDE_CONFIG_DIR/skills` si lo usas):
+
+```bash
+p60 skills                          # lista las skills; al final, las globales y si las tienes
+p60 skills add orquestar-entrega    # la instala
+p60 skills remove orquestar-entrega # la quita
+```
+
+Desde que la instalas, `p60 self-update` la mantiene al día sin pisar lo que hayas editado (deja la versión nueva al lado, como `.p60-new`). Si ya tenías una copia manual, `add` la guarda en `~/.p60/backups/` antes de reemplazarla y te pide confirmación. `p60 update` dentro de un producto no toca tus skills globales.
+
 ## Desinstalar
 
 - **De un producto:** borra `p60/`, el bloque `<!-- P60:BEGIN … P60:END -->` del `CLAUDE.md` y, de `.claude/`, los agentes y skills de P60 (la lista exacta está en `p60/_framework/manifest.json`) más la entrada `gate-zonas` de `.claude/settings.json`. Hazlo antes de borrar `p60/`.
-- **Del computador:** `rm -rf ~/.p60 ~/.local/bin/p60`.
+- **Del computador:** primero quita tus skills globales (`p60 skills remove <skill>`; `p60 skills` muestra cuáles tienes) y después `rm -rf ~/.p60 ~/.local/bin/p60`.
 
 ## Problemas comunes
 
@@ -105,3 +117,4 @@ p60 update               # aplica
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
 | 1.0 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Creación: instalación agent-driven y manual, qué se crea, actualizar, desinstalar. |
+| 1.1 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Skills globales: `p60 skills add/remove`, refresco con `self-update` y orden para desinstalar. |

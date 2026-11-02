@@ -1,10 +1,10 @@
 ---
 component: context-repo
 type: template
-version: 2.3
+version: 2.4
 status: draft
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-02
 depends_on: [constitution, artifacts, bibliotecario-evidencia, p60-cli]
 ---
 
@@ -54,3 +54,4 @@ Definir la estructura canónica y los archivos semilla del context repo de un pr
 | 2.1 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Layout: todo el contexto y el framework dentro de `p60/` (visible); framework en `p60/_framework/`. Fuera solo `.claude/` y un bloque en `CLAUDE.md` de la raíz. |
 | 2.2 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Admite instalar en un codebase con advertencia (constitución 2.3). |
 | 2.3 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | CLAUDE.md semilla: dónde vive el código cuando comparte repo (`src/`, `site/`), fuera de los guardarraíles, y cómo registrar un spike previo a la Etapa 0. |
+| 2.4 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Resolver del `CLAUDE.md` (es/en/pt): el estado operativo de Build va en `backlog/` del repo de código, no en `p60/` (ADR-002). |

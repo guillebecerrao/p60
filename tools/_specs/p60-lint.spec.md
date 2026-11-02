@@ -1,10 +1,10 @@
 ---
 component: p60-lint
 type: tool
-version: 1.1
+version: 1.2
 status: active
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-02
 depends_on: [constitution, component-spec]
 ---
 
@@ -15,7 +15,7 @@ Volver verificable la regla 13 de la constitución: comprobar en segundos que el
 
 ## Contrato
 - **Uso:** `tools/p60-lint.sh [RAÍZ]` (default: el padre de `tools/`), o `p60 lint`.
-- **Checks:** (1) cada skill tiene `SKILL.md`, spec, frontmatter completo y registro en `skills/_index.md`, sin entradas fantasma; (2) cada agente tiene spec y wrapper nativo; (2b) cada tool tiene spec en `tools/_specs/`; (3) sincronía: `last_sync` de cada spec ≥ fecha del último commit de su componente; (4) las rutas de navegación del `CLAUDE.md` existen.
+- **Checks:** (1) cada skill tiene `SKILL.md`, spec, frontmatter completo (con `scope` válido si lo declara) y registro en `skills/_index.md`, sin entradas fantasma; (2) cada agente tiene spec y wrapper nativo; (2b) cada tool tiene spec en `tools/_specs/`; (3) sincronía: `last_sync` de cada spec ≥ fecha del último commit de su componente; (4) las rutas de navegación del `CLAUDE.md` existen.
 - **Output:** líneas `OK` / `WARN` / `FAIL` y un resumen. Exit 1 si hay algún FAIL; 0 si solo hay OK o WARN.
 - **Ámbito:** markdown del repo del framework. No verifica código (ADR-001).
 
@@ -33,3 +33,4 @@ Volver verificable la regla 13 de la constitución: comprobar en segundos que el
 |---------|------|--------|-------------|
 | 1.0 | 2026-07-13 | Claude Fable 5 (Product-Builder) | Lint creado (pasada Fable 5); spec retroactiva. |
 | 1.1 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Spec creada al incorporar el tipo `tool`. Nuevo check 2b (tools ↔ spec) y sincronía de tools. |
+| 1.2 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Check de skills: `scope`, si existe, vale `instancia` o `global` (ADR-002). |

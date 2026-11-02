@@ -2,9 +2,18 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
-## Sin publicar
+## v2.2.0 — 2026-11-02
 
+Build con agentes y un cambio de enfoque: construir con evidencia, y declarar cuando no la hay.
+
+- **Constitución 3.0, principio 1:** de «nada se construye sin spec» a «se construye con evidencia, y cualquier otra vía se declara». Mantenimiento, urgencia y apuesta son vías legítimas si se declaran y alguien acepta el riesgo; lo que se construye por ellas vuelve como evidencia. Nuevo lema: *Construye con evidencia. Declara cuando no la tienes. Aprende de todo lo que construyes.* La regla 1 (todo componente del framework con `.spec.md`) no cambia.
+- **Skill nueva `orquestar-entrega`** (Build): orquesta la construcción con agentes en paralelo desde un backlog en `backlog/` del repo de código. Dos modos: **construcción** (un ítem con criterios verificables es la spec, de cualquier tamaño) y **P60** (traza al OST, cita el Iteration PRD y deja experimento y ship a sus skills). Cada ítem declara su vía. Nació operando Builderia. Está en español.
+- **Skills globales, a pedido:** `p60 skills add|remove <skill>` instala una skill en tus skills de usuario (`~/.claude/skills` o `$CLAUDE_CONFIG_DIR/skills`); `self-update` la mantiene al día sin pisar tus cambios. No se copian a los productos ni las instala `p60 update`.
+- **ADR-002:** Build orquestado por agentes, `backlog/` en el repo de código, vías declaradas y skills globales.
+- La Guía, el README (es/pt/en) y el resolver del `CLAUDE.md` de los productos nuevos reflejan lo anterior. Los productos existentes reciben la Guía y el índice de skills con `p60 update`; la fila nueva del resolver llega solo a los productos nuevos.
 - `p60 init` crea `p60/shape/guia-entrevistas/`, la carpeta donde el skill `brief-entrevista` guarda sus guías.
+
+**Para empezar a usar `orquestar-entrega`:** `p60 self-update`, después `p60 skills add orquestar-entrega` (una sola vez; si ya tenías una copia manual, queda respaldada en `~/.p60/backups/`). Desde ahí, cada `self-update` la refresca.
 
 ## v2.1.2 — 2026-10-19
 

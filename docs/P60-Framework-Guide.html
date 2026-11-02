@@ -185,7 +185,7 @@
 
   <main>
     <div class="hero" id="top">
-      <div class="eyebrow">Framework Guide · v0.5 · borrador</div>
+      <div class="eyebrow">Framework Guide · v0.7 · borrador</div>
       <h1>P60</h1>
       <p class="sub">Lleva todo el trabajo de un Product Leader —descubrir, priorizar, validar, especificar— a un repositorio de git operado con agentes de IA.</p>
       <div class="meta">
@@ -221,8 +221,8 @@
         <p>Café bien hecho no es agua vertida rápido: es giro constante, filtro que discrimina y goteo sostenido. Producto bien hecho, igual.</p>
       </div>
 
-      <h3>La filosofía: nada se construye sin spec, ninguna spec sin evidencia</h3>
-      <p>P60 parte de un principio de <strong>Spec-Driven Development (SDD)</strong>: la especificación es el artefacto central que guía diseño, implementación y validación. Y toda spec se respalda en evidencia. El ciclo completo es un loop de aprendizaje:</p>
+      <h3>La filosofía: construir con evidencia, y declarar cuando no la hay</h3>
+      <p>P60 parte de un principio de <strong>Spec-Driven Development (SDD)</strong>: la especificación es el artefacto central que guía diseño, implementación y validación, y la vía recomendada es respaldarla en evidencia. El ciclo completo es un loop de aprendizaje:</p>
       <div class="diagram">
         <div class="cap">El loop central</div>
 <pre>   Evidencia ──▶ Especificación ──▶ Implementación ──▶ Validación
@@ -231,8 +231,9 @@
       </div>
       <div class="callout spec">
         <span class="lbl">Principio</span>
-        <p><strong>Nada se construye sin spec. Ninguna spec se escribe sin evidencia. Todo lo construido se valida.</strong></p>
+        <p><strong>Construye con evidencia. Declara cuando no la tienes. Aprende de todo lo que construyes.</strong></p>
       </div>
+      <p>Las empresas tienen <em>keep the lights on</em>, urgencias contractuales e ideas que alguien quiere probar asumiendo el riesgo. El framework no lo impide: lo hace visible. Además de la <strong>evidencia</strong> (la vía recomendada), hay tres <strong>vías declaradas</strong>: <strong>mantenimiento</strong>, <strong>urgencia</strong> y <strong>apuesta</strong>. Cada una dice quién acepta el riesgo, y una apuesta declara qué se va a observar, para que lo aprendido vuelva como evidencia. Lo que no se permite es construir por una vía sin declararla (constitución, principio 1; ADR-002).</p>
       <p>Esto le garantiza al agente —y al equipo humano— el contexto correcto, en el momento correcto, para construir lo correcto. El repositorio no es un archivo de documentos: es el <strong>sistema de contexto compartido</strong> del squad, y crece con cada ciclo.</p>
 
       <h3>Un matiz fundamental: la evidencia raíz es más amplia que el research de usuario</h3>
@@ -276,7 +277,7 @@
         <div class="step"><div class="k">2</div><div class="t">Ideate</div><div class="d">Ideas de solución</div></div>
         <div class="step"><div class="k">3</div><div class="t">Validate</div><div class="d">Validar supuestos</div></div>
         <div class="step"><div class="k">4</div><div class="t">Handoff</div><div class="d">PRD validado + ADR</div></div>
-        <div class="step"><div class="k">5</div><div class="t">Build</div><div class="d">Speckit / dev team</div></div>
+        <div class="step"><div class="k">5</div><div class="t">Build</div><div class="d">Agentes / dev team</div></div>
         <div class="step"><div class="k">6</div><div class="t">Experimentación</div><div class="d">Validación post-build</div></div>
       </div>
       <div class="tw"><table>
@@ -368,7 +369,7 @@
         <li><b>Ideate</b> — para esa oportunidad se generan ideas de solución y se preseleccionan candidatas.</li>
         <li><b>Validate</b> — cada candidata arranca un <b>PRD-brief</b> + <b>prototipo de baja fidelidad</b>; se identifican y validan supuestos con evidencia real. La ganadora queda <code>selected</code>.</li>
         <li><b>Handoff</b> — el PRD-brief seleccionado madura a <b>PRD de feature validado + ADR + prototipo alta-fi</b>, bajo el <b>PRD Maestro</b> de su épica (que se actualiza para reflejar la nueva feature). Se descompone en <b>Iteration PRDs</b> dev-ready. Al aprobarse, el doc se mueve a <code>activas/</code> — y se congela.</li>
-        <li><b>Build</b> — las specs se materializan. Cuando construye un agente, lo orquesta <b>Speckit</b> (<code>constitution → specify → plan → tasks → analyze → implement</code>); cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso.</li>
+        <li><b>Build</b> — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta <b><code>orquestar-entrega</code></b> (skill global, <code>p60 skills add orquestar-entrega</code>): backlog en <code>backlog/</code>, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. Un ítem con criterios de aceptación verificables cuenta como spec. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). <code>en-prod</code> cierra el Build, no la feature.</li>
         <li><b>Experimentación</b> — lo construido se valida con uso real. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a <code>validated</code> y su Iteration PRD se mueve a <code>cerradas/</code> como respaldo-de-contexto.</li>
       </ol>
       <p>Cada cierre de sub-proceso dispara una retro de proceso, una actualización de la bitácora y —opcionalmente— una presentación HTML ejecutiva para stakeholders. El OST se actualiza en cada etapa.</p>
@@ -388,7 +389,7 @@
     </section>
 
     <footer>
-      <p class="src">Fuente: P60-Framework-Guide.md · v0.5 · status: draft</p>
+      <p class="src">Fuente: P60-Framework-Guide.md · v0.7 · status: draft</p>
       <div class="meta">
         Autoría original: <strong>Guille Becerra O</strong> — hello@guillebecerrao.cl<br>
         Última modificación: 2026-07-14
