@@ -2,6 +2,12 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
+## v2.2.1 — 2026-11-02
+
+- `orquestar-entrega`: `backlog.py mover` ya no acepta cualquier salto de estado. Retroceder y los laterales siguen libres; desde `aprobado` se avanza de a un paso (nada llega a `en-prod` sin `validado`), salvo con `--forzar "motivo"`, que queda en el historial. `aprobado`, `validado`, `pospuesto` y `descartado` registran quién decidió (`--por`, o la persona «Responsable» del perfil). `--rama`, `--worktree`, `--agente` y `--carril` llenan `asignacion`.
+
+Quien instaló la skill la recibe con `p60 self-update`.
+
 ## v2.2.0 — 2026-11-02
 
 Build con agentes y un cambio de enfoque: construir con evidencia, y declarar cuando no la hay.

@@ -12,7 +12,9 @@ Sin dependencias (solo biblioteca estándar de Python 3.9+). Trabaja sobre una c
 
 Uso:
   backlog.py nuevo "Título del ítem" [--tipo fix] [--via urgencia --acepta Ana] [--padre EP-001] [--estado borrador] [--origen TEXTO]
-  backlog.py mover BL-012 en-curso [--pr 110] [--lote 2026-10-23] [--release v1.4]
+  backlog.py mover BL-012 en-curso [--rama feat/x --worktree RUTA --agente ID --carril 2] [--pr 110] [--lote 2026-10-23] [--release v1.4]
+  backlog.py mover BL-012 aprobado [--por Ana]          (estados de la persona responsable; por defecto, la del perfil)
+  backlog.py mover BL-012 en-prod --forzar "motivo"     (salto fuera del flujo, queda en el historial)
   backlog.py retrabajo BL-012 "qué se corrigió y por qué"
   backlog.py tablero [--escribir]
   backlog.py metricas [--json]
@@ -52,6 +54,9 @@ COLUMNAS = ["Refinar", "Listo", "En curso", "Revisión", "Validar", "Validado", 
 VIAS = ["evidencia", "mantenimiento", "urgencia", "apuesta"]
 # Ítems que ya no cuentan para la traza: lo descartado, lo pospuesto y las ideas sin trabajar.
 FUERA_DE_TRAZA = {"borrador", "pospuesto", "descartado"}
+# Estados que mueve la persona responsable (references/estados.md §1): el historial registra quién.
+DEL_RESPONSABLE = {"aprobado", "validado", "pospuesto", "descartado"}
+ASIGNACION = ["carril", "agente", "worktree", "rama"]
 INICIO, FIN = "<!-- tablero:inicio -->", "<!-- tablero:fin -->"
 HOY = dt.date.today
 
@@ -223,6 +228,34 @@ def localizar(base: Path, iid: str) -> Path:
     return hallados[0]
 
 
+def responsable(base: Path) -> str:
+    perfil = base / "PERFIL.md"
+    if not perfil.is_file():
+        return ""
+    m = re.search(r"^\s*-\s*\*\*Responsable:\*\*[ \t]*([^\n.]*)", perfil.read_text(encoding="utf-8"), re.M)
+    nombre = m.group(1).strip() if m else ""
+    return "" if nombre.lower() in ("", "nombre") else nombre
+
+
+def salto_invalido(fm: str, destino: str) -> str | None:
+    """Por qué el cambio de estado se sale del flujo, o None si es válido.
+
+    Retroceder siempre se puede (retrabajo, volver a refinar) y los laterales se alcanzan desde cualquier estado.
+    Antes de `aprobado` se puede avanzar de un salto hasta `aprobado` (la orden directa); desde ahí, de a un paso,
+    para que cada etapa quede con fecha en el historial y nadie salte la validación.
+    """
+    actual = canon(campo(fm, "estado"))
+    if actual in LATERALES:  # vuelve de un lateral: cuenta el último estado del flujo
+        previos = [canon(e) for e in re.findall(r"\{estado:\s*([\w-]+)", fm) if canon(e) in FLUJO]
+        actual = previos[-1] if previos else ""
+    if destino in LATERALES or actual not in FLUJO:
+        return None
+    i, j = FLUJO.index(actual), FLUJO.index(destino)
+    if j <= i + 1 or j <= FLUJO.index("aprobado"):
+        return None
+    return f"de {actual} a {destino} salta {', '.join(FLUJO[i + 1:j])}"
+
+
 def cmd_mover(base: Path, a) -> int:
     if a.estado and a.estado not in FLUJO + LATERALES + list(ALIAS):
         sys.exit(f"Estado desconocido: {a.estado}. Válidos: {', '.join(FLUJO + LATERALES)}")
@@ -233,16 +266,32 @@ def cmd_mover(base: Path, a) -> int:
     fm, cuerpo = partes
     ahora = dt.datetime.now().isoformat(timespec="minutes")
     if a.estado:
+        destino = canon(a.estado)
+        motivo = salto_invalido(fm, destino)
+        if motivo and not a.forzar:
+            sys.exit(f"{a.id}: {motivo}. Muévelo paso a paso o usa --forzar \"motivo\".")
+        por = a.por or (responsable(base) if destino in DEL_RESPONSABLE else "")
+        if destino in DEL_RESPONSABLE and not por:
+            sys.exit(f"{a.id}: «{destino}» lo decide la persona responsable. Indica quién con --por NOMBRE "
+                     "o escribe «Responsable» en PERFIL.md.")
+        extra = f", por: {json.dumps(por, ensure_ascii=False)}" if por else ""
+        if motivo:
+            extra += f", forzado: {json.dumps(a.forzar, ensure_ascii=False)}"
         fm = re.sub(r"^historial:\s*\[\s*\].*$", "historial:", fm, flags=re.M)
         if not re.search(r"^historial:", fm, re.M):
             fm = fm.rstrip("\n") + "\nhistorial:\n"
-        entrada = f"  - {{estado: {a.estado}, fecha: {ahora}}}\n"
+        entrada = f"  - {{estado: {a.estado}, fecha: {ahora}{extra}}}\n"
         fm = re.sub(r"(^historial:[ \t]*\n(?:  - .*\n)*)", lambda m: m.group(1) + entrada, fm, count=1, flags=re.M)
         fm = poner(fm, "estado", a.estado)
         fm = poner(fm, "actualizado", ahora[:10])
         if canon(a.estado) == "en-prod" and not subcampo(fm, "revisar"):
             revisar = (HOY() + dt.timedelta(days=7)).isoformat()
             fm = re.sub(r"\brevisar:[ \t]*(null|~)?", lambda _: f"revisar: {revisar}", fm, count=1)
+    for clave in ASIGNACION:
+        valor = getattr(a, clave)
+        if valor:
+            fm = re.sub(rf"(^asignacion:.*?\b{clave}:[ \t]*)[^,}}\n]*", lambda m: m.group(1) + json.dumps(valor, ensure_ascii=False),
+                        fm, count=1, flags=re.M)
     if a.pr:
         m = re.search(r"^prs:\s*\[(.*?)\]", fm, re.M)
         previos = [int(x) for x in re.findall(r"\d+", m.group(1))] if m else []
@@ -487,6 +536,10 @@ def main() -> int:
     p.add_argument("--pr", type=int, action="append", default=[])
     p.add_argument("--lote")
     p.add_argument("--release")
+    p.add_argument("--por", help="quién mueve un estado de la persona responsable (por defecto, la del perfil)")
+    p.add_argument("--forzar", metavar="MOTIVO", help="permite un salto fuera del flujo y lo registra")
+    for clave in ASIGNACION:
+        p.add_argument(f"--{clave}")
     p.set_defaults(fn=cmd_mover)
 
     p = sub.add_parser("retrabajo")

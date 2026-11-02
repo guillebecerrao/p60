@@ -32,6 +32,13 @@ laterales: pospuesto · descartado · bloqueado-humano · externo
 | `externo` | tú | Lo lleva otra sesión o persona. No se toca, pero cuenta para los choques de área. |
 
 Cambia el estado con `backlog.py mover`, no a mano: así queda el historial que alimenta las métricas y el tablero.
+`mover` hace cumplir el flujo:
+
+- Retroceder siempre se puede (retrabajo, volver a refinar), y los laterales se alcanzan desde cualquier estado.
+- Antes de `aprobado` se puede saltar hasta `aprobado` (la orden directa); desde ahí se avanza de a un paso, así que
+  nadie llega a `en-prod` sin pasar por `validado`. Un salto excepcional va con `--forzar "motivo"` y queda registrado.
+- Los estados de la persona responsable registran quién decidió: `--por NOMBRE`, o por defecto la persona
+  «Responsable» de `PERFIL.md`. Sin ninguna de las dos, `mover` no los acepta.
 
 > **Modo P60:** `validado` aquí significa *aceptado por la persona responsable*, no el estado `validated` de una spec
 > P60, que solo llega tras el experimento y `decision-ship` (`references/p60.md`).

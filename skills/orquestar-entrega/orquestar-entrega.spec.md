@@ -1,7 +1,7 @@
 ---
 component: orquestar-entrega
 type: skill
-version: 1.0
+version: 1.1
 status: active
 agent_role: architect
 last_sync: 2026-11-02
@@ -41,6 +41,8 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
       sobre el vistazo a 7 días, vuelta al context repo por lote, apetito y circuit breaker.
 - [x] `scripts/backlog.py`: `--via`/`--acepta` en `nuevo`; tablero y métricas por vía; «sin traza al OST» cuando el
       perfil declara un context repo; `chequeo` avisa vía o `acepta` faltantes en ítems aprobados.
+- [x] `backlog.py mover` hace cumplir el flujo (retroceso libre; avance de a un paso desde `aprobado`; `--forzar` con
+      motivo), registra `por` en los estados de la persona responsable y llena `asignacion`.
 - [x] `templates/item.md` con `via`, `acepta`, `trazabilidad.evidencia`, `trazabilidad.spec`, `resultado.experimento`.
 - [x] Registrada en `skills/_index.md` como transversal de Build.
 - [x] Prueba en frío con un agente sin contexto en ambos modos (2026-11-02). Corregido lo que encontró: `campo()` con valor vacío y comentario, `--origen` a `trazabilidad.origen`, chequeo de evidencia sin respaldo, camino sin remoto ni CI, dónde vive `backlog/` (rutas absolutas en el encargo), cierre del lote al mergear, analyze-gate en modo P60, cita del Iteration PRD como `<epica>/<feature>#<NN>`, «sin traza» solo para evidencia o sin vía.
@@ -59,3 +61,4 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 | Version | Date | Author | Description |
 |---------|------|--------|-------------|
 | 1.0 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Incorporada a P60 desde la skill global nacida en Builderia: formato del estándar, modos construcción y P60, vías declaradas, `scope: global`. Decisiones de Guille Becerra O. |
+| 1.1 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | `mover` valida saltos de estado, registra quién mueve los estados de la persona responsable y llena `asignacion`. |

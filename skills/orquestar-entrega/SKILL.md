@@ -1,7 +1,7 @@
 ---
 name: orquestar-entrega
 description: Orquesta la entrega de software con agentes en paralelo desde un backlog en archivos — registra pedidos, prioriza, reparte ítems aprobados a worktrees, integra, prepara la revisión humana y lleva lo validado a producción.
-version: 1.0
+version: 1.1
 status: active
 scope: global
 triggers: ["orquestar-entrega", "orquestar la entrega", "sigue con el backlog", "agrega al backlog", "trabaja el backlog con agentes", "qué me toca revisar", "arma un lote", "pasa esto a prod", "retoma la entrega"]
@@ -96,7 +96,7 @@ Si no hay nada para la persona responsable, la vuelta es silenciosa.
   de producto. Tres o más decisiones pendientes van a un archivo (`templates/decisiones.md`).
 - **Despacho:** al liberarse un carril, elige el siguiente `aprobado` por puntaje (criterios §1), decide paralelo, cola o
   mismo agente (criterios §2), crea worktree y rama desde la principal actualizada, lanza el agente en segundo plano con
-  el encargo (criterios §6) y `backlog.py mover <ID> en-curso`. Sigue conversando mientras tanto.
+  el encargo (criterios §6) y `backlog.py mover <ID> en-curso --rama … --worktree … --agente …`. Sigue conversando mientras tanto.
 
 ### Cierre de un ítem
 
