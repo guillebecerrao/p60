@@ -42,11 +42,13 @@ Claude: [assumption-testing] Supuesto más riesgoso: "quien puede pausar no canc
         Umbral registrado ANTES de ver datos: ≥ 25% elige pausar.
         … resultado 34%. Te propongo "pausar un envío" como selected.
 Tú:     de acuerdo
-Claude: [redactar-prd] PRD de feature + 2 Iteration PRDs (rebanadas verticales).
+Claude: [redactar-prd] PRD de feature, prototipo funcional y 2 Iteration PRDs.
+        ¿Diseñamos ya cómo medirla? Así la instrumentación entra en la spec.
+Tú:     sí
+Claude: [disenar-experimento] A/B al 50% durante 4 semanas, umbral pre-registrado.
+        Los eventos "pausar" y "reanudar" quedan en los Iteration PRDs.
         Al aprobarlos pasan a activas/ y quedan congelados.
-        … se construyen en el repo de código …
-Tú:     diseñemos el experimento
-Claude: [disenar-experimento] A/B al 50%, corte el 30 de noviembre, umbral pre-registrado.
+        … se construyen en el repo de código y se lanza el experimento …
         … llega el corte …
 Claude: [decision-ship] Retención +6 pts, sobre el umbral. Recomiendo ship. Decides tú.
 ```
@@ -77,9 +79,9 @@ Instalar → Etapa 0 → Shape → Ideate → Validate → Handoff → Build →
 | **Shape** | "Creemos el OST" · "Procesa esta transcripción" | `ost-facilitator` `interview-snapshot` `brief-entrevista` | `p60/contexto/estrategia/ost.md`, snapshots en `p60/shape/` | **Tú** eliges la oportunidad y el apetito |
 | **Ideate** | "Generemos ideas para la oportunidad target" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` | **Tú** preseleccionas candidatas |
 | **Validate** | "Mapea los supuestos de esta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de supuestos y PRD-brief en `p60/validate/` | Hay una solución `selected` con evidencia |
-| **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro, PRD de feature, ADR e Iteration PRDs en `p60/handoff-delivery/` | **Tú** apruebas el Iteration PRD (queda congelado) |
+| **Handoff** | "Madura el brief seleccionado a PRD" · "¿Cómo vamos a medir esta feature?" | `redactar-prd` `disenar-experimento` | PRD Maestro, PRD de feature, ADR e Iteration PRDs con su instrumentación en `p60/handoff-delivery/`; prototipo y experimento, recomendados | **Tú** apruebas el Iteration PRD (queda congelado) |
 | **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código: directo desde el backlog, o con el Iteration PRD como input en ciclo completo)* | `orquestar-pb` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
-| **Experimentación** | "Diseñemos el experimento" · "Llegó el corte: decidamos" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` | **Tú** decides ship, no-ship o iterar |
+| **Experimentación** | "Lancemos el experimento" · "Llegó el corte: decidamos" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` | **Tú** decides ship, no-ship o iterar |
 
 **En cualquier momento:** "deja esto en el inbox" (`bibliotecario-evidencia`: ficha `EV-NNN` buscable), "cerremos el ciclo" (`cierre-de-ciclo`), "genera el HTML del OST para presentarlo" (`generar-presentacion-html`).
 
@@ -148,8 +150,9 @@ P60 no trae un set fijo de métricas: las métricas aparecen como parte del proc
 - **Etapa 0:** recoges los objetivos del negocio y las métricas que ya tienes; salen de 1 a 3 outcomes candidatos medibles.
 - **Shape:** eliges el outcome, una métrica de comportamiento con línea base, meta y plazo (en el ejemplo, «retención al mes 4 de 41% a 55%»). Todo lo que viene después se traza a ella.
 - **Validate:** cada test de supuestos fija su umbral de decisión antes de correr.
-- **Experimentación:** la métrica primaria es la del outcome, con guardarraíles (lo que no puede empeorar) y un umbral registrado antes de ver datos; ship o no-ship se decide contra ese umbral.
+- **Handoff:** se diseña cómo medir la feature: métrica primaria (la del outcome), guardarraíles, un umbral registrado antes de ver datos y la instrumentación que Build implementa de una vez. El experimento se recomienda, no se exige.
 - **Build:** el backlog mide el flujo (tiempo de entrega, retrabajo, trabajo por vía) y, a los 7 días en producción, si lo entregado movió la señal que declaró.
+- **Experimentación:** se lanza el experimento y, al corte, ship o no-ship se decide contra ese umbral.
 
 Lo que P60 sí pide siempre es escribir la métrica y su umbral antes de mirar los resultados.
 
@@ -218,8 +221,10 @@ Você:   pausar um envio e frequência flexível
 Claude: [assumption-testing] Premissa mais arriscada: "quem pode pausar não cancela".
         Teste mais barato: botão "pausar" no fluxo de cancelamento (fake door).
         Limiar registrado ANTES de ver os dados: ≥ 25% escolhe pausar. … resultado 34%.
-Claude: [redactar-prd] PRD de feature + 2 Iteration PRDs. Ao aprovar, ficam congelados.
-        … construção no repo de código …
+Claude: [redactar-prd] PRD de feature, protótipo funcional e 2 Iteration PRDs.
+Claude: [disenar-experimento] A/B a 50% por 4 semanas, limiar pré-registrado; os eventos
+        "pausar" e "retomar" entram nos Iteration PRDs. Ao aprovar, ficam congelados.
+        … construção no repo de código e lançamento do experimento …
 Claude: [decision-ship] Retenção +6 pts, acima do limiar. Recomendo ship. Você decide.
 ```
 
@@ -241,9 +246,9 @@ O nome vem da **V60**, a cafeteira de filtragem manual. O P é de produto.
 | **Shape** | "Vamos criar a OST" · "Processe esta transcrição" | `ost-facilitator` `interview-snapshot` `brief-entrevista` | `p60/contexto/estrategia/ost.md`, snapshots em `p60/shape/` |
 | **Ideate** | "Vamos gerar ideias para a oportunidade alvo" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Mapeie as premissas desta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de premissas e PRD-brief em `p60/validate/` |
-| **Handoff** | "Amadureça o brief selecionado em PRD" | `redactar-prd` | PRD Mestre, PRD de feature, ADR e Iteration PRDs em `p60/handoff-delivery/` |
+| **Handoff** | "Amadureça o brief selecionado em PRD" · "Como vamos medir esta feature?" | `redactar-prd` `disenar-experimento` | PRD Mestre, PRD de feature, ADR e Iteration PRDs com sua instrumentação em `p60/handoff-delivery/`; protótipo e experimento, recomendados |
 | **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código: direto do backlog, ou com o Iteration PRD como input no ciclo completo)* | `orquestar-pb` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
-| **Experimentação** | "Vamos desenhar o experimento" · "Chegou o corte: vamos decidir" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
+| **Experimentação** | "Vamos lançar o experimento" · "Chegou o corte: vamos decidir" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 Os skills podem ser chamados em qualquer idioma; os nomes de pastas são canônicos e não mudam.
 
@@ -276,8 +281,9 @@ O P60 não traz um conjunto fixo de métricas: as métricas aparecem como parte 
 - **Etapa 0:** você reúne os objetivos do negócio e as métricas que já tem; saem de 1 a 3 outcomes candidatos mensuráveis.
 - **Shape:** você escolhe o outcome, uma métrica de comportamento com linha de base, meta e prazo (no exemplo, «retenção no mês 4 de 41% para 55%»). Tudo o que vem depois se rastreia até ela.
 - **Validate:** cada teste de suposições fixa seu limiar de decisão antes de rodar.
-- **Experimentação:** a métrica primária é a do outcome, com guardrails (o que não pode piorar) e um limiar registrado antes de ver os dados; ship ou no-ship se decide contra esse limiar.
+- **Handoff:** desenha-se como medir a feature: métrica primária (a do outcome), guardrails, um limiar registrado antes de ver os dados e a instrumentação que o Build implementa de uma vez. O experimento é recomendado, não exigido.
 - **Build:** o backlog mede o fluxo (tempo de entrega, retrabalho, trabalho por via) e, 7 dias depois de ir para produção, se o que foi entregue moveu o sinal que declarou.
+- **Experimentação:** lança-se o experimento e, no corte, ship ou no-ship se decide contra esse limiar.
 
 O que o P60 sempre pede é escrever a métrica e seu limiar antes de olhar os resultados.
 
@@ -316,8 +322,10 @@ You:    skip a delivery, and flexible frequency
 Claude: [assumption-testing] Riskiest assumption: "people who can pause don't cancel".
         Cheapest test: a "pause" button in the cancel flow (fake door).
         Threshold registered BEFORE seeing data: ≥ 25% choose pause. … result: 34%.
-Claude: [redactar-prd] Feature PRD + 2 Iteration PRDs. Once approved, they're frozen.
-        … built in the code repo …
+Claude: [redactar-prd] Feature PRD, working prototype and 2 Iteration PRDs.
+Claude: [disenar-experimento] 50% A/B for 4 weeks, pre-registered threshold; the "pause"
+        and "resume" events go into the Iteration PRDs. Once approved, they're frozen.
+        … built in the code repo, then the experiment launches …
 Claude: [decision-ship] Retention +6 pts, above threshold. I recommend ship. You decide.
 ```
 
@@ -339,9 +347,9 @@ The name comes from the **V60**, the pour-over coffee dripper. The P is for prod
 | **Shape** | "Let's build the OST" · "Process this transcript" | `ost-facilitator` `interview-snapshot` `brief-entrevista` | `p60/contexto/estrategia/ost.md`, snapshots in `p60/shape/` |
 | **Ideate** | "Let's generate ideas for the target opportunity" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Map this candidate's assumptions" | `assumption-testing` `brief-test-no-moderado` | Assumption map and PRD-brief in `p60/validate/` |
-| **Handoff** | "Mature the selected brief into a PRD" | `redactar-prd` | Master PRD, feature PRD, ADR and Iteration PRDs in `p60/handoff-delivery/` |
+| **Handoff** | "Mature the selected brief into a PRD" · "How are we going to measure this feature?" | `redactar-prd` `disenar-experimento` | Master PRD, feature PRD, ADR and Iteration PRDs with their instrumentation in `p60/handoff-delivery/`; prototype and experiment, recommended |
 | **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo: straight from the backlog, or with the Iteration PRD as input in the full cycle)* | `orquestar-pb` (in Spanish) or your team | `backlog/` in the code repo; working product |
-| **Experimentation** | "Let's design the experiment" · "Cut-off reached: let's decide" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
+| **Experimentation** | "Let's launch the experiment" · "Cut-off reached: let's decide" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 You can call skills in any language; folder names are canonical and stay the same.
 
@@ -374,8 +382,9 @@ P60 doesn't ship a fixed set of metrics: metrics show up as part of the process,
 - **Stage 0:** you gather the business goals and the metrics you already have; out come 1 to 3 measurable candidate outcomes.
 - **Shape:** you choose the outcome, a behavior metric with a baseline, a target and a timeframe (in the example, "month-4 retention from 41% to 55%"). Everything after it traces back to it.
 - **Validate:** every assumption test sets its decision threshold before it runs.
-- **Experimentation:** the primary metric is the outcome's, with guardrails (what must not get worse) and a threshold registered before looking at the data; ship or no-ship is decided against that threshold.
+- **Handoff:** you design how the feature will be measured: primary metric (the outcome's), guardrails, a threshold registered before looking at the data, and the instrumentation Build implements in one go. The experiment is recommended, not required.
 - **Build:** the backlog measures flow (lead time, rework, work by path) and, 7 days into production, whether what shipped moved the signal it declared.
+- **Experimentation:** the experiment launches and, at the cut-off, ship or no-ship is decided against that threshold.
 
 What P60 always asks is that you write down the metric and its threshold before you look at the results.
 

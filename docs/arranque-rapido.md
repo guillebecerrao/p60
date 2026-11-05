@@ -68,9 +68,10 @@ Te entrevistará por bloques — negocio, mercado/usuario, equipo, dominio — y
 | **Ideate** | "Generemos ideas para la oportunidad target" | `ideacion-estructurada` | ≥8 ideas → matriz → ~3 candidatas (las eliges tú) |
 | **Validate** | "Mapea los supuestos de esta candidata" | `assumption-testing` | Supuestos rankeados + test más barato con umbral pre-registrado |
 | | "Diseña el test no moderado" | `brief-test-no-moderado` | Brief listo para Lyssna/Maze |
-| **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro + PRD de feature + Iteration PRDs dev-ready (congelados en `activas/`) |
-| **Build** | *(en el repo de código)* — se lleva el Iteration PRD como input | — | Ver ADR-001: interfaz pull-based |
-| **Experimentación** | "Diseñemos el experimento de esta feature" | `disenar-experimento` | A/B / fake door / rollout con umbral pre-registrado |
+| **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro + PRD de feature (con prototipo funcional, recomendado) + Iteration PRDs dev-ready (congelados en `activas/`) |
+| | "¿Cómo vamos a medir esta feature?" | `disenar-experimento` | Experimento con propósito, umbral pre-registrado e instrumentación en el Iteration PRD (recomendado, no obligatorio) |
+| **Build** | *(en el repo de código)* "Sigue con el backlog" | `orquestar-pb` (global) o tu equipo | `backlog/`; producto desplegado y verificado (ADR-001, ADR-002) |
+| **Experimentación** | "Lancemos el experimento" | `disenar-experimento` | Instrumentación verificada en producción; experimento `running` con fecha de corte |
 | | "Llegó el corte: decidamos" | `decision-ship` | Lectura honesta + recomendación; **decides tú**; repo propagado |
 | **Transversal** | "Deja esto en el inbox" / "¿qué evidencia tenemos de X?" | `bibliotecario-evidencia` | Ficha `EV-NNN` + búsqueda índice→ficha→original |
 | | "Cerremos el ciclo de Shape" | `cierre-de-ciclo` | Retro + archivado + bitácora |

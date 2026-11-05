@@ -1,10 +1,10 @@
 ---
 component: artifacts
 type: template
-version: 2.1
+version: 2.2
 status: active
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-04
 depends_on: [constitution]
 ---
 
@@ -39,3 +39,4 @@ El conjunto cubre el lifecycle completo de un doc de producto:
 |---------|------|--------|-------------|
 | 2.0 | 2026-07-08 | Claude (P60 v2) | Templates de artefactos v2 (prd-brief, prd-maestro, prd-feature, iteration-prd, adr) encarnando el modelo de doc del guide v0.3. |
 | 2.1 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Rutas de instancia explícitas `p60/…` (layout único, `p60-cli.spec` 0.2). |
+| 2.2 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Handoff completo (ADR-003): `prd-feature` con prototipo funcional junto al PRD y sección «Medición y experimento»; `iteration-prd` con «Medición e instrumentación» y su criterio en la definición de terminado. |

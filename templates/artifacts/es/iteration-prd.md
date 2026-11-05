@@ -6,6 +6,7 @@ status: draft           # draft | in_review | approved | in_dev | validated
 epica: [epica-slug]
 feature: [feature-slug]
 prd_feature: [ruta al PRD de feature]
+experimento: null       # EXP-NN | ninguno (heredado del PRD de feature)
 iteracion: NN
 created: YYYY-MM-DD
 last_modified: YYYY-MM-DD
@@ -32,6 +33,12 @@ Escenario: [nombre]
 ## Requerimientos técnicos
 Resueltos aquí, o **ADR placeholder** explícito cuando la decisión depende de un tercero (no bloquea el resto del sprint).
 
+## Medición e instrumentación
+Experimento: [EXP-NN] o «sin experimento». Lo que esta rebanada debe dejar instrumentado para medir el outcome:
+
+| Evento / tag / interruptor | Para qué (métrica o guardarraíl) | Work item |
+|----------------------------|----------------------------------|-----------|
+
 ## Work items por stream
 | Stream | Work item | Dependencia |
 |--------|-----------|-------------|
@@ -41,7 +48,7 @@ Resueltos aquí, o **ADR placeholder** explícito cuando la decisión depende de
 - [Caso de borde 1 → comportamiento esperado]
 
 ## Definición de terminado
-- [ ] AC cumplidos · [ ] casos de borde cubiertos · [ ] revisado por la tríada → `approved`
+- [ ] AC cumplidos · [ ] casos de borde cubiertos · [ ] instrumentación implementada y emitiendo · [ ] revisado por la tríada → `approved`
 
 ## Changelog
 | Version | Date | Author | Description |

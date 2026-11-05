@@ -5,7 +5,7 @@ author: Guille Becerra O
 created: 2026-07-08
 last_modified: 2026-11-02
 last_modified_by: Claude Opus 5.5 (Product-Builder)
-version: 0.8
+version: 0.9
 status: draft
 audience: PM · Product Designer · Technical Lead · Solo-builder
 language: es
@@ -100,9 +100,9 @@ El trabajo se organiza en un pipeline. Cada sub-proceso tiene su carpeta, su ín
 
 ```
 Etapa 0      1. Shape      2. Ideate      3. Validate      4. Handoff      5. Build      6. Experimentación
-Fundación ─► Descubrir  ─► Generar     ─► Validar       ─► PRD validado ─► Agentes /  ─► Validación
-de negocio   y priorizar   ideas de       supuestos con     + ADR →          dev team     post-build
-             oportunidad   solución       prototipos        dev-ready                     (loop cierra)
+Fundación ─► Descubrir  ─► Generar     ─► Validar       ─► PRD validado ─► Agentes /  ─► Lanzar y leer
+de negocio   y priorizar   ideas de       supuestos con     + experimento    dev team     con uso real
+             oportunidad   solución       prototipos        → dev-ready                   (loop cierra)
 ```
 
 | Sub-proceso | Propósito | Cierra con |
@@ -110,9 +110,9 @@ de negocio   y priorizar   ideas de       supuestos con     + ADR →          d
 | **Shape** | Descubrir y priorizar oportunidades | Nodo hoja del OST elegido con criterio explícito |
 | **Ideate** | Generar ideas de solución para la oportunidad elegida | Candidatas preseleccionadas |
 | **Validate** | De-riskear y validar supuestos de las candidatas | Solución elegida con evidencia (PRD-brief `selected`) |
-| **Handoff** | Convertir la solución en specs de desarrollo | Iteration PRD `approved` por todos |
+| **Handoff** | Convertir la solución en specs de desarrollo, con su medición y su prototipo | Iteration PRD `approved` por todos |
 | **Build** | Materializar las specs en producto funcional | Producto deployado y verificado |
-| **Experimentación** | Validar lo construido con uso real (A/B, fake door…) | Decisión ship/no-ship/iterar; spec `validated` |
+| **Experimentación** | Lanzar y leer el experimento diseñado en Handoff (A/B, fake door…) | Decisión ship/no-ship/iterar; spec `validated` |
 
 **Fuente única del OST.** El *Opportunity Solution Tree* (`contexto/estrategia/ost.md`) es la columna vertebral: toda oportunidad, solución y spec se traza a un nodo. Nunca se copia ni duplica.
 
@@ -126,7 +126,7 @@ La documentación de producto se organiza por **niveles** (dueño y horizonte di
 |-------|-----------|---------|--------|
 | **1** | **PRD-brief** | Candidata de solución | Documento ligero. Nace en Validate, siembra un **prototipo de baja fidelidad**. Estados: `draft` / `selected` / `discarded` |
 | **2 · Maestro** | **PRD Maestro** | **Épica** | Documento estratégico **vivo** de la épica. Se actualiza a medida que sus features mutan o se agregan. No "se cierra" mientras la épica viva |
-| **2 · Feature** | **PRD de feature** (+ **ADR** + **prototipo alta-fi**) | **Feature** | El PRD-brief seleccionado que maduró a validado. **Gobernado (subrogado) por el PRD Maestro** de su épica |
+| **2 · Feature** | **PRD de feature** (+ **ADR**; recomendados: **prototipo funcional** y **experimento**) | **Feature** | El PRD-brief seleccionado que maduró a validado. **Gobernado (subrogado) por el PRD Maestro** de su épica |
 | **3** | **Iteration PRD** | Sprint | Input ejecutable acotado, sin preguntas abiertas |
 
 **Jerarquía épica → feature.** Una épica tiene su carpeta con el **PRD Maestro** y, debajo, una carpeta por cada feature que va saliendo, cada una con su **propio PRD** gobernado por el maestro. Así se tiene visión global sin repetir, y se mantiene coherencia entre features:
@@ -135,7 +135,8 @@ La documentación de producto se organiza por **niveles** (dueño y horizonte di
 handoff-delivery/epicas/[epica-slug]/
 ├── prd-maestro.md                    ← PRD Maestro: gobierna la épica, se actualiza siempre
 └── features/[feature-slug]/
-    ├── prd-[feature].md              ← PRD de feature (validado) + ADR + prototipo alta-fi
+    ├── prd-[feature].md              ← PRD de feature (validado) + ADR
+    ├── prototipo/                    ← prototipo funcional, junto a su PRD (recomendado)
     ├── activas/[NN]-[slug].md        ← Iteration PRD en ventana de sprint (congelado)
     └── cerradas/[NN]-[slug].md       ← Iteration PRD ya implementado (respaldo-como-contexto)
 ```
@@ -144,7 +145,7 @@ handoff-delivery/epicas/[epica-slug]/
 
 Dos dimensiones se montan encima de estos niveles:
 
-**Fidelidad del prototipo acompaña la madurez.** El PRD-brief arranca con un prototipo de **baja fidelidad** para de-riskear barato en Validate; a medida que la evidencia confirma supuestos, madura a **alta fidelidad** junto al PRD de feature validado.
+**Fidelidad del prototipo acompaña la madurez.** El PRD-brief arranca con un prototipo de **baja fidelidad** para de-riskear barato en Validate; a medida que la evidencia confirma supuestos, madura hasta un **prototipo funcional** (HTML o algo más elaborado) que vive junto al PRD de feature y le ahorra a quien construye partir de cero. Es recomendado, y muy recomendado en ciclo completo cuando la feature tiene interfaz; no es obligatorio (ADR-003).
 
 **La ubicación del archivo ES su estado — y cada ubicación tiene un contrato de mutabilidad.** Un documento no solo cambia un campo `status`: **se mueve físicamente** de carpeta al madurar, y la carpeta donde vive declara si puede tocarse:
 
@@ -187,6 +188,8 @@ La metáfora de la V60 (§1) se operacionaliza en tres ritmos que corren **en pa
 
 **Vía rápida (rigor proporcional al tamaño).** Un ajuste menor a una feature ya validada no repite el pipeline completo: entra como Iteration PRD directo bajo su PRD de feature, con nota de bypass. El bypass documentado ya existía para sub-procesos; esta regla lo gradúa por tamaño del cambio — el filtro discrimina también cuánto proceso merece cada gota.
 
+**Handoff completo (menos retrabajo en Build).** Lo que llega más completo a Build se construye una sola vez. Por eso el Handoff, además de los PRDs, diseña cómo se va a medir la feature: con `disenar-experimento` se fija el propósito del experimento (decidir el rollout o fundamentar causalidad), la métrica primaria, los guardarraíles y el umbral, y cada Iteration PRD lista la instrumentación (eventos, tags, interruptores) como parte de la spec. El experimento se recomienda siempre y nunca se exige: si el lanzamiento ya está decidido por contrato o urgencia y no hay causalidad que probar, la feature va sin experimento y lo declara (ADR-003).
+
 **Construcción directa y ciclo completo.** En el repo de código, quien hace el end-to-end trabaja con `orquestar-pb` en dos modos no excluyentes, que se infieren de cada pedido y se anuncian. En **construcción directa** (una vía, no un bypass), **un ítem del backlog con criterios de aceptación verificables cuenta como spec, para cualquier tamaño**, y declara su vía (evidencia, mantenimiento, urgencia o apuesta); si hay context repo, se lee para diseñar e implementar mejor. En **ciclo completo**, el ítem materializa una feature del ciclo de vida: se traza al OST, cita su Iteration PRD y deja experimento y ship/no-ship a sus skills. El tablero muestra cuántos ítems van sin traza. El estado operativo vive en `backlog/` del repo de código, no en `p60/` (ADR-002).
 
 ---
@@ -199,9 +202,9 @@ Un recorrido concreto por un ciclo completo:
 2. **Shape** — con la estrategia como base, se mapean y priorizan oportunidades en el OST. Cierra con un **nodo hoja elegido** con criterio explícito de sizing.
 3. **Ideate** — para esa oportunidad se generan ideas de solución y se preseleccionan candidatas.
 4. **Validate** — cada candidata arranca un **PRD-brief** + **prototipo de baja fidelidad**; se identifican y validan supuestos con evidencia real. La ganadora queda `selected`.
-5. **Handoff** — el PRD-brief seleccionado madura a **PRD de feature validado + ADR + prototipo alta-fi**, bajo el **PRD Maestro** de su épica (que se actualiza para reflejar la nueva feature). Se descompone en **Iteration PRDs** dev-ready (user stories con criterios de aceptación, casos de borde, requerimientos técnicos resueltos). Al aprobarse, el doc se mueve a `activas/` — y se congela.
+5. **Handoff** — el PRD-brief seleccionado madura a **PRD de feature validado + ADR**, bajo el **PRD Maestro** de su épica (que se actualiza para reflejar la nueva feature), con un **prototipo funcional** junto al PRD y el **experimento diseñado** (`disenar-experimento`), ambos recomendados. Se descompone en **Iteration PRDs** dev-ready (user stories con criterios de aceptación, casos de borde, requerimientos técnicos resueltos, medición e instrumentación). Al aprobarse, el doc se mueve a `activas/` — y se congela.
 6. **Build** — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta **`orquestar-pb`** (skill global, `p60 skills add orquestar-pb`): backlog en `backlog/`, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). `en-prod` cierra el Build, no la feature: la decisión sigue en Experimentación.
-7. **Experimentación** — lo construido se valida con uso real. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a `validated` y su Iteration PRD se mueve a `cerradas/` como respaldo-de-contexto.
+7. **Experimentación** — se verifica la instrumentación en producción, se lanza el experimento diseñado en Handoff y, al corte, se decide (ship/no-ship/iterar) con `decision-ship`. Sin experimento, el lanzamiento ya estaba decidido y solo se propaga. La decisión cierra el loop; la spec pasa a `validated` y su Iteration PRD se mueve a `cerradas/` como respaldo-de-contexto.
 
 Cada cierre de sub-proceso dispara una retro de proceso, una actualización de la bitácora y — opcionalmente — una presentación HTML ejecutiva para stakeholders. El OST se actualiza en cada etapa.
 
@@ -231,3 +234,4 @@ P60 se adapta a un dominio nuevo sin reescribirse:
 | 0.6 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | §2.a: el contexto vive en `p60/`; repo propio por defecto, dentro del codebase como opción aceptada con advertencia (constitución 2.3). |
 | 0.7 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Constitución 3.0: la filosofía pasa a «construye con evidencia, declara cuando no la tienes» (vías evidencia, mantenimiento, urgencia y apuesta). Build orquestado con `orquestar-entrega` y modo construcción como vía declarada (§2.f, §3; ADR-002). |
 | 0.8 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | La skill se llama `orquestar-pb`; modos construcción directa y ciclo completo, inferidos por pedido (ADR-002 v1.1). |
+| 0.9 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Handoff completo (ADR-003): el experimento y la instrumentación se diseñan en Handoff; prototipo funcional junto al PRD; ambos recomendados, nunca exigidos. |

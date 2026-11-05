@@ -7,7 +7,7 @@ created: [FECHA]
 
 # Pipeline de experimentação
 
-> Status vivo dos experimentos pós-build. Desenhados com `disenar-experimento` (limiar pré-registrado, sem exceções) e decididos com `decision-ship` (decisão humana). Uma linha por experimento.
+> Status vivo dos experimentos. Desenhados no Handoff com `disenar-experimento` (limiar pré-registrado, sem exceções; o experimento é recomendado, nunca exigido), lançados após o Build e decididos com `decision-ship` (decisão humana). Uma linha por experimento.
 
 | ID | Feature | Método | Lançado | Corte | Status | Decisão |
 |----|---------|--------|---------|-------|--------|---------|

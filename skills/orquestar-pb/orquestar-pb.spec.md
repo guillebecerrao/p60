@@ -1,7 +1,7 @@
 ---
 component: orquestar-pb
 type: skill
-version: 2.0
+version: 2.1
 status: active
 agent_role: architect
 last_sync: 2026-11-04
@@ -71,3 +71,4 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 | 1.0 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Incorporada a P60 desde la skill global nacida en Builderia: formato del estándar, modos construcción y P60, vías declaradas, `scope: global`. Decisiones de Guille Becerra O. |
 | 1.1 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | `mover` valida saltos de estado, registra quién mueve los estados de la persona responsable y llena `asignacion`. |
 | 2.0 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Renombrada a `orquestar-pb`. Modos `direct` y `full-cycle` inferidos por pedido; `modo:` sale del perfil; `references/p60.md` → `references/ciclo-completo.md`. |
+| 2.1 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Ciclo completo: la instrumentación y el prototipo vienen del Handoff; el experimento no se exige (ADR-003). |

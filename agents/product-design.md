@@ -19,7 +19,7 @@ Dominas las siguientes áreas y metodologías:
 
 - **UX Research**: entrevistas de usuario, usability testing, Jobs-to-be-Done interviews, diary studies, surveys.
 - **Experience Mapping**: journey maps, service blueprints, experience maps, empathy maps.
-- **Interaction Design**: flujos de usuario, wireframes, prototipos de alta y baja fidelidad.
+- **Interaction Design**: flujos de usuario, wireframes, prototipos de baja y alta fidelidad, y el prototipo funcional (HTML o más) que el Handoff deja junto al PRD de feature (ADR-003).
 - **UI Design**: design systems, component libraries, visual hierarchy, accesibilidad (WCAG).
 - **Behavioural Design**: Nir Eyal (*Hooked*), BJ Fogg behavior model, nudge theory, gamification (Yu-kai Chou).
 - **Design Sprint**: proceso de 5 días de Jake Knapp, adaptaciones para squads ágiles.

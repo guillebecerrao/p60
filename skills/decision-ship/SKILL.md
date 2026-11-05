@@ -1,11 +1,11 @@
 ---
 name: decision-ship
 description: Facilita la decisión ship / no-ship / iterar de un experimento leído — contrasta resultados contra el umbral pre-registrado, prepara la recomendación y cierra el loop de aprendizaje en el repo.
-version: 1.1
+version: 1.2
 status: active
 triggers: ["decidir el experimento", "ship o no ship", "leer los resultados del experimento", "cerrar el experimento", "qué hacemos con la feature", "decisión de lanzamiento"]
 requires_context: ["el experimento EXP-NN con resultados al corte", "el Iteration PRD / PRD de feature correspondiente", "p60/contexto/estrategia/ost.md"]
-last_sync: 2026-10-19
+last_sync: 2026-11-04
 ---
 
 # Decisión Ship / No-Ship / Iterar
@@ -15,6 +15,8 @@ last_sync: 2026-10-19
 ## When to Use
 
 Actívalo cuando un experimento llegó a su **fecha de corte** con resultados, y hay que decidir **ship / no-ship / iterar** y propagar las consecuencias en el repo.
+
+Con `proposito: causalidad`, el lanzamiento ya estaba decidido: la lectura no elige entre ship y no-ship, sino qué aprendimos y si hay que ajustar o iterar. Sin experimento, la decisión de lanzar se tomó antes; usa solo el paso 5 para propagar al verificar en producción.
 
 **NO** lo uses para: diseñar el experimento (eso es `disenar-experimento`), ni para la retro de proceso del ciclo (eso es `cierre-de-ciclo`).
 

@@ -28,7 +28,7 @@ O **sistema operacional de produto** de [PRODUCTO]: discovery, specs, evidência
 | A fundação (negócio, mercado, time, domínio) | `p60/contexto/negocio/` · `p60/contexto/mercado-usuario/` · `p60/contexto/equipo/` · `p60/contexto/dominio/` |
 | O trabalho do ciclo em andamento | `p60/shape/` · `p60/ideate/` · `p60/validate/` |
 | PRDs e specs de desenvolvimento | `p60/handoff-delivery/epicas/[epico]/` |
-| Experimentos pós-build | `p60/experimentacion/pipeline.md` |
+| Experimentos (desenhados no Handoff, lidos após o Build) | `p60/experimentacion/pipeline.md` |
 | O que aconteceu em sessões anteriores | `p60/bitacora/` |
 
 ## Onde vai cada coisa (resolver — ler ANTES de criar um arquivo novo)

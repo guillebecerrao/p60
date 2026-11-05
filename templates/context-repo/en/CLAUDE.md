@@ -28,7 +28,7 @@ The **product operating system** of [PRODUCTO]: discovery, specs, evidence and d
 | The foundation (business, market, team, domain) | `p60/contexto/negocio/` · `p60/contexto/mercado-usuario/` · `p60/contexto/equipo/` · `p60/contexto/dominio/` |
 | The current cycle's work | `p60/shape/` · `p60/ideate/` · `p60/validate/` |
 | PRDs and development specs | `p60/handoff-delivery/epicas/[epic]/` |
-| Post-build experiments | `p60/experimentacion/pipeline.md` |
+| Experiments (designed in Handoff, read after Build) | `p60/experimentacion/pipeline.md` |
 | What happened in previous sessions | `p60/bitacora/` |
 
 ## Where things go (resolver — read BEFORE creating a new file)

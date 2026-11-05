@@ -7,7 +7,7 @@ created: [FECHA]
 
 # Pipeline de experimentación
 
-> Estado vivo de los experimentos post-build. Se diseñan con `disenar-experimento` (umbral pre-registrado, sin excepciones) y se deciden con `decision-ship` (decisión humana). Una fila por experimento.
+> Estado vivo de los experimentos. Se diseñan en Handoff con `disenar-experimento` (umbral pre-registrado, sin excepciones; el experimento se recomienda, no se exige), se lanzan tras Build y se deciden con `decision-ship` (decisión humana). Una fila por experimento.
 
 | ID | Feature | Método | Lanzado | Corte | Estado | Decisión |
 |----|---------|--------|---------|-------|--------|----------|

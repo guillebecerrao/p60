@@ -1,11 +1,11 @@
 ---
 component: redactar-prd
 type: skill
-version: 1.1
+version: 1.2
 status: active
 agent_role: architect
-last_sync: 2026-10-19
-depends_on: [SKILL-format, artifacts, constitution]
+last_sync: 2026-11-04
+depends_on: [SKILL-format, artifacts, constitution, disenar-experimento, ADR-003]
 ---
 
 # Redactar PRD — Spec
@@ -15,13 +15,14 @@ Dar protocolo al sub-proceso **Handoff** (antes solo tenía templates): madurar 
 
 ## Contrato
 - **Input:** PRD-brief `selected` + jerarquía de épicas existente.
-- **Output:** Maestro creado/actualizado, PRD de feature con evidencia citada, Iteration PRDs dev-ready en `activas/` tras aprobación humana, ADRs de decisiones técnicas.
+- **Output:** Maestro creado/actualizado, PRD de feature con evidencia citada, Iteration PRDs dev-ready en `activas/` tras aprobación humana, ADRs de decisiones técnicas; recomendados: prototipo funcional junto al PRD y experimento diseñado, con su instrumentación en el Iteration PRD (ADR-003).
 - **Invariantes:** el Maestro nunca queda desalineado de sus features; ningún Iteration PRD llega a `approved` con preguntas abiertas (salvo ADR-placeholder); congelado = no se toca sin comunicar; referencias por sigla/nodo, nunca duplicación.
 
 ## Criterios de aceptación
 - [ ] `SKILL.md` lean con las 4 secciones; usa los templates de `templates/artifacts/es/` (no crea templates propios).
 - [ ] Gate dev-ready explícito y verificable (paso 5).
 - [ ] Registrado en `skills/_index.md`.
+- [x] Prototipo funcional y experimento recomendados (no exigidos); el gate pide la sección «Medición e instrumentación» resuelta (v1.2).
 
 ## Decisiones (ADR inline)
 - **Sin template propio:** los 4 templates de artefactos ya existen y son la fuente; el skill aporta el *protocolo* (jerarquía, gate, congelamiento), no el formato. Evita deriva doble template/skill.
@@ -33,3 +34,4 @@ Dar protocolo al sub-proceso **Handoff** (antes solo tenía templates): madurar 
 |---------|------|--------|-------------|
 | 1.0 | 2026-07-13 | Claude Fable 5 (Product-Builder) | Creación. Cubre el gap H6 (Handoff sin skill — el sub-proceso central del framework) del análisis de mejoras (pasada Fable 5). |
 | 1.1 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Rutas de instancia explícitas `p60/…` (layout único, `p60-cli.spec` 0.2). |
+| 1.2 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Handoff completo (ADR-003): prototipo funcional junto al PRD y experimento diseñado en Handoff, recomendados; el Iteration PRD lleva «Medición e instrumentación». |

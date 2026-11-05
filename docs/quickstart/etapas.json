@@ -1,9 +1,9 @@
 {
   "_meta": {
     "title": "P60 quickstart — stages data",
-    "version": "1.1",
+    "version": "1.2",
     "updated": "2026-11-04",
-    "framework_version": "2.3.0",
+    "framework_version": "2.4.0",
     "languages": ["es", "pt", "en"],
     "source": "Derivado de docs/P60-Framework-Guide.md (§2–3), docs/arranque-rapido.md, skills/_index.md y los SKILL.md. Fuente única para el README y la landing p60.lat: si cambia un skill o una ruta, se actualiza aquí.",
     "cadence_keys": "giro = discovery/delivery continuos · filtro = criterio (decisión humana) · goteo = cadencia (entregables acotados)"
@@ -259,24 +259,27 @@
       "cadencia": "goteo",
       "nombre": { "es": "Handoff", "pt": "Handoff", "en": "Handoff" },
       "objetivo": {
-        "es": "Madurar la solución a specs listas para construir, en rebanadas verticales.",
-        "pt": "Amadurecer a solução em specs prontas para construir, em fatias verticais.",
-        "en": "Mature the solution into build-ready specs, in vertical slices."
+        "es": "Madurar la solución a specs listas para construir, en rebanadas verticales, con su medición y su prototipo.",
+        "pt": "Amadurecer a solução em specs prontas para construir, em fatias verticais, com sua medição e seu protótipo.",
+        "en": "Mature the solution into build-ready specs, in vertical slices, with their measurement and prototype."
       },
       "comandos": [],
       "frases": [
-        { "es": "Madura el brief seleccionado a PRD", "pt": "Amadureça o brief selecionado em PRD", "en": "Mature the selected brief into a PRD" }
+        { "es": "Madura el brief seleccionado a PRD", "pt": "Amadureça o brief selecionado em PRD", "en": "Mature the selected brief into a PRD" },
+        { "es": "¿Cómo vamos a medir esta feature?", "pt": "Como vamos medir esta feature?", "en": "How are we going to measure this feature?" }
       ],
-      "skills": ["redactar-prd"],
+      "skills": ["redactar-prd", "disenar-experimento"],
       "artefactos": [
         { "ruta": "p60/handoff-delivery/epicas/[epica]/prd-maestro.md", "es": "PRD Maestro de la épica (documento vivo)", "pt": "PRD Mestre do épico (documento vivo)", "en": "Epic master PRD (living document)" },
         { "ruta": "p60/handoff-delivery/epicas/[epica]/features/[feature]/", "es": "PRD de feature, ADR e Iteration PRDs", "pt": "PRD de feature, ADR e Iteration PRDs", "en": "Feature PRD, ADR and Iteration PRDs" },
-        { "ruta": ".../activas/", "es": "Iteration PRDs aprobados y congelados", "pt": "Iteration PRDs aprovados e congelados", "en": "Approved, frozen Iteration PRDs" }
+        { "ruta": ".../features/[feature]/prototipo/", "es": "Prototipo funcional junto a su PRD (recomendado)", "pt": "Protótipo funcional junto ao seu PRD (recomendado)", "en": "Working prototype next to its PRD (recommended)" },
+        { "ruta": "p60/experimentacion/experimentos/[NN]-[slug].md", "es": "Experimento diseñado: propósito, métrica, umbral e instrumentación (recomendado)", "pt": "Experimento desenhado: propósito, métrica, limiar e instrumentação (recomendado)", "en": "Designed experiment: purpose, metric, threshold and instrumentation (recommended)" },
+        { "ruta": ".../activas/", "es": "Iteration PRDs aprobados y congelados, con su medición e instrumentación", "pt": "Iteration PRDs aprovados e congelados, com sua medição e instrumentação", "en": "Approved, frozen Iteration PRDs, with their measurement and instrumentation" }
       ],
       "preguntas": {
-        "es": ["¿Cada rebanada se puede usar y verificar sola?", "¿Queda alguna pregunta abierta para quien construye?", "¿Qué decisión técnica merece un ADR?"],
-        "pt": ["Cada fatia pode ser usada e verificada sozinha?", "Resta alguma pergunta aberta para quem constrói?", "Que decisão técnica merece um ADR?"],
-        "en": ["Can each slice be used and verified on its own?", "Is any question left open for whoever builds it?", "Which technical decision deserves an ADR?"]
+        "es": ["¿Cada rebanada se puede usar y verificar sola?", "¿Queda alguna pregunta abierta para quien construye?", "¿Qué decisión técnica merece un ADR?", "¿Cómo vamos a saber si funcionó? Si el resultado puede cambiar el rollout o queremos probar causalidad, diseñemos el experimento ahora, con su instrumentación en la spec."],
+        "pt": ["Cada fatia pode ser usada e verificada sozinha?", "Resta alguma pergunta aberta para quem constrói?", "Que decisão técnica merece um ADR?", "Como vamos saber se funcionou? Se o resultado pode mudar o rollout ou queremos provar causalidade, vamos desenhar o experimento agora, com sua instrumentação na spec."],
+        "en": ["Can each slice be used and verified on its own?", "Is any question left open for whoever builds it?", "Which technical decision deserves an ADR?", "How will we know it worked? If the result could change the rollout, or we want to prove causality, let's design the experiment now, with its instrumentation in the spec."]
       },
       "checkpoint": {
         "es": "Apruebas el Iteration PRD; al moverse a activas/ queda congelado (el guardarraíl pide confirmación para tocarlo).",
@@ -331,24 +334,24 @@
       "cadencia": "filtro",
       "nombre": { "es": "Experimentación", "pt": "Experimentação", "en": "Experimentation" },
       "objetivo": {
-        "es": "Validar lo construido con uso real y decidir: ship, no-ship o iterar.",
-        "pt": "Validar o que foi construído com uso real e decidir: ship, no-ship ou iterar.",
-        "en": "Validate what you built with real usage and decide: ship, no-ship or iterate."
+        "es": "Lanzar el experimento diseñado en Handoff, leerlo con uso real y decidir: ship, no-ship o iterar.",
+        "pt": "Lançar o experimento desenhado no Handoff, lê-lo com uso real e decidir: ship, no-ship ou iterar.",
+        "en": "Launch the experiment designed in Handoff, read it with real usage and decide: ship, no-ship or iterate."
       },
       "comandos": [],
       "frases": [
-        { "es": "Diseñemos el experimento de esta feature", "pt": "Vamos desenhar o experimento desta feature", "en": "Let's design the experiment for this feature" },
+        { "es": "Lancemos el experimento", "pt": "Vamos lançar o experimento", "en": "Let's launch the experiment" },
         { "es": "Llegó el corte: decidamos", "pt": "Chegou o corte: vamos decidir", "en": "Cut-off reached: let's decide" }
       ],
       "skills": ["disenar-experimento", "decision-ship"],
       "artefactos": [
-        { "ruta": "p60/experimentacion/experimentos/[NN]-[slug].md", "es": "Experimento con umbral y fecha de corte pre-registrados", "pt": "Experimento com limiar e data de corte pré-registrados", "en": "Experiment with pre-registered threshold and cut-off date" },
+        { "ruta": "p60/experimentacion/experimentos/[NN]-[slug].md", "es": "Experimento en curso, con su instrumentación verificada en producción y fecha de corte", "pt": "Experimento em andamento, com instrumentação verificada em produção e data de corte", "en": "Running experiment, with its instrumentation verified in production and a cut-off date" },
         { "ruta": ".../cerradas/", "es": "Iteration PRD implementado, como contexto de respaldo", "pt": "Iteration PRD implementado, como contexto de apoio", "en": "Implemented Iteration PRD, kept as backing context" }
       ],
       "preguntas": {
-        "es": ["¿Qué umbral y fecha de corte registramos antes de lanzar?", "¿El resultado alcanzó el umbral, o estamos leyendo lo que queremos ver?"],
-        "pt": ["Que limiar e data de corte registramos antes de lançar?", "O resultado atingiu o limiar, ou estamos lendo o que queremos ver?"],
-        "en": ["What threshold and cut-off date did we register before launch?", "Did the result hit the threshold, or are we reading what we want to see?"]
+        "es": ["¿La instrumentación emite en producción antes de exponer usuarios?", "¿El resultado alcanzó el umbral, o estamos leyendo lo que queremos ver?"],
+        "pt": ["A instrumentação está emitindo em produção antes de expor usuários?", "O resultado atingiu o limiar, ou estamos lendo o que queremos ver?"],
+        "en": ["Is the instrumentation emitting in production before users are exposed?", "Did the result hit the threshold, or are we reading what we want to see?"]
       },
       "checkpoint": {
         "es": "Tú decides ship, no-ship o iterar.",
@@ -439,16 +442,22 @@
           "en": "**Validate:** every assumption test sets its decision threshold before it runs."
         },
         {
-          "etapa": "experimentacion",
-          "es": "**Experimentación:** la métrica primaria es la del outcome, con guardarraíles (lo que no puede empeorar) y un umbral registrado antes de ver datos; ship o no-ship se decide contra ese umbral.",
-          "pt": "**Experimentação:** a métrica primária é a do outcome, com guardrails (o que não pode piorar) e um limiar registrado antes de ver os dados; ship ou no-ship se decide contra esse limiar.",
-          "en": "**Experimentation:** the primary metric is the outcome's, with guardrails (what must not get worse) and a threshold registered before looking at the data; ship or no-ship is decided against that threshold."
+          "etapa": "handoff",
+          "es": "**Handoff:** se diseña cómo medir la feature: métrica primaria (la del outcome), guardarraíles, un umbral registrado antes de ver datos y la instrumentación que Build implementa de una vez. El experimento se recomienda, no se exige.",
+          "pt": "**Handoff:** desenha-se como medir a feature: métrica primária (a do outcome), guardrails, um limiar registrado antes de ver os dados e a instrumentação que o Build implementa de uma vez. O experimento é recomendado, não exigido.",
+          "en": "**Handoff:** you design how the feature will be measured: primary metric (the outcome's), guardrails, a threshold registered before looking at the data, and the instrumentation Build implements in one go. The experiment is recommended, not required."
         },
         {
           "etapa": "build",
           "es": "**Build:** el backlog mide el flujo (tiempo de entrega, retrabajo, trabajo por vía) y, a los 7 días en producción, si lo entregado movió la señal que declaró.",
           "pt": "**Build:** o backlog mede o fluxo (tempo de entrega, retrabalho, trabalho por via) e, 7 dias depois de ir para produção, se o que foi entregue moveu o sinal que declarou.",
           "en": "**Build:** the backlog measures flow (lead time, rework, work by path) and, 7 days into production, whether what shipped moved the signal it declared."
+        },
+        {
+          "etapa": "experimentacion",
+          "es": "**Experimentación:** se lanza el experimento y, al corte, ship o no-ship se decide contra ese umbral.",
+          "pt": "**Experimentação:** lança-se o experimento e, no corte, ship ou no-ship se decide contra esse limiar.",
+          "en": "**Experimentation:** the experiment launches and, at the cut-off, ship or no-ship is decided against that threshold."
         }
       ],
       "cierre": {

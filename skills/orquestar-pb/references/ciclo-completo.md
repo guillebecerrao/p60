@@ -68,9 +68,12 @@ Cuando un ítem materializa una feature especificada en P60:
   resolver en P60, y el ítem sigue si la persona responsable lo aprueba así.
 - **Apetito:** el del PRD o la apuesta; el `tamano` del ítem no puede excederlo. Lo que no cabe **no se extiende por defecto** (circuit breaker): para el ítem,
   muévelo a `bloqueado-humano` y presenta a la persona responsable volver a dimensionar; eso se resuelve en P60 con un ADR.
+- **Medición e instrumentación:** viene en el Iteration PRD, diseñada en el Handoff (ADR-003). Es parte de los
+  criterios del ítem: Build la implementa junto con la feature, no después.
+- **Prototipo:** si la feature trae uno en `prototipo/` junto a su PRD, el encargo lo nombra como punto de partida.
 - **Experimento:** si la feature tiene uno, `resultado.experimento: EXP-NN`. Antes de exponer usuarios (encender el
-  interruptor o desplegar lo visible), comprueba que el experimento está pre-registrado con umbral y fecha de corte
-  (`disenar-experimento`). Si no lo está, pídelo antes del deploy.
+  interruptor o desplegar lo visible), comprueba que está pre-registrado y que su instrumentación emite. Si la feature
+  declara «sin experimento», no lo exijas: el experimento se recomienda, no se impone.
 
 Los ítems sin feature P60 (mantenimiento, urgencias, apuestas) siguen el flujo normal con su `via` declarada.
 

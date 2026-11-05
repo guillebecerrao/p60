@@ -1,10 +1,10 @@
 ---
 component: decision-ship
 type: skill
-version: 1.1
+version: 1.2
 status: active
 agent_role: architect
-last_sync: 2026-10-19
+last_sync: 2026-11-04
 depends_on: [SKILL-format, disenar-experimento, bibliotecario-evidencia, cierre-de-ciclo]
 ---
 
@@ -32,3 +32,4 @@ Dar protocolo a la segunda mitad del sub-proceso **Experimentación**: convertir
 |---------|------|--------|-------------|
 | 1.0 | 2026-07-13 | Claude Fable 5 (Product-Builder) | Creación. Cubre el gap H6 (Experimentación sin skill de decisión — el cierre del loop) del análisis de mejoras (pasada Fable 5). |
 | 1.1 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | Rutas de instancia explícitas `p60/…` (layout único, `p60-cli.spec` 0.2). |
+| 1.2 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Experimentos con propósito `causalidad` (lanzamiento ya decidido) y features sin experimento: solo propagación (ADR-003). |

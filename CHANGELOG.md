@@ -2,6 +2,18 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
+## v2.4.0 — 2026-11-04
+
+Handoff completo: lo que llega más completo a Build se construye una sola vez (ADR-003).
+
+- **El experimento se diseña en el Handoff**, no después de Build. `disenar-experimento` corre junto a `redactar-prd`: propósito, método, métrica primaria, guardarraíles, umbral pre-registrado e instrumentación. En Experimentación se verifica la instrumentación en producción, se lanza y se lee con `decision-ship`.
+- **El experimento se recomienda siempre y nunca se exige.** Declara su propósito: `rollout` (el resultado decide) o `causalidad` (el lanzamiento ya está decidido y se quiere fundamentar el efecto). Si el lanzamiento está decidido por contrato o urgencia y no hay causalidad que probar, el PRD de feature dice «sin experimento» y el motivo.
+- **La instrumentación es parte de la spec:** el Iteration PRD trae la sección «Medición e instrumentación» (eventos, tags, interruptores) como trabajo de Build y en su definición de terminado.
+- **Prototipo funcional junto a su PRD** (`features/[feature]/prototipo/`): recomendado, y muy recomendado en ciclo completo cuando la feature tiene interfaz. No es obligatorio.
+- Se actualizaron `redactar-prd`, `disenar-experimento`, `decision-ship` y `orquestar-pb`, las plantillas de PRD de feature e Iteration PRD, la Guía (v0.9), el arranque rápido, el README, `etapas.json` (1.2) y los textos «post-build» del context repo. La FAQ de métricas ahora incluye el Handoff.
+
+Los productos existentes reciben skills y plantillas con `p60 update`. Los PRDs que ya escribiste no cambian.
+
 ## v2.3.0 — 2026-11-04
 
 Ajustes de Guillermo a la skill de Build, antes de que nadie la instalara.

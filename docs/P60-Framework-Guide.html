@@ -185,7 +185,7 @@
 
   <main>
     <div class="hero" id="top">
-      <div class="eyebrow">Framework Guide · v0.8 · borrador</div>
+      <div class="eyebrow">Framework Guide · v0.9 · borrador</div>
       <h1>P60</h1>
       <p class="sub">Lleva todo el trabajo de un Product Leader —descubrir, priorizar, validar, especificar— a un repositorio de git operado con agentes de IA.</p>
       <div class="meta">
@@ -276,18 +276,18 @@
         <div class="step"><div class="k">1</div><div class="t">Shape</div><div class="d">Descubrir y priorizar</div></div>
         <div class="step"><div class="k">2</div><div class="t">Ideate</div><div class="d">Ideas de solución</div></div>
         <div class="step"><div class="k">3</div><div class="t">Validate</div><div class="d">Validar supuestos</div></div>
-        <div class="step"><div class="k">4</div><div class="t">Handoff</div><div class="d">PRD validado + ADR</div></div>
+        <div class="step"><div class="k">4</div><div class="t">Handoff</div><div class="d">PRD validado + experimento</div></div>
         <div class="step"><div class="k">5</div><div class="t">Build</div><div class="d">Agentes / dev team</div></div>
-        <div class="step"><div class="k">6</div><div class="t">Experimentación</div><div class="d">Validación post-build</div></div>
+        <div class="step"><div class="k">6</div><div class="t">Experimentación</div><div class="d">Lanzar y leer con uso real</div></div>
       </div>
       <div class="tw"><table>
         <tr><th>Sub-proceso</th><th>Propósito</th><th>Cierra con</th></tr>
         <tr><td><strong>Shape</strong></td><td>Descubrir y priorizar oportunidades</td><td>Nodo hoja del OST elegido con criterio explícito</td></tr>
         <tr><td><strong>Ideate</strong></td><td>Generar ideas de solución para la oportunidad elegida</td><td>Candidatas preseleccionadas</td></tr>
         <tr><td><strong>Validate</strong></td><td>De-riskear y validar supuestos de las candidatas</td><td>Solución elegida con evidencia (PRD-brief <code>selected</code>)</td></tr>
-        <tr><td><strong>Handoff</strong></td><td>Convertir la solución en specs de desarrollo</td><td>Iteration PRD <code>approved</code> por todos</td></tr>
+        <tr><td><strong>Handoff</strong></td><td>Convertir la solución en specs de desarrollo, con su medición y su prototipo</td><td>Iteration PRD <code>approved</code> por todos</td></tr>
         <tr><td><strong>Build</strong></td><td>Materializar las specs en producto funcional</td><td>Producto deployado y verificado</td></tr>
-        <tr><td><strong>Experimentación</strong></td><td>Validar lo construido con uso real (A/B, fake door…)</td><td>Decisión ship/no-ship/iterar; spec <code>validated</code></td></tr>
+        <tr><td><strong>Experimentación</strong></td><td>Lanzar y leer el experimento diseñado en Handoff (A/B, fake door…)</td><td>Decisión ship/no-ship/iterar; spec <code>validated</code></td></tr>
       </table></div>
       <div class="callout">
         <span class="lbl">Fuente única del OST</span>
@@ -301,7 +301,7 @@
         <tr><th>Nivel</th><th>Artefacto</th><th>Alcance</th><th>Qué es</th></tr>
         <tr><td><strong>1</strong></td><td><strong>PRD-brief</strong></td><td>Candidata de solución</td><td>Documento ligero. Nace en Validate, siembra un <strong>prototipo de baja fidelidad</strong>. Estados: <code>draft</code> / <code>selected</code> / <code>discarded</code></td></tr>
         <tr><td><strong>2 · Maestro</strong></td><td><strong>PRD Maestro</strong></td><td><strong>Épica</strong></td><td>Documento estratégico <strong>vivo</strong> de la épica. Se actualiza a medida que sus features mutan o se agregan. No "se cierra" mientras la épica viva</td></tr>
-        <tr><td><strong>2 · Feature</strong></td><td><strong>PRD de feature</strong> (+ <strong>ADR</strong> + <strong>prototipo alta-fi</strong>)</td><td><strong>Feature</strong></td><td>El PRD-brief seleccionado que maduró a validado. <strong>Gobernado (subrogado) por el PRD Maestro</strong> de su épica</td></tr>
+        <tr><td><strong>2 · Feature</strong></td><td><strong>PRD de feature</strong> (+ <strong>ADR</strong>; recomendados: <strong>prototipo funcional</strong> y <strong>experimento</strong>)</td><td><strong>Feature</strong></td><td>El PRD-brief seleccionado que maduró a validado. <strong>Gobernado (subrogado) por el PRD Maestro</strong> de su épica</td></tr>
         <tr><td><strong>3</strong></td><td><strong>Iteration PRD</strong></td><td>Sprint</td><td>Input ejecutable acotado, sin preguntas abiertas</td></tr>
       </table></div>
       <p><strong>Jerarquía épica → feature.</strong> Una épica tiene su carpeta con el <strong>PRD Maestro</strong> y, debajo, una carpeta por cada feature que va saliendo, cada una con su <strong>propio PRD</strong> gobernado por el maestro. Así se tiene visión global sin repetir, y se mantiene coherencia entre features:</p>
@@ -310,7 +310,8 @@
 <pre>handoff-delivery/epicas/[epica-slug]/
 ├── prd-maestro.md                 ← PRD Maestro: gobierna la épica, se actualiza siempre
 └── features/[feature-slug]/
-    ├── prd-[feature].md           ← PRD de feature (validado) + ADR + prototipo alta-fi
+    ├── prd-[feature].md           ← PRD de feature (validado) + ADR
+    ├── prototipo/                 ← prototipo funcional, junto a su PRD (recomendado)
     ├── activas/[NN]-[slug].md     ← Iteration PRD en ventana de sprint (congelado)
     └── cerradas/[NN]-[slug].md    ← Iteration PRD ya implementado (respaldo-como-contexto)</pre>
       </div>
@@ -318,7 +319,8 @@
         <span class="lbl">PRD Maestro ≠ feature validada</span>
         <p>Que una feature tenga su PRD validado es distinto de que el maestro esté "listo": el maestro es un documento vivo de la épica que nunca deja de evolucionar mientras entran o mutan features. Un PRD-brief puede dar origen a una <strong>épica nueva</strong> (con su Maestro) o a una <strong>feature</strong> —nueva o un ajuste— que se acomoda bajo una épica existente; la misma jerarquía los absorbe sin duplicar.</p>
       </div>
-      <p><strong>Fidelidad del prototipo acompaña la madurez.</strong> El PRD-brief arranca con un prototipo de <strong>baja fidelidad</strong> para de-riskear barato en Validate; a medida que la evidencia confirma supuestos, madura a <strong>alta fidelidad</strong> junto al PRD de feature validado.</p>
+      <p><strong>Fidelidad del prototipo acompaña la madurez.</strong> El PRD-brief arranca con un prototipo de <strong>baja fidelidad</strong> para de-riskear barato en Validate; a medida que la evidencia confirma supuestos, madura hasta un <strong>prototipo funcional</strong> (HTML o algo más elaborado) que vive junto al PRD de feature y le ahorra a quien construye partir de cero. Es recomendado, y muy recomendado en ciclo completo cuando la feature tiene interfaz; no es obligatorio (ADR-003).</p>
+      <p><strong>Handoff completo (menos retrabajo en Build).</strong> El Handoff también diseña cómo se va a medir la feature: con <code>disenar-experimento</code> se fija el propósito del experimento (decidir el rollout o fundamentar causalidad), la métrica primaria, los guardarraíles y el umbral, y cada Iteration PRD lista la instrumentación como parte de la spec. El experimento se recomienda siempre y nunca se exige.</p>
       <p><strong>La ubicación del archivo ES su estado — y cada ubicación tiene un contrato de mutabilidad.</strong> Un documento no solo cambia un campo <code>status</code>: <strong>se mueve físicamente</strong> de carpeta al madurar, y la carpeta donde vive declara si puede tocarse:</p>
       <div class="tw"><table>
         <tr><th>Ubicación</th><th>Momento del lifecycle</th><th>Contrato de mutabilidad</th></tr>
@@ -368,9 +370,9 @@
         <li><b>Shape</b> — con la estrategia como base, se mapean y priorizan oportunidades en el OST. Cierra con un <b>nodo hoja elegido</b> con criterio explícito de sizing.</li>
         <li><b>Ideate</b> — para esa oportunidad se generan ideas de solución y se preseleccionan candidatas.</li>
         <li><b>Validate</b> — cada candidata arranca un <b>PRD-brief</b> + <b>prototipo de baja fidelidad</b>; se identifican y validan supuestos con evidencia real. La ganadora queda <code>selected</code>.</li>
-        <li><b>Handoff</b> — el PRD-brief seleccionado madura a <b>PRD de feature validado + ADR + prototipo alta-fi</b>, bajo el <b>PRD Maestro</b> de su épica (que se actualiza para reflejar la nueva feature). Se descompone en <b>Iteration PRDs</b> dev-ready. Al aprobarse, el doc se mueve a <code>activas/</code> — y se congela.</li>
+        <li><b>Handoff</b> — el PRD-brief seleccionado madura a <b>PRD de feature validado + ADR</b>, bajo el <b>PRD Maestro</b> de su épica (que se actualiza para reflejar la nueva feature), con un <b>prototipo funcional</b> junto al PRD y el <b>experimento diseñado</b>, ambos recomendados. Se descompone en <b>Iteration PRDs</b> dev-ready, con su medición e instrumentación. Al aprobarse, el doc se mueve a <code>activas/</code> — y se congela.</li>
         <li><b>Build</b> — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta <b><code>orquestar-pb</code></b> (skill global, <code>p60 skills add orquestar-pb</code>): backlog en <code>backlog/</code>, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. En construcción directa, un ítem con criterios de aceptación verificables cuenta como spec y el contexto informa el diseño; en ciclo completo, el ítem se traza al OST y cita su Iteration PRD. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). <code>en-prod</code> cierra el Build, no la feature.</li>
-        <li><b>Experimentación</b> — lo construido se valida con uso real. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a <code>validated</code> y su Iteration PRD se mueve a <code>cerradas/</code> como respaldo-de-contexto.</li>
+        <li><b>Experimentación</b> — se verifica la instrumentación en producción, se lanza el experimento diseñado en Handoff y, al corte, se decide con <code>decision-ship</code>. Sin experimento, el lanzamiento ya estaba decidido y solo se propaga. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a <code>validated</code> y su Iteration PRD se mueve a <code>cerradas/</code> como respaldo-de-contexto.</li>
       </ol>
       <p>Cada cierre de sub-proceso dispara una retro de proceso, una actualización de la bitácora y —opcionalmente— una presentación HTML ejecutiva para stakeholders. El OST se actualiza en cada etapa.</p>
     </section>
@@ -389,7 +391,7 @@
     </section>
 
     <footer>
-      <p class="src">Fuente: P60-Framework-Guide.md · v0.8 · status: draft</p>
+      <p class="src">Fuente: P60-Framework-Guide.md · v0.9 · status: draft</p>
       <div class="meta">
         Autoría original: <strong>Guille Becerra O</strong> — hello@guillebecerrao.cl<br>
         Última modificación: 2026-07-14

@@ -28,11 +28,12 @@ p60/
 │   └── epicas/[epica]/
 │       ├── prd-maestro.md          # PRD Maestro (épica, vivo)
 │       └── features/[feature]/
-│           ├── prd-[feature].md    # PRD de feature validado + ADR + prototipo alta-fi
+│           ├── prd-[feature].md    # PRD de feature validado + ADR
+│           ├── prototipo/          # prototipo funcional, junto a su PRD (recomendado)
 │           ├── activas/            # Iteration PRD en sprint (congelado)
 │           └── cerradas/           # implementado (respaldo-como-contexto)
 │
-├── experimentacion/                # ── Sub-proceso 6 ── validación post-build (Build = 5, en código)
+├── experimentacion/                # ── Sub-proceso 6 ── lanzar y leer experimentos (se diseñan en Handoff; Build = 5, en código)
 │   └── pipeline.md
 │
 ├── bitacora/                       # memoria: agéntica + humana (buscable)
