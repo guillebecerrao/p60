@@ -164,12 +164,12 @@ def items(base: Path) -> list[dict]:
 
 
 def con_traza(base: Path) -> bool:
-    """El tablero cuenta la traza al OST solo si el perfil declara un context repo o el modo P60."""
+    """El tablero cuenta la traza al OST solo si el perfil declara un context repo."""
     f = base / "PERFIL.md"
     partes = separar(f.read_text(encoding="utf-8")) if f.exists() else None
     if not partes:
         return False
-    return campo(partes[0], "modo") == "p60" or bool(campo(partes[0], "contexto"))
+    return bool(campo(partes[0], "contexto"))
 
 
 def etiqueta(r: dict) -> str:

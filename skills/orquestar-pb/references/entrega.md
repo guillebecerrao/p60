@@ -35,7 +35,7 @@ ordenando lo anterior y cada sesión tendrá que redescubrir la regla.
    agrupa los arreglos.
 5. **Revisar.** Prepara el entorno y la pauta de revisión (sección 4).
 6. **Mergear** con el OK de la persona responsable, por PR o como diga el perfil. Mueve los ítems en una sola tanda.
-7. **Cerrar el lote** al mergear: tablero, métricas y una entrada breve en `aprendizajes.md` (en modo P60, además la
+7. **Cerrar el lote** al mergear: tablero, métricas y una entrada breve en `aprendizajes.md` (en ciclo completo, además la
    vuelta al context repo). El paso a producción (sección 7) puede ser después; cuando ocurra, `mover … en-prod`.
 
 **Sin remoto o sin CI:** el lote es la rama de integración, la verificación completa del perfil reemplaza al CI y el

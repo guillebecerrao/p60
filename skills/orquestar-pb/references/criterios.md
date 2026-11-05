@@ -27,7 +27,7 @@ puntaje = (estrategico + urgencia + habilita) / esfuerzo × factor_riesgo
 `esfuerzo`: XS = 0,5 · S = 1 · M = 2 · L = 4. Un ítem L se divide antes de aprobarse.
 `factor_riesgo`: bajo = 1 · medio = 0,85 · alto = 0,7. Castiga la incertidumbre, no la prohíbe.
 
-En modo P60, `estrategico` se mide por cercanía al nodo target del OST (`references/p60.md` §2).
+En ciclo completo, `estrategico` se mide por cercanía al nodo target del OST (`references/ciclo-completo.md` §2).
 
 El puntaje ordena; no decide. Ajusta a mano y explica por qué cuando:
 
@@ -110,7 +110,7 @@ Elige el agente más específico disponible para el tipo de trabajo; si no hay u
 ```
 Eres el trabajador de {id} · {slug}. Trabajas SOLO en el worktree {ruta} (rama {rama}).
 Contexto: lee las instrucciones del proyecto, {ruta absoluta de backlog/PERFIL.md} y {ruta absoluta del ítem}.
-{Modo P60: lee el Iteration PRD {ruta en activas/} como input de solo lectura; no lo copies ni lo edites.}
+{Ciclo completo: lee el Iteration PRD {ruta en activas/} como input de solo lectura; no lo copies ni lo edites.}
 Objetivo: {resultado}. Criterios de aceptación: {lista}.
 Fuera de alcance: {lista}. No toques: {zonas de otros carriles}.
 Verificación: {comandos livianos del perfil}. Lo pesado {sí | no} te toca.

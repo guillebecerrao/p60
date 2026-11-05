@@ -1,7 +1,6 @@
 ---
 proyecto: NOMBRE
-modo: construccion     # construccion | p60 (ver references/p60.md §1)
-contexto:              # context repo P60: . si p60/ vive aquí, ../producto-context si está separado; vacío si no hay
+contexto:              # context repo P60 (el modo se infiere de cada pedido, ver references/ciclo-completo.md §1): . si p60/ vive aquí, ../producto-context si está separado; vacío si no hay
 revisado: AAAA-MM-DD   # última vez que se contrastó con cómo se trabaja de verdad
 ---
 
@@ -69,9 +68,9 @@ revisado: AAAA-MM-DD   # última vez que se contrastó con cómo se trabaja de v
 
 ## Estrategia
 
-- **Fuente:** ruta al documento de estrategia, objetivos u OKR. En modo P60, el OST del context repo.
+- **Fuente:** ruta al documento de estrategia, objetivos u OKR. Con `contexto:`, el OST del context repo.
 - **Calendario que manda:** fechas externas que ordenan prioridades.
-- **Commits en el context repo (modo P60):** quién commitea lo que el orquestador escribe al cerrar un lote.
+- **Commits en el context repo (ciclo completo):** quién commitea lo que el orquestador escribe al cerrar un lote.
 
 ## Dónde queda cada cosa
 

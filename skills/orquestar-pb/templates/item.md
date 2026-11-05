@@ -16,11 +16,11 @@ toca: []              # rutas o áreas reales del repo, entre comillas si llevan
 depende_de: []
 asignacion: {carril: null, agente: null, worktree: null, rama: null}
 lote: null
-trazabilidad: {objetivo: null, origen: null, evidencia: [], spec: null}   # objetivo: nodo OST u objetivo; spec: Iteration PRD (modo P60)
+trazabilidad: {objetivo: null, origen: null, evidencia: [], spec: null}   # objetivo: nodo OST u objetivo; spec: Iteration PRD (ciclo completo)
 retrabajos: 0
 prs: []
 release: null
-resultado: {senal: null, revisar: null, observado: null, experimento: null}   # experimento: EXP-NN (modo P60)
+resultado: {senal: null, revisar: null, observado: null, experimento: null}   # experimento: EXP-NN (ciclo completo)
 historial: []
 ---
 

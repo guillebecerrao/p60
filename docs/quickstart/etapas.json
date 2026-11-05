@@ -299,16 +299,16 @@
         "pt": "Construir a fatia no repo de código, com o Iteration PRD como input.",
         "en": "Build the slice in the code repo, with the Iteration PRD as input."
       },
-      "comandos": ["p60 skills add orquestar-entrega"],
+      "comandos": ["p60 skills add orquestar-pb"],
       "frases": [
         { "es": "Sigue con el backlog", "pt": "Continue com o backlog", "en": "Keep going with the backlog" },
         { "es": "¿Qué me toca revisar?", "pt": "O que eu preciso revisar?", "en": "What do I need to review?" }
       ],
-      "skills": ["orquestar-entrega"],
+      "skills": ["orquestar-pb"],
       "nota": {
-        "es": "Si construyes tú con agentes, orquestar-entrega reparte el trabajo en paralelo desde un backlog en el repo de código (skill global: se instala una vez por persona). Si construye un equipo de desarrollo, usa su propio proceso.",
-        "pt": "Se você constrói com agentes, o orquestar-entrega distribui o trabalho em paralelo a partir de um backlog no repo de código (skill global, por enquanto em espanhol: instala-se uma vez por pessoa). Se é uma equipe de desenvolvimento, ela usa seu próprio processo.",
-        "en": "If you build with agents, orquestar-entrega spreads the work in parallel from a backlog in the code repo (global skill, in Spanish for now: installed once per person). If a dev team builds it, they use their own process."
+        "es": "Si construyes tú con agentes, orquestar-pb reparte el trabajo en paralelo desde un backlog en el repo de código (skill global: se instala una vez por persona). Si construye un equipo de desarrollo, usa su propio proceso.",
+        "pt": "Se você constrói com agentes, o orquestar-pb distribui o trabalho em paralelo a partir de um backlog no repo de código (skill global, por enquanto em espanhol: instala-se uma vez por pessoa). Se é uma equipe de desenvolvimento, ela usa seu próprio processo.",
+        "en": "If you build with agents, orquestar-pb spreads the work in parallel from a backlog in the code repo (global skill, in Spanish for now: installed once per person). If a dev team builds it, they use their own process."
       },
       "artefactos": [
         { "ruta": "backlog/", "es": "Backlog de construcción en el repo de código (ítems, tablero, perfil)", "pt": "Backlog de construção no repo de código (itens, quadro, perfil)", "en": "Build backlog in the code repo (items, board, profile)" }

@@ -40,8 +40,8 @@ Cambia el estado con `backlog.py mover`, no a mano: así queda el historial que 
 - Los estados de la persona responsable registran quién decidió: `--por NOMBRE`, o por defecto la persona
   «Responsable» de `PERFIL.md`. Sin ninguna de las dos, `mover` no los acepta.
 
-> **Modo P60:** `validado` aquí significa *aceptado por la persona responsable*, no el estado `validated` de una spec
-> P60, que solo llega tras el experimento y `decision-ship` (`references/p60.md`).
+> **Ciclo completo:** `validado` aquí significa *aceptado por la persona responsable*, no el estado `validated` de una spec
+> P60, que solo llega tras el experimento y `decision-ship` (`references/ciclo-completo.md`).
 
 ## 2. Vías
 
@@ -50,7 +50,7 @@ entra, quién acepta el riesgo cuando no es evidencia y, si es una apuesta, qué
 
 | `via` | Cuándo | Campos que exige |
 |---|---|---|
-| `evidencia` | Lo respalda un dato, una conversación con usuarios, una métrica o la estrategia. | `trazabilidad.origen`; en modo P60, nodo OST o fichas EV |
+| `evidencia` | Lo respalda un dato, una conversación con usuarios, una métrica o la estrategia. | `trazabilidad.origen`; en ciclo completo, nodo OST o fichas EV |
 | `mantenimiento` | Mantener el producto funcionando: seguridad, deuda, CI, dependencias, bugs. | `acepta` |
 | `urgencia` | Compromiso contractual, incidente o fecha externa que no espera evidencia. | `acepta` y el motivo en «Problema / intención» |
 | `apuesta` | Alguien quiere probar una idea asumiendo el riesgo. | `acepta` y `resultado.senal` concreta |
@@ -62,7 +62,7 @@ vía; se exige al aprobar.
 
 `acepta` es una persona con nombre, no un rol. El tablero cuenta los ítems por vía, y `chequeo` avisa cuando un ítem
 `aprobado` no declara vía o le falta un campo que su vía exige. Lo que se observa de una apuesta vuelve como
-aprendizaje (`aprendizajes.md`; en modo P60, al context repo).
+aprendizaje (`aprendizajes.md`; en ciclo completo, al context repo).
 
 ## 3. Entrada: cuando la persona responsable habla
 

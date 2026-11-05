@@ -1,9 +1,9 @@
-# Modo P60: orquestar la entrega con un context repo
+# Ciclo completo: orquestar la entrega con el ciclo de vida de P60
 
-Lee esta referencia cuando el perfil diga `modo: p60`, o en el primer uso si encuentras un context repo P60. Sin P60
-no la cargues: la skill funciona igual en modo construcción.
+Lee §1 al elegir el modo de un pedido, y el resto cuando el pedido va en ciclo completo. En construcción directa la
+skill funciona sin esta referencia.
 
-P60 separa **qué construir** (context repo: evidencia, OST, PRDs) de **cómo se construye** (repo de código). En modo P60
+P60 separa **qué construir** (context repo: evidencia, OST, PRDs) de **cómo se construye** (repo de código). En ciclo completo
 esta skill orquesta el Build: lee el contexto, no lo reescribe, y devuelve lo aprendido al cerrar cada lote.
 
 ## Contenido
@@ -11,33 +11,36 @@ esta skill orquesta el Build: lee el contexto, no lo reescribe, y devuelve lo ap
 1. Elegir el modo
 2. Estrategia y prioridad
 3. El ítem de una feature
-4. Guardas: lo que en modo P60 no haces
+4. Guardas: lo que en ciclo completo no haces
 5. Cierre de lote: la vuelta al context repo
 6. Citas del framework
 
 ## 1. Elegir el modo
 
-El perfil declara dos campos (`templates/perfil.md`):
+El perfil solo dice dónde está el context repo, si existe: `contexto:` vale `.` si `p60/` vive en este mismo repo, una
+ruta relativa como `../producto-context` si está separado (la topología por defecto de P60), o queda vacío. **El modo
+no se fija en el perfil:** se infiere de cada pedido. Una sesión puede trabajar en un modo y la siguiente en el otro, o
+cambiar a mitad de sesión.
 
-- `contexto:` dónde está el context repo. `.` si `p60/` vive en este mismo repo; una ruta relativa como
-  `../producto-context` si está separado (la topología por defecto de P60). Vacío si no hay.
-- `modo:` `construccion` o `p60`.
+| Modo | Cuándo | Qué implica |
+|---|---|---|
+| **Construcción directa** (`direct`) | Por defecto: fixes, mantenimiento, mejoras, urgencias, apuestas, o cualquier pedido que no materializa una feature del ciclo | El ítem con criterios verificables es la spec. Con `contexto:`, lees lo que sirva (estrategia, OST, evidencia, ADRs) para diseñar e implementar mejor; no hay traza obligatoria, ni analyze-gate, ni vuelta al context repo |
+| **Ciclo completo** (`full-cycle`) | El pedido materializa una feature u oportunidad del ciclo de vida (un Iteration PRD, un nodo del OST, un experimento) y el context repo tiene contenido real | Todo lo de §2 a §5 |
 
-Propón `modo: p60` solo si se cumplen las dos condiciones:
+El context repo tiene **contenido real** si existe `<contexto>/p60/_framework/VERSION` y
+`<contexto>/p60/contexto/estrategia/ost.md` tiene un outcome escrito (no el texto de la plantilla entre corchetes) y al
+menos una oportunidad en el árbol. Si el pedido apunta al ciclo completo y falta eso, dilo una vez («el OST está vacío:
+va en construcción directa, sin traza al OST») y sigue.
 
-1. Existe `<contexto>/p60/_framework/VERSION`.
-2. `<contexto>/p60/contexto/estrategia/ost.md` tiene **contenido real**: un outcome escrito (no el texto de la plantilla
-   entre corchetes) y al menos una oportunidad en el árbol.
+Anuncia el modo en una línea cuando arrancas y cada vez que cambia: «Modo: ciclo completo (BL-042 materializa
+`organizar-el-dia/vencimientos#01`)». La persona responsable lo cambia cuando quiera, y su palabra manda sobre tu
+inferencia. La `via` de cada ítem es independiente del modo.
 
-Si P60 está instalado pero el OST está vacío, el modo es `construccion`: dilo una vez («P60 instalado con el OST vacío:
-trabajo en modo construcción; los ítems quedan sin traza al OST») y sigue. El tablero muestra cuántos ítems van sin
-traza, así que la brecha queda a la vista sin bloquear la entrega.
-
-Si la ruta `contexto:` no existe en esta máquina, avisa una vez y sigue en modo construcción.
+Si la ruta `contexto:` no existe en esta máquina, avisa una vez y sigue en construcción directa sin contexto.
 
 ## 2. Estrategia y prioridad
 
-En modo P60 **el OST manda** como fuente de estrategia (fuente única, constitución principio 4). `valor.estrategico`
+En ciclo completo **el OST manda** como fuente de estrategia (fuente única, constitución principio 4). `valor.estrategico`
 se mide por cercanía al nodo target:
 
 | `estrategico` | Criterio |
@@ -71,7 +74,7 @@ Cuando un ítem materializa una feature especificada en P60:
 
 Los ítems sin feature P60 (mantenimiento, urgencias, apuestas) siguen el flujo normal con su `via` declarada.
 
-## 4. Guardas: lo que en modo P60 no haces
+## 4. Guardas: lo que en ciclo completo no haces
 
 - **No escribes en `activas/`.** El Iteration PRD aprobado está congelado (regla 5). Si durante la construcción el
   alcance cambia, para el ítem y propón volver a `redactar-prd` (un Iteration PRD nuevo o una enmienda), con la

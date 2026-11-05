@@ -2,11 +2,15 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
-## v2.2.1 — 2026-11-02
+## v2.3.0 — 2026-11-04
 
-- `orquestar-entrega`: `backlog.py mover` ya no acepta cualquier salto de estado. Retroceder y los laterales siguen libres; desde `aprobado` se avanza de a un paso (nada llega a `en-prod` sin `validado`), salvo con `--forzar "motivo"`, que queda en el historial. `aprobado`, `validado`, `pospuesto` y `descartado` registran quién decidió (`--por`, o la persona «Responsable» del perfil). `--rama`, `--worktree`, `--agente` y `--carril` llenan `asignacion`.
+Ajustes de Guillermo a la skill de Build, antes de que nadie la instalara.
 
-Quien instaló la skill la recibe con `p60 self-update`.
+- **La skill se llama `orquestar-pb`** (en 2.2.0 salió como `orquestar-entrega`). Se instala con `p60 skills add orquestar-pb`. Si un proyecto tiene una skill propia con ese mismo nombre en `.claude/skills/`, se retira y lo propio del proyecto pasa a `backlog/PERFIL.md`.
+- **Modos construcción directa (`direct`) y ciclo completo (`full-cycle`)**, en vez de «construcción» y «P60»: usar la skill ya es usar P60; lo que cambia es si se usa el ciclo de vida. Los modos no son excluyentes ni se fijan en el perfil: el orquestador los infiere de cada pedido, los anuncia en una línea y la persona responsable los cambia cuando quiera. En construcción directa, si hay context repo, igual se lee para diseñar e implementar mejor. `modo:` sale de la plantilla del perfil (un `modo:` existente se ignora); `references/p60.md` pasa a `references/ciclo-completo.md`. ADR-002 v1.1.
+- `backlog.py mover` ya no acepta cualquier salto de estado. Retroceder y los laterales siguen libres; desde `aprobado` se avanza de a un paso (nada llega a `en-prod` sin `validado`), salvo con `--forzar "motivo"`, que queda en el historial. `aprobado`, `validado`, `pospuesto` y `descartado` registran quién decidió (`--por`, o la persona «Responsable» del perfil). `--rama`, `--worktree`, `--agente` y `--carril` llenan `asignacion`.
+
+**Para usarla:** `p60 self-update` y `p60 skills add orquestar-pb`. Si alcanzaste a instalar `orquestar-entrega`, `self-update` te avisa que ya no existe: quítala con `p60 skills remove orquestar-entrega`.
 
 ## v2.2.0 — 2026-11-02
 

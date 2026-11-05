@@ -40,7 +40,7 @@ O **sistema operacional de produto** de [PRODUCTO]: discovery, specs, evidência
 | Uma ideia de solução | `p60/ideate/oportunidades/[opp]/candidatas.md` | o OST (lá só se referencia) |
 | Uma premissa e seu teste | `p60/validate/oportunidades/[opp]/[idea]/` (mapa + PRD-brief) | `p60/handoff-delivery/` (lá só chega o validado) |
 | Uma spec de desenvolvimento | `p60/handoff-delivery/epicas/[epico]/features/[feature]/` | `p60/validate/` (isso é nível brief) |
-| Estado operacional do Build (backlog, lotes, revisões de entrega) | `backlog/` na raiz do repo de código (mantido pelo `orquestar-entrega`) | `p60/` (aqui só vive o contexto) |
+| Estado operacional do Build (backlog, lotes, revisões de entrega) | `backlog/` na raiz do repo de código (mantido pelo `orquestar-pb`) | `p60/` (aqui só vive o contexto) |
 | O que você não sabe onde arquivar | `p60/contexto/evidencia/_inbox/` — se resolve ao processar | inventar uma pasta nova |
 
 ## Regras locais

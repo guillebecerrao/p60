@@ -89,12 +89,12 @@ p60 update               # aplica
 
 ## Skills globales
 
-Algunas skills acompañan a una **persona**, no a un proyecto: por ejemplo `orquestar-entrega`, que orquesta la construcción con agentes en el repo de código. No se copian a cada producto; las instalas tú en tus skills de usuario (`~/.claude/skills`, o `$CLAUDE_CONFIG_DIR/skills` si lo usas):
+Algunas skills acompañan a una **persona**, no a un proyecto: por ejemplo `orquestar-pb`, que orquesta la construcción con agentes en el repo de código. No se copian a cada producto; las instalas tú en tus skills de usuario (`~/.claude/skills`, o `$CLAUDE_CONFIG_DIR/skills` si lo usas):
 
 ```bash
 p60 skills                          # lista las skills; al final, las globales y si las tienes
-p60 skills add orquestar-entrega    # la instala
-p60 skills remove orquestar-entrega # la quita
+p60 skills add orquestar-pb    # la instala
+p60 skills remove orquestar-pb # la quita
 ```
 
 Desde que la instalas, `p60 self-update` la mantiene al día sin pisar lo que hayas editado (deja la versión nueva al lado, como `.p60-new`). Si ya tenías una copia manual, `add` la guarda en `~/.p60/backups/` antes de reemplazarla y te pide confirmación. `p60 update` dentro de un producto no toca tus skills globales.

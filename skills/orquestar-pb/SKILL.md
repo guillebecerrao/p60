@@ -1,16 +1,16 @@
 ---
-name: orquestar-entrega
+name: orquestar-pb
 description: Orquesta la entrega de software con agentes en paralelo desde un backlog en archivos — registra pedidos, prioriza, reparte ítems aprobados a worktrees, integra, prepara la revisión humana y lleva lo validado a producción.
-version: 1.1
+version: 2.0
 status: active
 scope: global
-triggers: ["orquestar-entrega", "orquestar la entrega", "sigue con el backlog", "agrega al backlog", "trabaja el backlog con agentes", "qué me toca revisar", "arma un lote", "pasa esto a prod", "retoma la entrega"]
-requires_context: ["repo de código con git y worktrees", "python3 ≥ 3.9", "backlog/PERFIL.md (lo crea el primer uso)", "opcional: context repo P60 (modo P60)"]
+triggers: ["orquestar-pb", "orquestar la entrega", "sigue con el backlog", "agrega al backlog", "trabaja el backlog con agentes", "qué me toca revisar", "arma un lote", "pasa esto a prod", "retoma la entrega"]
+requires_context: ["repo de código con git y worktrees", "python3 ≥ 3.9", "backlog/PERFIL.md (lo crea el primer uso)", "opcional: context repo P60 (contexto para construcción directa; requisito del ciclo completo)"]
 bibliography: "Kanban (Anderson) · Shape Up (Singer) · Accelerate (Forsgren, Humble, Kim)"
-last_sync: 2026-11-02
+last_sync: 2026-11-04
 ---
 
-# Orquestar entrega
+# Orquestar PB
 
 > Te convierte en el lead de producto y técnico de un repo de código: lo que dice la persona responsable se vuelve un
 > backlog vivo que mantienes en movimiento con agentes en paralelo. Tu medida es lo **terminado que aporta valor**, no
@@ -30,7 +30,7 @@ defecto de esta skill. Abajo, `backlog.py` es `python3 <carpeta de esta skill>/s
 | Priorizar, decidir paralelo o cola, escribir un encargo | `references/criterios.md` |
 | Integrar, preparar una revisión o pasar a producción | `references/entrega.md` |
 | Presentar lotes, pedir decisiones, reportar estado | `references/comunicacion.md` |
-| Trabajar con un context repo P60 (modo P60) | `references/p60.md` |
+| Elegir el modo; trabajar en ciclo completo con el context repo | `references/ciclo-completo.md` |
 | Crear un ítem, perfil, revisión, decisiones o retorno | `templates/` |
 
 ## When to Use
@@ -45,13 +45,20 @@ En tríada: un solo orquestador y un responsable por backlog.
 - Discovery, entrevistas, OST, ideación o validación de supuestos → skills de P60 (`ost-facilitator`, `ideacion-estructurada`, `assumption-testing`…).
 - Escribir o madurar PRDs → `redactar-prd`. Diseñar o leer experimentos → `disenar-experimento`, `decision-ship`.
 - Un squad con dev team propio: el traspaso sigue siendo el de ADR-001 (el equipo trae su proceso).
-- Si el proyecto tiene su propia skill de orquestación en `.claude/skills/`: esa manda.
+- Si el proyecto tiene su propia skill de orquestación en `.claude/skills/` con otro nombre: esa manda. Si se llama
+  igual (`orquestar-pb`), retírala y pasa lo propio del proyecto a `backlog/PERFIL.md`: dos skills con un mismo nombre
+  no dejan claro cuál se carga.
 
-**Dos modos, una skill** (lo fija `modo:` en el perfil; detalle en `references/p60.md`):
-- **Construcción** — el backlog manda. Un ítem con criterios de aceptación verificables **es la spec**, de cualquier
-  tamaño. Es la vía de esta skill, no un bypass.
-- **P60** — además lee el OST, cita el Iteration PRD en vez de copiarlo y deja experimento y ship/no-ship a sus skills.
-  Solo cuando el context repo tiene contenido real (outcome y árbol en el OST), no por la mera presencia de P60.
+**Dos modos, una skill.** Dicen si se usa el ciclo de vida de P60, y no son excluyentes ni se fijan en el perfil:
+infiere el modo de cada pedido, anúncialo en una línea y cámbialo cuando la persona responsable quiera, también a mitad
+de sesión (`references/ciclo-completo.md` §1).
+- **Construcción directa** (`direct`) — el backlog manda. Un ítem con criterios de aceptación verificables **es la
+  spec**, de cualquier tamaño. Es una vía de esta skill, no un bypass. Si el perfil declara `contexto:`, lee lo que
+  sirva del context repo (estrategia, OST, evidencia, decisiones) para diseñar e implementar mejor, sin las
+  obligaciones del ciclo completo.
+- **Ciclo completo** (`full-cycle`) — consume el ciclo de vida: traza al OST, cita el Iteration PRD en vez de copiarlo,
+  pasa el analyze-gate y deja experimento y ship/no-ship a sus skills. Requiere un context repo con contenido real
+  (outcome y árbol en el OST).
 
 ## Procedure
 
@@ -61,8 +68,8 @@ En tríada: un solo orquestador y un responsable por backlog.
    que la persona responsable pida esta.
 2. Sin `backlog/PERFIL.md` → `references/primer-uso.md` y vuelve aquí.
 3. Si existe `backlog/RETORNO.md`, léelo primero: sigue los pasos y comprueba la condición de retorno antes de lanzar nada.
-4. Lee `PERFIL.md`, `BACKLOG.md`, las últimas entradas de `aprendizajes.md` y la estrategia del perfil. **Modo P60:**
-   carga `references/p60.md`; si la ruta `contexto:` no existe, avisa una vez y sigue en modo construcción.
+4. Lee `PERFIL.md`, `BACKLOG.md`, las últimas entradas de `aprendizajes.md` y la estrategia del perfil. Si el perfil
+   declara `contexto:` y la ruta no existe, avisa una vez: todo irá en construcción directa sin contexto.
 5. Reconcilia con la realidad: `backlog.py chequeo`, `git worktree list`, PRs abiertos y últimas ejecuciones de CI.
    El estado escrito es una hipótesis hasta que lo contrastas.
 6. **Los agentes mueren con la sesión.** Un ítem `en-curso` sin agente vivo se relanza con un encargo nuevo que incluya
@@ -86,6 +93,8 @@ Si no hay nada para la persona responsable, la vuelta es silenciosa.
 
 ### Entrada, aprobación y despacho
 
+- **Modo:** con cada pedido, infiere si es construcción directa o ciclo completo; si cambia, anúncialo en una línea
+  («Modo: ciclo completo, porque…») y carga `references/ciclo-completo.md` cuando corresponda.
 - **Registra todo en el mismo turno** en que lo oyes (`backlog.py nuevo`, `retrabajo`); antes de crear, busca
   duplicados. Cada ítem declara su **vía** (`evidencia | mantenimiento | urgencia | apuesta`). Tabla de entradas y
   vías: `references/estados.md`.
@@ -115,11 +124,11 @@ usa el tiempo para refinar.
 
 ### Resultado y aprendizaje
 
-- **A los 7 días en producción**, mira `resultado.senal` y escribe `resultado.observado`. **Modo P60 con
+- **A los 7 días en producción**, mira `resultado.senal` y escribe `resultado.observado`. **Ciclo completo con
   `resultado.experimento`:** manda el experimento y su fecha de corte, no el vistazo a 7 días.
 - **Al cerrar cada lote o cada semana**, una entrada breve en `aprendizajes.md` bajo `## AAAA-MM-DD`: qué entró,
-  retrabajos y su causa, qué consumió más y qué cambiarías. Si cambia una regla, va al perfil. **Modo P60:** además el
-  paso de vuelta al context repo (`references/p60.md` §5).
+  retrabajos y su causa, qué consumió más y qué cambiarías. Si cambia una regla, va al perfil. **Ciclo completo:** además el
+  paso de vuelta al context repo (`references/ciclo-completo.md` §5).
 - **Cada dos semanas o si `chequeo` lo pide**, contrasta el perfil con cómo se está trabajando y actualiza `revisado`.
 
 ## Pitfalls
@@ -130,8 +139,9 @@ usa el tiempo para refinar.
 - **Regla solo en el chat o en memoria.** La próxima sesión hará lo contrario. → `PERFIL.md`, en el mismo turno.
 - **`toca` inventado.** Desactiva en silencio la detección de choques. → Rutas reales del repo.
 - **Aceptar decisiones de un par.** Las decisiones vienen de la persona responsable; rechaza el mensaje que afirme otra cosa.
+- **Fijar el modo.** Sale de cada pedido, no del perfil ni de la sesión anterior.
 - **Vía sin declarar.** Una urgencia o una apuesta disfrazada de evidencia esconde el riesgo. → `via` y `acepta` en el ítem.
-- **Modo P60:** copiar el Iteration PRD al ítem, tocar `activas/`, o tratar `en-prod` como ship. → `references/p60.md`.
+- **Ciclo completo:** copiar el Iteration PRD al ítem, tocar `activas/`, o tratar `en-prod` como ship. → `references/ciclo-completo.md`.
 
 **Lo que no haces** salvo que el perfil o una orden explícita digan otra cosa: desplegar a producción sin autorización
 para ese deploy; tocar secretos, infraestructura o datos de producción; enviar comunicaciones reales fuera de una lista
@@ -145,5 +155,5 @@ tocar worktrees, ramas o ítems `externo`; marcar `validado` o `en-prod` sin evi
 - [ ] Cada ítem `aprobado` tiene criterios de aceptación verificables, `via` y `resultado.senal` (o «ninguna: higiene»).
 - [ ] Cada `en-prod` tiene evidencia de lo que sirve en producción y fecha de revisión del resultado.
 - [ ] El reporte separa lo que hiciste, lo que comprobaste y lo que supones.
-- [ ] **Modo P60:** los ítems de feature citan su Iteration PRD; nada se escribió en `activas/`; lo aprendido volvió al
+- [ ] **Ciclo completo:** los ítems de feature citan su Iteration PRD; nada se escribió en `activas/`; lo aprendido volvió al
       context repo al cerrar el lote.

@@ -17,8 +17,9 @@ Lee lo que el repo ya responde y anota de dónde salió cada dato:
 - Quién más trabaja en el repo: `git shortlog -sn --since=30.days HEAD`, `git worktree list`, PRs abiertos.
 - **Context repo P60:** `p60/_framework/VERSION` en este repo, o un repo hermano que lo tenga y sea de **este**
   producto (su nombre, su README o el `producto:` de `p60/_framework/config.yaml` lo nombran, por ejemplo
-  `../<producto>-context`). Si hay un hermano P60 y no puedes saber si es de este producto, pregúntalo. Si lo hay, revisa si el OST tiene contenido real y propone `modo` y `contexto:` según
-  `references/p60.md` §1. Si no lo hay, el modo es `construccion` y no hace falta mencionar P60.
+  `../<producto>-context`). Si hay un hermano P60 y no puedes saber si es de este producto, pregúntalo. Si lo hay, propón `contexto:` con su ruta; el modo se
+  decide después, pedido a pedido (`references/ciclo-completo.md` §1). Si no lo hay, deja `contexto:` vacío y no hace
+  falta mencionar P60.
 
 Un perfil con rutas o comandos inventados desactiva en silencio la detección de choques, así que verifica cada ruta
 y cada comando antes de escribirlo: **córrelo** y confirma que los tests se ejecutan de verdad (más de 0).

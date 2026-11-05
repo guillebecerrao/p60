@@ -40,7 +40,7 @@ The **product operating system** of [PRODUCTO]: discovery, specs, evidence and d
 | A solution idea | `p60/ideate/oportunidades/[opp]/candidatas.md` | the OST (only referenced there) |
 | An assumption and its test | `p60/validate/oportunidades/[opp]/[idea]/` (map + PRD-brief) | `p60/handoff-delivery/` (only validated work arrives there) |
 | A development spec | `p60/handoff-delivery/epicas/[epic]/features/[feature]/` | `p60/validate/` (that's brief level) |
-| Build operational state (backlog, batches, delivery reviews) | `backlog/` at the root of the code repo (managed by `orquestar-entrega`) | `p60/` (only context lives here) |
+| Build operational state (backlog, batches, delivery reviews) | `backlog/` at the root of the code repo (managed by `orquestar-pb`) | `p60/` (only context lives here) |
 | Something you don't know where to file | `p60/contexto/evidencia/_inbox/` — resolved when processed | a newly invented folder |
 
 ## Local rules

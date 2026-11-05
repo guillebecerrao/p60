@@ -78,7 +78,7 @@ Instalar → Etapa 0 → Shape → Ideate → Validate → Handoff → Build →
 | **Ideate** | "Generemos ideas para la oportunidad target" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` | **Tú** preseleccionas candidatas |
 | **Validate** | "Mapea los supuestos de esta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de supuestos y PRD-brief en `p60/validate/` | Hay una solución `selected` con evidencia |
 | **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro, PRD de feature, ADR e Iteration PRDs en `p60/handoff-delivery/` | **Tú** apruebas el Iteration PRD (queda congelado) |
-| **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código, con el Iteration PRD como input)* | `orquestar-entrega` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
+| **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código, con el Iteration PRD como input)* | `orquestar-pb` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
 | **Experimentación** | "Diseñemos el experimento" · "Llegó el corte: decidamos" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` | **Tú** decides ship, no-ship o iterar |
 
 **En cualquier momento:** "deja esto en el inbox" (`bibliotecario-evidencia`: ficha `EV-NNN` buscable), "cerremos el ciclo" (`cierre-de-ciclo`), "genera el HTML del OST para presentarlo" (`generar-presentacion-html`).
@@ -130,7 +130,7 @@ Todo queda en una carpeta `p60/` autocontenida y compartible por git; afuera sol
 | `p60 update` | Actualiza el framework sin pisar lo que editaste |
 | `p60 doctor` | Revisa prerequisitos, versión y guardarraíles |
 | `p60 skills` · `p60 agents` | Qué sabe hacer el agente y sus perfiles expertos |
-| `p60 skills add <skill>` | Instala una skill global en tus skills de usuario (p. ej. `orquestar-entrega`, para construir con agentes en el repo de código) |
+| `p60 skills add <skill>` | Instala una skill global en tus skills de usuario (p. ej. `orquestar-pb`, para construir con agentes en el repo de código) |
 | `p60 self-update` | Actualiza el comando en tu computador |
 
 ### Seguir leyendo
@@ -222,7 +222,7 @@ O nome vem da **V60**, a cafeteira de filtragem manual. O P é de produto.
 | **Ideate** | "Vamos gerar ideias para a oportunidade alvo" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Mapeie as premissas desta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de premissas e PRD-brief em `p60/validate/` |
 | **Handoff** | "Amadureça o brief selecionado em PRD" | `redactar-prd` | PRD Mestre, PRD de feature, ADR e Iteration PRDs em `p60/handoff-delivery/` |
-| **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código, com o Iteration PRD como input)* | `orquestar-entrega` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
+| **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código, com o Iteration PRD como input)* | `orquestar-pb` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
 | **Experimentação** | "Vamos desenhar o experimento" · "Chegou o corte: vamos decidir" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 Os skills podem ser chamados em qualquer idioma; os nomes de pastas são canônicos e não mudam.
@@ -302,7 +302,7 @@ The name comes from the **V60**, the pour-over coffee dripper. The P is for prod
 | **Ideate** | "Let's generate ideas for the target opportunity" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Map this candidate's assumptions" | `assumption-testing` `brief-test-no-moderado` | Assumption map and PRD-brief in `p60/validate/` |
 | **Handoff** | "Mature the selected brief into a PRD" | `redactar-prd` | Master PRD, feature PRD, ADR and Iteration PRDs in `p60/handoff-delivery/` |
-| **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo, with the Iteration PRD as input)* | `orquestar-entrega` (in Spanish) or your team | `backlog/` in the code repo; working product |
+| **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo, with the Iteration PRD as input)* | `orquestar-pb` (in Spanish) or your team | `backlog/` in the code repo; working product |
 | **Experimentation** | "Let's design the experiment" · "Cut-off reached: let's decide" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 You can call skills in any language; folder names are canonical and stay the same.

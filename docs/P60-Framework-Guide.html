@@ -185,7 +185,7 @@
 
   <main>
     <div class="hero" id="top">
-      <div class="eyebrow">Framework Guide · v0.7 · borrador</div>
+      <div class="eyebrow">Framework Guide · v0.8 · borrador</div>
       <h1>P60</h1>
       <p class="sub">Lleva todo el trabajo de un Product Leader —descubrir, priorizar, validar, especificar— a un repositorio de git operado con agentes de IA.</p>
       <div class="meta">
@@ -369,7 +369,7 @@
         <li><b>Ideate</b> — para esa oportunidad se generan ideas de solución y se preseleccionan candidatas.</li>
         <li><b>Validate</b> — cada candidata arranca un <b>PRD-brief</b> + <b>prototipo de baja fidelidad</b>; se identifican y validan supuestos con evidencia real. La ganadora queda <code>selected</code>.</li>
         <li><b>Handoff</b> — el PRD-brief seleccionado madura a <b>PRD de feature validado + ADR + prototipo alta-fi</b>, bajo el <b>PRD Maestro</b> de su épica (que se actualiza para reflejar la nueva feature). Se descompone en <b>Iteration PRDs</b> dev-ready. Al aprobarse, el doc se mueve a <code>activas/</code> — y se congela.</li>
-        <li><b>Build</b> — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta <b><code>orquestar-entrega</code></b> (skill global, <code>p60 skills add orquestar-entrega</code>): backlog en <code>backlog/</code>, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. Un ítem con criterios de aceptación verificables cuenta como spec. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). <code>en-prod</code> cierra el Build, no la feature.</li>
+        <li><b>Build</b> — las specs se materializan en el repo de código. Cuando construyes tú con agentes, lo orquesta <b><code>orquestar-pb</code></b> (skill global, <code>p60 skills add orquestar-pb</code>): backlog en <code>backlog/</code>, agentes en paralelo por worktree, revisión humana por lote y paso a producción con autorización. En construcción directa, un ítem con criterios de aceptación verificables cuenta como spec y el contexto informa el diseño; en ciclo completo, el ítem se traza al OST y cita su Iteration PRD. Cuando construye un dev team externo, recibe las specs aprobadas y usa su propio proceso (ADR-001). <code>en-prod</code> cierra el Build, no la feature.</li>
         <li><b>Experimentación</b> — lo construido se valida con uso real. La decisión (ship/no-ship/iterar) cierra el loop; la spec pasa a <code>validated</code> y su Iteration PRD se mueve a <code>cerradas/</code> como respaldo-de-contexto.</li>
       </ol>
       <p>Cada cierre de sub-proceso dispara una retro de proceso, una actualización de la bitácora y —opcionalmente— una presentación HTML ejecutiva para stakeholders. El OST se actualiza en cada etapa.</p>
@@ -389,7 +389,7 @@
     </section>
 
     <footer>
-      <p class="src">Fuente: P60-Framework-Guide.md · v0.7 · status: draft</p>
+      <p class="src">Fuente: P60-Framework-Guide.md · v0.8 · status: draft</p>
       <div class="meta">
         Autoría original: <strong>Guille Becerra O</strong> — hello@guillebecerrao.cl<br>
         Última modificación: 2026-07-14
