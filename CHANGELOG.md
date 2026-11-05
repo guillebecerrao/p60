@@ -2,6 +2,10 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
+## v2.4.1 — 2026-11-04
+
+- README y `etapas.json` (1.3): segunda línea bajo el tagline, «Descubre, diseña y construye tu producto, y deja que tu estrategia madure con él.» (es/pt/en; clave `subtitulo`). Suma la estrategia emergente, una de las ideas centrales del framework.
+
 ## v2.4.0 — 2026-11-04
 
 Handoff completo: lo que llega más completo a Build se construye una sola vez (ADR-003).

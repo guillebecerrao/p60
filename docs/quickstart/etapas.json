@@ -1,7 +1,7 @@
 {
   "_meta": {
     "title": "P60 quickstart — stages data",
-    "version": "1.2",
+    "version": "1.3",
     "updated": "2026-11-04",
     "framework_version": "2.4.0",
     "languages": ["es", "pt", "en"],
@@ -12,6 +12,11 @@
     "es": "Saber qué construir, antes de construirlo rápido.",
     "pt": "Saber o que construir, antes de construir rápido.",
     "en": "Know what to build, before you build it fast."
+  },
+  "subtitulo": {
+    "es": "Descubre, diseña y construye tu producto, y deja que tu estrategia madure con él.",
+    "pt": "Descubra, projete e construa seu produto, e deixe sua estratégia amadurecer com ele.",
+    "en": "Discover, design and build your product, and let your strategy mature with it."
   },
   "promesa": {
     "es": "P60 convierte una carpeta en el sistema de contexto de tu producto: estrategia, evidencia, oportunidades y specs en markdown versionado, operado con agentes de IA. El agente prepara y recomienda; tú decides.",

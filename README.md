@@ -11,6 +11,8 @@
 ## Español
 
 > **Saber qué construir, antes de construirlo rápido.**
+>
+> Descubre, diseña y construye tu producto, y deja que tu estrategia madure con él.
 
 Con agentes de IA, construir rápido dejó de ser el problema. El problema es lo que viene antes: *¿qué construyo, por qué eso y no otra cosa, y cómo le doy al agente el contexto para que lo que construya le importe al usuario y al negocio?* Un agente con contexto pobre construye rápido, pero construye lo equivocado.
 
@@ -193,6 +195,8 @@ P60/
 ## Português
 
 > **Saber o que construir, antes de construir rápido.**
+>
+> Descubra, projete e construa seu produto, e deixe sua estratégia amadurecer com ele.
 
 Com agentes de IA, construir rápido deixou de ser o problema. O problema é o que vem antes: *o que eu construo, por que isso e não outra coisa, e como dou ao agente o contexto para que o que ele construir importe ao usuário e ao negócio?* Um agente com pouco contexto constrói rápido, mas constrói a coisa errada.
 
@@ -294,6 +298,8 @@ A documentação detalhada ainda está em espanhol: [instalação](docs/instalac
 ## English
 
 > **Know what to build, before you build it fast.**
+>
+> Discover, design and build your product, and let your strategy mature with it.
 
 With AI agents, building fast is no longer the problem. The problem is what comes before: *what do I build, why this and not something else, and how do I give the agent enough context that what it builds matters to the user and the business?* An agent with poor context builds fast, and builds the wrong thing.
 
