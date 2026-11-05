@@ -78,7 +78,7 @@ Instalar → Etapa 0 → Shape → Ideate → Validate → Handoff → Build →
 | **Ideate** | "Generemos ideas para la oportunidad target" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` | **Tú** preseleccionas candidatas |
 | **Validate** | "Mapea los supuestos de esta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de supuestos y PRD-brief en `p60/validate/` | Hay una solución `selected` con evidencia |
 | **Handoff** | "Madura el brief seleccionado a PRD" | `redactar-prd` | PRD Maestro, PRD de feature, ADR e Iteration PRDs en `p60/handoff-delivery/` | **Tú** apruebas el Iteration PRD (queda congelado) |
-| **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código, con el Iteration PRD como input)* | `orquestar-pb` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
+| **Build** | "Sigue con el backlog" · "¿Qué me toca revisar?" *(en el repo de código: directo desde el backlog, o con el Iteration PRD como input en ciclo completo)* | `orquestar-pb` o tu equipo | `backlog/` en el repo de código; producto funcionando | Desplegado y verificado |
 | **Experimentación** | "Diseñemos el experimento" · "Llegó el corte: decidamos" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` | **Tú** decides ship, no-ship o iterar |
 
 **En cualquier momento:** "deja esto en el inbox" (`bibliotecario-evidencia`: ficha `EV-NNN` buscable), "cerremos el ciclo" (`cierre-de-ciclo`), "genera el HTML del OST para presentarlo" (`generar-presentacion-html`).
@@ -90,7 +90,7 @@ Instalar → Etapa 0 → Shape → Ideate → Validate → Handoff → Build →
 - **Ideate:** ¿Cuáles caben en el apetito? ¿Exploramos ideas realmente distintas?
 - **Validate:** ¿Qué supuesto, si es falso, mata la idea? ¿Cuál es el test más barato? ¿Qué umbral fijamos antes de ver resultados?
 - **Handoff:** ¿Cada rebanada se puede usar y verificar sola? ¿Queda alguna pregunta abierta para quien construye?
-- **Build:** ¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado: no se extiende por defecto.
+- **Build:** ¿Viene del ciclo o va directo? Si va directo, ¿por qué vía entra y quién acepta el riesgo? ¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado: no se extiende por defecto.
 - **Experimentación:** ¿El resultado alcanzó el umbral, o estamos leyendo lo que queremos ver?
 
 ### Las tres decisiones que el agente nunca toma
@@ -122,6 +122,8 @@ claude          # ábrelo siempre desde esta carpeta
 
 Primera frase: *"corre la fundación de contexto"*.
 
+¿Ya tienes un producto andando y quieres construir con agentes? `p60 skills add orquestar-pb` y, en el repo de código: *"sigue con el backlog"*.
+
 Todo queda en una carpeta `p60/` autocontenida y compartible por git; afuera solo `.claude/` y un bloque en tu `CLAUDE.md`. Por defecto el contexto va en un repo propio, separado del código; en proyectos chicos puedes ponerlo dentro del codebase.
 
 | Comando | Para qué |
@@ -132,6 +134,24 @@ Todo queda en una carpeta `p60/` autocontenida y compartible por git; afuera sol
 | `p60 skills` · `p60 agents` | Qué sabe hacer el agente y sus perfiles expertos |
 | `p60 skills add <skill>` | Instala una skill global en tus skills de usuario (p. ej. `orquestar-pb`, para construir con agentes en el repo de código) |
 | `p60 self-update` | Actualiza el comando en tu computador |
+
+### Preguntas frecuentes
+
+**¿Tengo que recorrer el ciclo completo para construir cualquier cosa?**
+
+No necesariamente. El ciclo completo, de la evidencia al experimento, es la vía que P60 recomienda cuando hay incertidumbre sobre qué construir, y es donde más rinde. Pero un producto también vive de fixes, mantenimiento, urgencias y alguna apuesta, y eso también tiene lugar en P60: lo puedes construir directo desde el backlog, donde un ítem con criterios de aceptación verificables hace de spec. Solo declaras por qué vía entra y quién acepta el riesgo, para que lo que observes vuelva como evidencia. El contexto de `p60/` te sirve igual para diseñar mejor, y puedes combinar ambas formas en un mismo día.
+
+**¿Qué métricas mide P60?**
+
+P60 no trae un set fijo de métricas: las métricas aparecen como parte del proceso, y son las de tu producto.
+
+- **Etapa 0:** recoges los objetivos del negocio y las métricas que ya tienes; salen de 1 a 3 outcomes candidatos medibles.
+- **Shape:** eliges el outcome, una métrica de comportamiento con línea base, meta y plazo (en el ejemplo, «retención al mes 4 de 41% a 55%»). Todo lo que viene después se traza a ella.
+- **Validate:** cada test de supuestos fija su umbral de decisión antes de correr.
+- **Experimentación:** la métrica primaria es la del outcome, con guardarraíles (lo que no puede empeorar) y un umbral registrado antes de ver datos; ship o no-ship se decide contra ese umbral.
+- **Build:** el backlog mide el flujo (tiempo de entrega, retrabajo, trabajo por vía) y, a los 7 días en producción, si lo entregado movió la señal que declaró.
+
+Lo que P60 sí pide siempre es escribir la métrica y su umbral antes de mirar los resultados.
 
 ### Seguir leyendo
 
@@ -222,7 +242,7 @@ O nome vem da **V60**, a cafeteira de filtragem manual. O P é de produto.
 | **Ideate** | "Vamos gerar ideias para a oportunidade alvo" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Mapeie as premissas desta candidata" | `assumption-testing` `brief-test-no-moderado` | Mapa de premissas e PRD-brief em `p60/validate/` |
 | **Handoff** | "Amadureça o brief selecionado em PRD" | `redactar-prd` | PRD Mestre, PRD de feature, ADR e Iteration PRDs em `p60/handoff-delivery/` |
-| **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código, com o Iteration PRD como input)* | `orquestar-pb` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
+| **Build** | "Continue com o backlog" · "O que eu preciso revisar?" *(no repo de código: direto do backlog, ou com o Iteration PRD como input no ciclo completo)* | `orquestar-pb` (em espanhol) ou sua equipe | `backlog/` no repo de código; produto funcionando |
 | **Experimentação** | "Vamos desenhar o experimento" · "Chegou o corte: vamos decidir" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 Os skills podem ser chamados em qualquer idioma; os nomes de pastas são canônicos e não mudam.
@@ -242,6 +262,24 @@ curl -fsSL https://raw.githubusercontent.com/guillebecerrao/p60/main/install.md 
 ```
 
 Ou manualmente: `curl -fsSL https://raw.githubusercontent.com/guillebecerrao/p60/main/install.sh | bash`, depois `cd meu-produto && p60 init --lang pt && claude`. Primeira frase: *"rode a fundação de contexto"*.
+
+### Perguntas frequentes
+
+**Preciso percorrer o ciclo completo para construir qualquer coisa?**
+
+Não necessariamente. O ciclo completo, da evidência ao experimento, é o caminho que o P60 recomenda quando há incerteza sobre o que construir, e é onde ele mais rende. Mas um produto também vive de correções, manutenção, urgências e alguma aposta, e isso também tem lugar no P60: você pode construir direto a partir do backlog, onde um item com critérios de aceitação verificáveis faz o papel de spec. Basta declarar por qual via ele entra e quem aceita o risco, para que o que você observar volte como evidência. O contexto de `p60/` continua ajudando a desenhar melhor, e você pode combinar as duas formas no mesmo dia.
+
+**Quais métricas o P60 mede?**
+
+O P60 não traz um conjunto fixo de métricas: as métricas aparecem como parte do processo, e são as do seu produto.
+
+- **Etapa 0:** você reúne os objetivos do negócio e as métricas que já tem; saem de 1 a 3 outcomes candidatos mensuráveis.
+- **Shape:** você escolhe o outcome, uma métrica de comportamento com linha de base, meta e prazo (no exemplo, «retenção no mês 4 de 41% para 55%»). Tudo o que vem depois se rastreia até ela.
+- **Validate:** cada teste de suposições fixa seu limiar de decisão antes de rodar.
+- **Experimentação:** a métrica primária é a do outcome, com guardrails (o que não pode piorar) e um limiar registrado antes de ver os dados; ship ou no-ship se decide contra esse limiar.
+- **Build:** o backlog mede o fluxo (tempo de entrega, retrabalho, trabalho por via) e, 7 dias depois de ir para produção, se o que foi entregue moveu o sinal que declarou.
+
+O que o P60 sempre pede é escrever a métrica e seu limiar antes de olhar os resultados.
 
 A documentação detalhada ainda está em espanhol: [instalação](docs/instalacion.md) · [guia do framework](docs/P60-Framework-Guide.md).
 
@@ -302,7 +340,7 @@ The name comes from the **V60**, the pour-over coffee dripper. The P is for prod
 | **Ideate** | "Let's generate ideas for the target opportunity" | `ideacion-estructurada` | `p60/ideate/oportunidades/[opp]/candidatas.md` |
 | **Validate** | "Map this candidate's assumptions" | `assumption-testing` `brief-test-no-moderado` | Assumption map and PRD-brief in `p60/validate/` |
 | **Handoff** | "Mature the selected brief into a PRD" | `redactar-prd` | Master PRD, feature PRD, ADR and Iteration PRDs in `p60/handoff-delivery/` |
-| **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo, with the Iteration PRD as input)* | `orquestar-pb` (in Spanish) or your team | `backlog/` in the code repo; working product |
+| **Build** | "Keep going with the backlog" · "What do I need to review?" *(in the code repo: straight from the backlog, or with the Iteration PRD as input in the full cycle)* | `orquestar-pb` (in Spanish) or your team | `backlog/` in the code repo; working product |
 | **Experimentation** | "Let's design the experiment" · "Cut-off reached: let's decide" | `disenar-experimento` `decision-ship` | `p60/experimentacion/experimentos/` |
 
 You can call skills in any language; folder names are canonical and stay the same.
@@ -322,6 +360,24 @@ curl -fsSL https://raw.githubusercontent.com/guillebecerrao/p60/main/install.md 
 ```
 
 Or by hand: `curl -fsSL https://raw.githubusercontent.com/guillebecerrao/p60/main/install.sh | bash`, then `cd my-product && p60 init --lang en && claude`. First thing to say: *"run the context foundation"*.
+
+### FAQ
+
+**Do I have to go through the full cycle to build anything?**
+
+Not necessarily. The full cycle, from evidence to experiment, is the path P60 recommends when there's uncertainty about what to build, and it's where it pays off most. But a product also runs on fixes, maintenance, urgent work and the occasional bet, and those have a place in P60 too: you can build them directly from the backlog, where an item with verifiable acceptance criteria serves as the spec. You just declare which path it comes through and who accepts the risk, so what you observe comes back as evidence. The context in `p60/` still helps you design better, and you can mix both ways in the same day.
+
+**What metrics does P60 track?**
+
+P60 doesn't ship a fixed set of metrics: metrics show up as part of the process, and they're your product's own.
+
+- **Stage 0:** you gather the business goals and the metrics you already have; out come 1 to 3 measurable candidate outcomes.
+- **Shape:** you choose the outcome, a behavior metric with a baseline, a target and a timeframe (in the example, "month-4 retention from 41% to 55%"). Everything after it traces back to it.
+- **Validate:** every assumption test sets its decision threshold before it runs.
+- **Experimentation:** the primary metric is the outcome's, with guardrails (what must not get worse) and a threshold registered before looking at the data; ship or no-ship is decided against that threshold.
+- **Build:** the backlog measures flow (lead time, rework, work by path) and, 7 days into production, whether what shipped moved the signal it declared.
+
+What P60 always asks is that you write down the metric and its threshold before you look at the results.
 
 Detailed docs are in Spanish for now: [installation](docs/instalacion.md) · [framework guide](docs/P60-Framework-Guide.md).
 

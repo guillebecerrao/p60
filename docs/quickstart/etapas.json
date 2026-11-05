@@ -1,9 +1,9 @@
 {
   "_meta": {
     "title": "P60 quickstart — stages data",
-    "version": "1.0",
-    "updated": "2026-10-19",
-    "framework_version": "2.1.0",
+    "version": "1.1",
+    "updated": "2026-11-04",
+    "framework_version": "2.3.0",
     "languages": ["es", "pt", "en"],
     "source": "Derivado de docs/P60-Framework-Guide.md (§2–3), docs/arranque-rapido.md, skills/_index.md y los SKILL.md. Fuente única para el README y la landing p60.lat: si cambia un skill o una ruta, se actualiza aquí.",
     "cadence_keys": "giro = discovery/delivery continuos · filtro = criterio (decisión humana) · goteo = cadencia (entregables acotados)"
@@ -295,9 +295,9 @@
       "cadencia": "goteo",
       "nombre": { "es": "Build", "pt": "Build", "en": "Build" },
       "objetivo": {
-        "es": "Construir la rebanada en el repo de código, con el Iteration PRD como input.",
-        "pt": "Construir a fatia no repo de código, com o Iteration PRD como input.",
-        "en": "Build the slice in the code repo, with the Iteration PRD as input."
+        "es": "Construir en el repo de código: directo desde el backlog, o la rebanada con el Iteration PRD como input en ciclo completo.",
+        "pt": "Construir no repo de código: direto do backlog, ou a fatia com o Iteration PRD como input no ciclo completo.",
+        "en": "Build in the code repo: straight from the backlog, or the slice with the Iteration PRD as input in the full cycle."
       },
       "comandos": ["p60 skills add orquestar-pb"],
       "frases": [
@@ -314,9 +314,9 @@
         { "ruta": "backlog/", "es": "Backlog de construcción en el repo de código (ítems, tablero, perfil)", "pt": "Backlog de construção no repo de código (itens, quadro, perfil)", "en": "Build backlog in the code repo (items, board, profile)" }
       ],
       "preguntas": {
-        "es": ["¿Quién construye: tú con agentes o un equipo?", "¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado, no se extiende."],
-        "pt": ["Quem constrói: você com agentes ou uma equipe?", "Cabe no apetite? Se não couber, volta ao Shape redimensionado, não se estende."],
-        "en": ["Who builds it: you with agents, or a team?", "Does it fit the appetite? If not, it goes back to Shape resized; it doesn't get extended."]
+        "es": ["¿Quién construye: tú con agentes o un equipo?", "¿Viene del ciclo o va directo? Si va directo, ¿por qué vía entra y quién acepta el riesgo?", "¿Cabe en el apetito? Si no cabe, vuelve a Shape re-dimensionado, no se extiende."],
+        "pt": ["Quem constrói: você com agentes ou uma equipe?", "Vem do ciclo ou vai direto? Se vai direto, por qual via entra e quem aceita o risco?", "Cabe no apetite? Se não couber, volta ao Shape redimensionado, não se estende."],
+        "en": ["Who builds it: you with agents, or a team?", "Does it come from the cycle or go direct? If direct, which path does it come through and who accepts the risk?", "Does it fit the appetite? If not, it goes back to Shape resized; it doesn't get extended."]
       },
       "checkpoint": null,
       "sales_cuando": {
@@ -390,6 +390,72 @@
     { "cmd": "p60 doctor", "es": "Revisa prerequisitos, versión y guardarraíles", "pt": "Verifica pré-requisitos, versão e guardrails", "en": "Checks prerequisites, version and guardrails" },
     { "cmd": "p60 skills", "es": "Qué sabe hacer el agente y cuándo", "pt": "O que o agente sabe fazer e quando", "en": "What the agent can do, and when" },
     { "cmd": "p60 agents", "es": "Los perfiles expertos", "pt": "Os perfis especialistas", "en": "The expert profiles" },
+    { "cmd": "p60 skills add <skill>", "es": "Instala una skill global en tus skills de usuario (p. ej. orquestar-pb, para construir con agentes)", "pt": "Instala uma skill global nas suas skills de usuário (p. ex. orquestar-pb, para construir com agentes)", "en": "Installs a global skill in your user skills (e.g. orquestar-pb, to build with agents)" },
     { "cmd": "p60 self-update", "es": "Actualiza el comando en tu computador", "pt": "Atualiza o comando no seu computador", "en": "Updates the command on your computer" }
+  ],
+  "faq": [
+    {
+      "id": "ciclo-completo",
+      "pregunta": {
+        "es": "¿Tengo que recorrer el ciclo completo para construir cualquier cosa?",
+        "pt": "Preciso percorrer o ciclo completo para construir qualquer coisa?",
+        "en": "Do I have to go through the full cycle to build anything?"
+      },
+      "respuesta": {
+        "es": "No necesariamente. El ciclo completo, de la evidencia al experimento, es la vía que P60 recomienda cuando hay incertidumbre sobre qué construir, y es donde más rinde. Pero un producto también vive de fixes, mantenimiento, urgencias y alguna apuesta, y eso también tiene lugar en P60: lo puedes construir directo desde el backlog, donde un ítem con criterios de aceptación verificables hace de spec. Solo declaras por qué vía entra y quién acepta el riesgo, para que lo que observes vuelva como evidencia. El contexto de `p60/` te sirve igual para diseñar mejor, y puedes combinar ambas formas en un mismo día.",
+        "pt": "Não necessariamente. O ciclo completo, da evidência ao experimento, é o caminho que o P60 recomenda quando há incerteza sobre o que construir, e é onde ele mais rende. Mas um produto também vive de correções, manutenção, urgências e alguma aposta, e isso também tem lugar no P60: você pode construir direto a partir do backlog, onde um item com critérios de aceitação verificáveis faz o papel de spec. Basta declarar por qual via ele entra e quem aceita o risco, para que o que você observar volte como evidência. O contexto de `p60/` continua ajudando a desenhar melhor, e você pode combinar as duas formas no mesmo dia.",
+        "en": "Not necessarily. The full cycle, from evidence to experiment, is the path P60 recommends when there's uncertainty about what to build, and it's where it pays off most. But a product also runs on fixes, maintenance, urgent work and the occasional bet, and those have a place in P60 too: you can build them directly from the backlog, where an item with verifiable acceptance criteria serves as the spec. You just declare which path it comes through and who accepts the risk, so what you observe comes back as evidence. The context in `p60/` still helps you design better, and you can mix both ways in the same day."
+      }
+    },
+    {
+      "id": "metricas",
+      "pregunta": {
+        "es": "¿Qué métricas mide P60?",
+        "pt": "Quais métricas o P60 mede?",
+        "en": "What metrics does P60 track?"
+      },
+      "respuesta": {
+        "es": "P60 no trae un set fijo de métricas: las métricas aparecen como parte del proceso, y son las de tu producto.",
+        "pt": "O P60 não traz um conjunto fixo de métricas: as métricas aparecem como parte do processo, e são as do seu produto.",
+        "en": "P60 doesn't ship a fixed set of metrics: metrics show up as part of the process, and they're your product's own."
+      },
+      "puntos": [
+        {
+          "etapa": "etapa-0",
+          "es": "**Etapa 0:** recoges los objetivos del negocio y las métricas que ya tienes; salen de 1 a 3 outcomes candidatos medibles.",
+          "pt": "**Etapa 0:** você reúne os objetivos do negócio e as métricas que já tem; saem de 1 a 3 outcomes candidatos mensuráveis.",
+          "en": "**Stage 0:** you gather the business goals and the metrics you already have; out come 1 to 3 measurable candidate outcomes."
+        },
+        {
+          "etapa": "shape",
+          "es": "**Shape:** eliges el outcome, una métrica de comportamiento con línea base, meta y plazo (en el ejemplo, «retención al mes 4 de 41% a 55%»). Todo lo que viene después se traza a ella.",
+          "pt": "**Shape:** você escolhe o outcome, uma métrica de comportamento com linha de base, meta e prazo (no exemplo, «retenção no mês 4 de 41% para 55%»). Tudo o que vem depois se rastreia até ela.",
+          "en": "**Shape:** you choose the outcome, a behavior metric with a baseline, a target and a timeframe (in the example, \"month-4 retention from 41% to 55%\"). Everything after it traces back to it."
+        },
+        {
+          "etapa": "validate",
+          "es": "**Validate:** cada test de supuestos fija su umbral de decisión antes de correr.",
+          "pt": "**Validate:** cada teste de suposições fixa seu limiar de decisão antes de rodar.",
+          "en": "**Validate:** every assumption test sets its decision threshold before it runs."
+        },
+        {
+          "etapa": "experimentacion",
+          "es": "**Experimentación:** la métrica primaria es la del outcome, con guardarraíles (lo que no puede empeorar) y un umbral registrado antes de ver datos; ship o no-ship se decide contra ese umbral.",
+          "pt": "**Experimentação:** a métrica primária é a do outcome, com guardrails (o que não pode piorar) e um limiar registrado antes de ver os dados; ship ou no-ship se decide contra esse limiar.",
+          "en": "**Experimentation:** the primary metric is the outcome's, with guardrails (what must not get worse) and a threshold registered before looking at the data; ship or no-ship is decided against that threshold."
+        },
+        {
+          "etapa": "build",
+          "es": "**Build:** el backlog mide el flujo (tiempo de entrega, retrabajo, trabajo por vía) y, a los 7 días en producción, si lo entregado movió la señal que declaró.",
+          "pt": "**Build:** o backlog mede o fluxo (tempo de entrega, retrabalho, trabalho por via) e, 7 dias depois de ir para produção, se o que foi entregue moveu o sinal que declarou.",
+          "en": "**Build:** the backlog measures flow (lead time, rework, work by path) and, 7 days into production, whether what shipped moved the signal it declared."
+        }
+      ],
+      "cierre": {
+        "es": "Lo que P60 sí pide siempre es escribir la métrica y su umbral antes de mirar los resultados.",
+        "pt": "O que o P60 sempre pede é escrever a métrica e seu limiar antes de olhar os resultados.",
+        "en": "What P60 always asks is that you write down the metric and its threshold before you look at the results."
+      }
+    }
   ]
 }
