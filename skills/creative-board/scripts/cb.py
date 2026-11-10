@@ -740,6 +740,35 @@ def _origen_de_worktree(hogar, worktree):
     return None
 
 
+IGNORADOS_HOGAR = (".local/", "copias/")
+
+
+def gitignore_faltante(hogar_dir):
+    """Las entradas de `IGNORADOS_HOGAR` que el `.gitignore` del hogar no tiene (todas, si el archivo no existe)."""
+    try:
+        lineas = {l.strip().lstrip("/") for l in (Path(hogar_dir) / ".gitignore").read_text(encoding="utf-8").splitlines()}
+    except (OSError, ValueError):
+        lineas = set()
+    return [e for e in IGNORADOS_HOGAR if e not in lineas and e.rstrip("/") not in lineas]
+
+
+def asegurar_gitignore(hogar_dir):
+    """Crea o completa el `.gitignore` del hogar para que `copias/` (DOM completo de la app, con lo que haya en los
+    campos de texto) y `.local/` no se versionen. Solo escribe dentro del tablero; no corre git. Devuelve lo agregado."""
+    faltan = gitignore_faltante(hogar_dir)
+    if faltan:
+        ruta = Path(hogar_dir) / ".gitignore"
+        try:
+            previo = ruta.read_text(encoding="utf-8")
+        except (OSError, ValueError):
+            previo = ""
+        if previo and not previo.endswith("\n"):
+            previo += "\n"
+        with contextlib.suppress(OSError):
+            ruta.write_text(previo + "".join(e + "\n" for e in faltan), encoding="utf-8")
+    return faltan
+
+
 def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False, origenes=None):
     """Valida los archivos y los contrasta con las rutas reales. Devuelve (hallazgos, rutas, pantallas, error_rutas).
 
@@ -754,6 +783,11 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False, origenes=None):
         if origen is not None and en_contexto:
             h["origen"] = origen
         hallazgos.append(h)
+
+    falta_ig = gitignore_faltante(ctx.dir)
+    if falta_ig:
+        anotar("gitignore", ".gitignore", "el hogar no ignora %s: una copia lleva el DOM completo de la app, con los valores de "
+               "los campos de texto, y un `git add -A` la subiría (`cb.py abrir` lo completa)" % " ni ".join(falta_ig))
 
     ids_origen = None
     if en_contexto:
@@ -1273,6 +1307,7 @@ class Base:
         self.proc = None
         self.inter = None
         self.gen = 0
+        self._cierre = threading.Lock()     # `detener` y el lanzamiento del proceso no se cruzan
         self.bloqueador = Bloqueador(patrones_analitica(perfil))
         self.fachada = Fachada(visor, self.bloqueador, self.marcar_uso)
 
@@ -1292,9 +1327,11 @@ class Base:
         return True
 
     def arrancar(self):
-        self.gen += 1
+        with self._cierre:
+            self.gen += 1
+            gen = self.gen
         self.salida.clear()
-        threading.Thread(target=self.levantar, args=(self.gen,), daemon=True, name="app-" + self.id).start()
+        threading.Thread(target=self.levantar, args=(gen,), daemon=True, name="app-" + self.id).start()
 
     def levantar(self, gen):
         """Levanta la app de la rama principal con el comando del perfil y espera a que responda."""
@@ -1303,7 +1340,12 @@ class Base:
             if "{puerto}" not in (perfil["levantar"] or ""):
                 raise CbError(4, "«Levantar la app» debe contener {puerto}")
             with v.lock_puertos:
-                self.inter = Intermediario(self.fachada, "app", None, PUERTO_INTERMEDIARIO, tuple(v.puertos_usados()))
+                inter = Intermediario(self.fachada, "app", None, PUERTO_INTERMEDIARIO, tuple(v.puertos_usados()))
+                with self._cierre:
+                    if gen != self.gen:             # llegó un `cerrar` (u otro arranque) antes de empezar
+                        inter.cerrar()
+                        return
+                    self.inter = inter
                 if perfil.get("puerto"):
                     puerto_app = perfil["puerto"]
                     if not _puerto_disponible(puerto_app):
@@ -1314,9 +1356,12 @@ class Base:
                 self._cambiar(gen, estado="levantando", puerto=puerto_app, intermediario=self.inter.puerto)
             comando = perfil["levantar"].replace("{puerto}", str(puerto_app))
             carpeta = self.repo / perfil["carpeta"]
-            self.proc = proc = subprocess.Popen(comando, shell=True, cwd=str(carpeta), stdin=subprocess.DEVNULL,
-                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                                errors="replace", start_new_session=True)
+            with self._cierre:
+                if gen != self.gen or v.parar_ev.is_set():      # `detener` ya pasó: no se lanza nada que nadie registre
+                    return
+                self.proc = proc = subprocess.Popen(comando, shell=True, cwd=str(carpeta), stdin=subprocess.DEVNULL,
+                                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                                    errors="replace", start_new_session=True)
             self._cambiar(gen, pid=proc.pid)
             threading.Thread(target=self._leer_salida, args=(proc,), daemon=True).start()
             limite = time.time() + perfil["espera"]
@@ -1329,6 +1374,9 @@ class Base:
                 time.sleep(0.5)
             if not v.parar_ev.is_set() and gen == self.gen:
                 self._cambiar(gen, estado="error", error="no respondió en %d s\n%s" % (perfil["espera"], self._ultimas_lineas()))
+                # el proceso sigue: un servidor de desarrollo real puede tardar. Se sigue vigilando el puerto y,
+                # cuando responda, pasa solo a `vivo`.
+                self._vigilar(gen)
         except (CbError, OSError) as e:
             self._cambiar(gen, estado="error", error=getattr(e, "mensaje", str(e)))
 
@@ -1352,9 +1400,10 @@ class Base:
 
     def detener(self, guardar=True):
         """Apaga el servidor y su intermediario (cierra el visor, o el builder la apaga a mano)."""
-        self.gen += 1
-        proc, inter = self.proc, self.inter
-        self.proc = self.inter = None
+        with self._cierre:
+            self.gen += 1
+            proc, inter = self.proc, self.inter
+            self.proc = self.inter = None
         if proc is not None:
             detener_proceso(proc)
             with contextlib.suppress(Exception):
@@ -1492,6 +1541,8 @@ class Visor:
             return None
         if b.estado["estado"] in ("levantando", "vivo"):
             return b.estado
+        if b.estado["estado"] == "error" or b.ocupa():
+            b.detener()                     # un reintento no deja huérfano el servidor anterior
         ocupados = len(self.bases_ocupadas()) + (self.carriles.ocupados() if self.carriles else 0)
         if ocupados >= self.tope():
             liberado = self.carriles.liberar() if self.carriles else False
@@ -2112,6 +2163,7 @@ def candado_abrir(ctx):
 def cmd_abrir(args, ctx, perfil):
     requerir_activado(perfil, ctx)
     requerir_carpeta(ctx)
+    asegurar_gitignore(ctx.dir)
     with candado_abrir(ctx):
         info = visor_vivo(ctx)
         reutilizado = info is not None
@@ -2190,7 +2242,7 @@ def cmd_cerrar(args, ctx, perfil):
     return 0
 
 
-AVISOS = ("copia-ausente", "origen")
+AVISOS = ("copia-ausente", "origen", "gitignore")
 
 
 def cmd_chequeo(args, ctx, perfil):

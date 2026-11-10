@@ -404,6 +404,63 @@ class TestServidores(Escenario):
         self.assertTrue(esperar(lambda: not cb.pid_vivo(s["pid"])))
 
 
+class TestAppLenta(Escenario):
+    """Una app que tarda más que «Espera de arranque» (hallazgos 1 y 2). Servidor de prueba: `sleep N; exec …`."""
+    tope = 2
+    SLEEP, ESPERA = 3, 1
+    MARCA = "cbtest-lenta"
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        p = (PERFIL % cls.tope).replace(
+            "`python3 -m http.server {puerto} --bind 127.0.0.1`",
+            "`sleep %d; exec python3 -m http.server {puerto} --bind 127.0.0.1 # %s`" % (cls.SLEEP, cls.MARCA)
+        ).replace("Espera de arranque:** 20", "Espera de arranque:** %d" % cls.ESPERA)
+        escribir(cls.repo / "backlog" / "PERFIL.md", p)
+
+    def setUp(self):
+        ctx, perfil = self.contexto()
+        self.assertEqual(perfil["espera"], self.ESPERA)
+        self.visor = cb.Visor(ctx, perfil)
+        self.addCleanup(self.cerrar)
+        self.visor.arrancar(4791)
+        self.base = self.visor.bases["app"]
+
+    def cerrar(self):
+        self.visor.parar()
+        time.sleep(0.5)
+        subprocess.run(["pkill", "-f", self.MARCA])
+
+    def test_la_app_lenta_se_recupera_sola(self):
+        self.assertTrue(esperar(lambda: self.base.estado["estado"] == "error", 10), self.base.estado)
+        self.assertTrue(esperar(lambda: self.base.estado["estado"] == "vivo", 15), self.base.estado)
+        self.assertTrue(cb.responde_http(self.base.estado["puerto"]))
+
+    def test_reintentar_una_base_en_error_no_deja_huerfano_el_servidor(self):
+        self.assertTrue(esperar(lambda: self.base.estado["estado"] == "error", 10), self.base.estado)
+        viejo, p_viejo = self.base.estado["pid"], self.base.estado["puerto"]
+        self.assertTrue(cb.pid_vivo(viejo))
+        self.visor.abrir_origen("app")
+        self.assertTrue(esperar(lambda: not cb.pid_vivo(viejo), 8), "el servidor anterior quedó vivo")
+        self.assertTrue(esperar(lambda: self.base.estado["pid"] not in (None, viejo), 8), self.base.estado)
+        nuevo = self.base.estado["pid"]
+        self.visor.parar()
+        self.assertTrue(esperar(lambda: not cb.pid_vivo(nuevo), 8), "el servidor nuevo quedó vivo tras cerrar")
+        self.assertTrue(esperar(lambda: not cb.responde_http(p_viejo, 0.3), 8))
+        time.sleep(0.5)
+        self.assertEqual(subprocess.run(["pgrep", "-f", self.MARCA], capture_output=True).returncode, 1)
+
+    def test_cerrar_durante_el_arranque_no_deja_proceso_sin_registrar(self):
+        # `setUp` ya lanzó el arranque: `detener` llega mientras `levantar` todavía no lanzó el proceso
+        self.base.detener()
+        time.sleep(self.SLEEP + 1.5)
+        self.assertIsNone(self.base.proc)
+        self.assertEqual(self.base.estado["estado"], "apagado")
+        self.assertEqual(subprocess.run(["pgrep", "-f", self.MARCA], capture_output=True).returncode, 1,
+                         "quedó un servidor que nadie registró")
+
+
 class TestDosCarriles(Escenario):
     """Con tope 3 caben la base y dos carriles a la vez."""
     tope = 3
