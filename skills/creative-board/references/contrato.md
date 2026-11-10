@@ -104,6 +104,9 @@ Esta es la única definición de dónde vive el tablero. Los demás documentos l
    `p60/creative-board/`, ese es el hogar: es el caso de una sesión que trabaja en el repo de contexto, que no tiene
    `backlog/`. Si no, código 4.
 
+Resolver el hogar dice dónde **debe** estar. Si esa carpeta todavía no existe, los comandos terminan con código 4 y
+nombran dónde crearla: eso lo hace el primer uso (`references/primer-uso.md`), nunca un comando por su cuenta.
+
 El hogar es **una carpeta de un checkout**. En un hogar en contexto, la rama que ese checkout tiene puesta es la rama
 del tablero (§12). Hay un hogar por producto y por máquina; trabajar el tablero en un segundo checkout del repo de
 contexto pide `--dir` en cada comando.
@@ -435,7 +438,7 @@ identificador por haber contado igual.
 | `id` | sí | `CB-ID` | Igual al nombre del archivo. |
 | `origen` | en un hogar en contexto | id de origen o `null` | A qué origen se refiere el comentario, y por lo tanto a quién le llega (§5.8). Lo fija el servidor del visor al crearlo: el `origen.de` de la pantalla del ancla; en un ancla de `conexion`, el de la pantalla de la que sale; en un ancla de `lienzo`, `null`. No cambia después. Si falta (archivos anteriores o modo de respaldo), se deduce igual, de la pantalla. |
 | `texto` | sí | texto | Lo que escribió el builder. No vacío. Solo se edita en `borrador`; después, lo nuevo va al `hilo`. |
-| `autor` | sí | texto | Quién lo escribió. Por defecto, la persona «Responsable» del perfil. |
+| `autor` | sí | texto | Quién lo escribió. Por defecto, la persona «Responsable» del perfil del repo desde el que se abrió el visor. Si el visor se abrió desde el repo de contexto, que no tiene perfil, el nombre configurado en git en ese repo; si tampoco hay, `builder`. |
 | `creado`, `actualizado` | sí | fecha | Creación y última escritura. |
 | `camino` | sí | `ahora` \| `ronda` | Cómo se entrega (§5.3). |
 | `estado` | sí | enumerado | Ver §5.4. |

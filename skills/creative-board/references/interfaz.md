@@ -117,7 +117,8 @@ Con `--json`: `{"hogar", "modo": "contexto" | "respaldo", "pantallas", "tablero"
 "atiende": […], "origenes": [{"id", "nombre", "tipo", "repo", "perfil", "rama", "estado": "listo" | "sin-repo",
 "motivo"}]}`. `tablero` es `null` en modo de respaldo.
 
-Códigos: 0; 4 si no se pudo resolver el hogar.
+Códigos: 0; 4 si no se pudo resolver el hogar, o si la carpeta donde debe estar todavía no existe (el mensaje dice
+cuál es, para que el primer uso la cree).
 
 ### `abrir`
 
