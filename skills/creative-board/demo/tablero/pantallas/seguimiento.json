@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "id": "seguimiento",
+  "nombre": "Seguimiento del pedido",
+  "flujo": "pagar-y-recibir",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/seguimiento/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/seguimiento/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "local-avisa-demora",
+      "desde": null,
+      "hacia": "seguimiento--demorado",
+      "tipo": "cambio-estado",
+      "nota": "Si el local avisa una demora."
+    }
+  ],
+  "retirada": null
+}

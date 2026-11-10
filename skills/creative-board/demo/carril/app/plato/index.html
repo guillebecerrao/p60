@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plato de ejemplo 1 · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+  <nav><a href="/carrito/">Carrito (2)</a></nav>
+</header>
+
+<main>
+  <p class="migas"><a href="/">Locales</a> / <a href="/menu/">Cocina casera</a> / Plato de ejemplo 1</p>
+
+  <div class="rejilla dos">
+    <div class="ph alta" id="foto-plato"><span>Foto del plato</span></div>
+
+    <section class="caja" id="detalle">
+      <h1>Plato de ejemplo 1</h1>
+      <p>Descripción del plato en dos o tres líneas: qué trae, cómo se prepara y para cuántas personas alcanza.</p>
+      <p class="precio" id="precio">$ 6.200</p>
+
+      <section class="aviso" id="alergenos">
+        <h3>Contiene</h3>
+        <div class="chips">
+          <span class="chip activo">Gluten</span><span class="chip activo">Lácteos</span><span class="chip">Sin frutos secos</span>
+        </div>
+        <a id="ver-ingredientes" href="/ingredientes/">Ver ingredientes y alérgenos</a>
+      </section>
+
+      <div class="entre">
+        <span>Cantidad</span>
+        <span class="contador" id="cantidad">
+          <button type="button" data-paso="-1" aria-label="Quitar uno">−</button>
+          <output>1</output>
+          <button type="button" data-paso="1" aria-label="Agregar uno">+</button>
+        </span>
+      </div>
+
+      <a class="boton ancho" id="agregar" href="/carrito/">Agregar al pedido</a>
+      <a class="boton secundario ancho" href="/menu/">Volver al menú</a>
+    </section>
+  </div>
+</main>
+
+<footer class="pie">Plato Listo · maqueta de ejemplo de Creative Board</footer>
+<script src="/maqueta.js"></script>
+</body>
+</html>

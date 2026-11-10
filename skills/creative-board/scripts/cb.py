@@ -2413,6 +2413,9 @@ def construir_parser():
     v.add_argument("--puerto", type=int, default=PUERTO_LIENZO)
     v.set_defaults(func=cmd_servir, necesita_perfil=True)
     montar_canal(sub)
+    with contextlib.suppress(ImportError):      # comando `demo`: arma y abre el tablero de ejemplo
+        import cb_demo
+        cb_demo.registrar(sub)
     return p
 
 

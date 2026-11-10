@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "id": "CB-fvwn-50x2",
+  "texto": "El total debería destacarse más: en negrita y un poco más grande.",
+  "autor": "Ana",
+  "creado": "2026-11-09T14:02:10Z",
+  "actualizado": "2026-11-09T15:30:00Z",
+  "camino": "ahora",
+  "estado": "verificado",
+  "ancla": {
+    "tipo": "elemento",
+    "pantalla": "carrito",
+    "tamano": "escritorio",
+    "selector": "#total",
+    "etiqueta": "span",
+    "texto": "$ 12.400",
+    "huella_texto": "1k3ghce",
+    "huella_html": "49vo2v",
+    "html": "<span id=\"total\">$ 12.400</span>",
+    "caja": {
+      "x": 1132,
+      "y": 297,
+      "ancho": 78,
+      "alto": 27
+    },
+    "fuente": null
+  },
+  "contexto": {
+    "url": "/carrito/",
+    "rama": "main",
+    "commit": "{commit_base}",
+    "sucio": false,
+    "carril": null,
+    "vista": {
+      "ancho": 1440,
+      "alto": 900,
+      "scroll_x": 0,
+      "scroll_y": 0
+    },
+    "copia": null,
+    "tablero_rama": "main",
+    "copia_error": "comentario de ejemplo: no se guardó copia"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T15:30:00Z",
+    "commit": "{commit_base}",
+    "detalle": {
+      "texto": false,
+      "html": false,
+      "movida": false
+    }
+  },
+  "tomado": {
+    "por": "orq-20261109-a3f2",
+    "fecha": "2026-11-09T14:02:40Z",
+    "agente": "agente-ajustes"
+  },
+  "ronda": null,
+  "item": null,
+  "hilo": [
+    {
+      "fecha": "2026-11-09T14:11:05Z",
+      "rol": "agente",
+      "por": "agente-ajustes",
+      "texto": "Hecho: el total va en negrita y un punto más grande, en el carrito y en el resumen del pago.",
+      "commit": "{commit_base}"
+    }
+  ],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T14:02:10Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "enviado",
+      "fecha": "2026-11-09T14:02:10Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "en-trabajo",
+      "fecha": "2026-11-09T14:02:40Z",
+      "rol": "orquestador",
+      "por": "orq-20261109-a3f2"
+    },
+    {
+      "estado": "resuelto",
+      "fecha": "2026-11-09T14:11:05Z",
+      "rol": "agente",
+      "por": "agente-ajustes"
+    },
+    {
+      "estado": "verificado",
+      "fecha": "2026-11-09T15:30:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    }
+  ],
+  "origen": "web"
+}

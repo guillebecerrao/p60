@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "carrito--vacio",
+  "nombre": "Carrito · vacío",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/carrito/"
+  },
+  "estado": {
+    "nombre": "vacio",
+    "reproducible": true,
+    "pasos": [
+      {
+        "accion": "url",
+        "consulta": "?estado=vacio"
+      }
+    ],
+    "nota": "Sin platos en el carrito."
+  },
+  "tamanos": [
+    "movil"
+  ],
+  "item": null,
+  "archivos": [
+    "app/carrito/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "ver-el-menu",
+      "desde": {
+        "selector": "#carrito-vacio a",
+        "texto": "Ver el menú"
+      },
+      "hacia": "menu",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

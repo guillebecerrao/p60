@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "confirmado",
+  "nombre": "Pedido confirmado",
+  "flujo": "pagar-y-recibir",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/confirmado/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/confirmado/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "seguir-pedido",
+      "desde": {
+        "selector": "#seguir-pedido",
+        "texto": "Seguir mi pedido"
+      },
+      "hacia": "seguimiento",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

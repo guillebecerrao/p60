@@ -31,6 +31,7 @@ Lee solo la parte del procedimiento que corresponde a tu papel.
 | Rutear comentarios como orquestador: esperar, tomar, caminos `ahora` y `ronda` | `references/creative-board.md` de la skill `orquestar-pb` |
 | Dónde vive el tablero, formato de cada archivo, orígenes, a quién le llega un comentario, ramas | `references/contrato.md` |
 | Comandos con sus argumentos, salida y códigos; servidor del visor | `references/interfaz.md` |
+| Mostrarle a alguien cómo se trabaja con el tablero, sin tocar su producto | `python3 <carpeta de esta skill>/scripts/cb_demo.py`: arma un producto de ejemplo con guía en una carpeta temporal y abre su tablero |
 
 ## When to Use
 

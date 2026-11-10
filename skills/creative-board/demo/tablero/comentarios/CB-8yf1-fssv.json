@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "id": "CB-8yf1-fssv",
+  "texto": "Falta el costo de envío de cada local: hoy solo se ve dentro del menú.",
+  "autor": "Ana",
+  "creado": "2026-11-09T16:40:00Z",
+  "actualizado": "2026-11-09T16:40:30Z",
+  "camino": "ahora",
+  "estado": "en-trabajo",
+  "ancla": {
+    "tipo": "elemento",
+    "pantalla": "locales",
+    "tamano": "escritorio",
+    "selector": "#local-1 > p",
+    "etiqueta": "p",
+    "texto": "Platos del día · 25 a 35 min",
+    "huella_texto": "1ilk04q",
+    "huella_html": "1vm0aw8",
+    "html": "<p class=\"suave\">Platos del día · 25 a 35 min</p>",
+    "caja": {
+      "x": 230,
+      "y": 423,
+      "ancho": 292,
+      "alto": 23
+    },
+    "fuente": null
+  },
+  "contexto": {
+    "url": "/",
+    "rama": "main",
+    "commit": "{commit_base}",
+    "sucio": false,
+    "carril": null,
+    "vista": {
+      "ancho": 1440,
+      "alto": 900,
+      "scroll_x": 0,
+      "scroll_y": 0
+    },
+    "copia": null,
+    "tablero_rama": "main",
+    "copia_error": "comentario de ejemplo: no se guardó copia"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T16:40:30Z",
+    "commit": "{commit_base}",
+    "detalle": {
+      "texto": false,
+      "html": false,
+      "movida": false
+    }
+  },
+  "tomado": {
+    "por": "orq-20261109-a3f2",
+    "fecha": "2026-11-09T16:40:30Z",
+    "agente": "agente-ajustes"
+  },
+  "ronda": null,
+  "item": null,
+  "hilo": [],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T16:40:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "enviado",
+      "fecha": "2026-11-09T16:40:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "en-trabajo",
+      "fecha": "2026-11-09T16:40:30Z",
+      "rol": "orquestador",
+      "por": "orq-20261109-a3f2"
+    }
+  ],
+  "origen": "web"
+}

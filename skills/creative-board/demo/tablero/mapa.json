@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "producto": "Plato Listo",
+  "sincronizado": null,
+  "sincronizado_origenes": {},
+  "tamanos": {
+    "movil": {
+      "ancho": 390,
+      "alto": 844
+    },
+    "escritorio": {
+      "ancho": 1440,
+      "alto": 900
+    },
+    "guia": {
+      "ancho": 1000,
+      "alto": 900
+    }
+  },
+  "flujos": [
+    {
+      "id": "empieza-aqui",
+      "nombre": "Empieza aquí",
+      "orden": [
+        "guia-1-que-ves",
+        "guia-2-moverte",
+        "guia-3-leer-una-pantalla",
+        "guia-4-comentar",
+        "guia-5-tu-comentario",
+        "guia-6-que-revisar",
+        "guia-7-cerrar-el-ciclo",
+        "guia-8-ordenar"
+      ]
+    },
+    {
+      "id": "armar-el-pedido",
+      "nombre": "Armar el pedido",
+      "orden": [
+        "locales",
+        "locales--sin-cobertura",
+        "menu",
+        "menu--local-cerrado",
+        "plato",
+        "ingredientes",
+        "carrito",
+        "carrito--vacio"
+      ]
+    },
+    {
+      "id": "pagar-y-recibir",
+      "nombre": "Pagar y recibir",
+      "orden": [
+        "pago",
+        "pago--rechazado",
+        "confirmado",
+        "seguimiento",
+        "seguimiento--demorado"
+      ]
+    }
+  ]
+}

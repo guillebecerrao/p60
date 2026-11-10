@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "menu--local-cerrado",
+  "nombre": "Menú del local · local cerrado",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/menu/"
+  },
+  "estado": {
+    "nombre": "local-cerrado",
+    "reproducible": true,
+    "pasos": [
+      {
+        "accion": "url",
+        "consulta": "?estado=cerrado"
+      }
+    ],
+    "nota": "El local está fuera de horario: se ve el menú, pero no se puede pedir."
+  },
+  "tamanos": [
+    "movil"
+  ],
+  "item": null,
+  "archivos": [
+    "app/menu/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "otro-local",
+      "desde": {
+        "selector": "#local-cerrado a",
+        "texto": "Elegir otro local"
+      },
+      "hacia": "locales",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

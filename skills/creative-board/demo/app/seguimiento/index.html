@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seguimiento del pedido · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+</header>
+
+<main>
+  <div>
+    <h1>Tu pedido N.º 0042</h1>
+    <p class="suave" data-si="normal" id="llegada">Llega en 25 minutos, cerca de las 13:40.</p>
+    <p class="suave" data-si="demorado" hidden>Hora estimada anterior: 13:40.</p>
+  </div>
+
+  <section data-si="demorado" class="aviso" id="pedido-demorado" role="status" hidden>
+    <h2>Tu pedido viene con demora</h2>
+    <p>El local está con muchos pedidos. Nueva hora estimada: <strong>14:10</strong>. Te avisaremos cuando salga.</p>
+    <a class="boton secundario" href="/seguimiento/">Actualizar</a>
+  </section>
+
+  <div class="rejilla mitades">
+    <section class="caja" id="estado-pedido">
+      <h2>Estado</h2>
+      <ol class="pasos">
+        <li class="hecho">Pedido recibido<br><span class="suave">13:15</span></li>
+        <li class="actual">En preparación<br><span class="suave" data-si="normal">Cocina casera lo está preparando</span><span class="suave" data-si="demorado" hidden>Demorado en la cocina</span></li>
+        <li class="pendiente">En camino</li>
+        <li class="pendiente">Entregado</li>
+      </ol>
+    </section>
+
+    <div class="ph mapa" id="mapa"><span>Mapa del recorrido</span></div>
+  </div>
+
+  <a class="boton secundario" href="/" style="justify-self:start">Volver al inicio</a>
+</main>
+
+<footer class="pie">Plato Listo · maqueta de ejemplo de Creative Board</footer>
+<script src="/maqueta.js"></script>
+</body>
+</html>

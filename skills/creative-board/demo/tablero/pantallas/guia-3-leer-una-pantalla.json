@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "guia-3-leer-una-pantalla",
+  "nombre": "3 · Leer una pantalla",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/3-leer-una-pantalla.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/3-leer-una-pantalla.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [
+    {
+      "id": "siguiente",
+      "desde": {
+        "selector": "a.siguiente",
+        "texto": "Sigue: paso 4"
+      },
+      "hacia": "guia-4-comentar",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

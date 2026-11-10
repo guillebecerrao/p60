@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "locales",
+  "nombre": "Elegir local",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "ver-menu",
+      "desde": {
+        "selector": "#local-1 a",
+        "texto": "Ver menú"
+      },
+      "hacia": "menu",
+      "tipo": "navegacion",
+      "nota": null
+    },
+    {
+      "id": "sin-cobertura",
+      "desde": {
+        "selector": "#cambiar-direccion",
+        "texto": "Cambiar"
+      },
+      "hacia": "locales--sin-cobertura",
+      "tipo": "error",
+      "nota": "Si ningún local entrega en la dirección nueva."
+    }
+  ],
+  "retirada": null
+}

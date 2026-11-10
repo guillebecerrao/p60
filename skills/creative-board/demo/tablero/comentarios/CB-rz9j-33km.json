@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "id": "CB-rz9j-33km",
+  "texto": "Aquí debería decir a qué hora llega el pedido, no solo «pronto».",
+  "autor": "Ana",
+  "creado": "2026-11-09T14:05:00Z",
+  "actualizado": "2026-11-09T14:19:30Z",
+  "camino": "ahora",
+  "estado": "resuelto",
+  "ancla": {
+    "tipo": "elemento",
+    "pantalla": "confirmado",
+    "tamano": "movil",
+    "selector": "#tiempo-estimado",
+    "etiqueta": "p",
+    "texto": "Llega entre las 13:35 y las 13:45.",
+    "huella_texto": "1k3wk2k",
+    "huella_html": "1culmbd",
+    "html": "<p class=\"suave\" id=\"tiempo-estimado\">Llega entre las 13:35 y las 13:45.</p>",
+    "caja": {
+      "x": 77,
+      "y": 288,
+      "ancho": 236,
+      "alto": 23
+    },
+    "fuente": null
+  },
+  "contexto": {
+    "url": "/confirmado/",
+    "rama": "main",
+    "commit": "{commit_base}",
+    "sucio": false,
+    "carril": null,
+    "vista": {
+      "ancho": 390,
+      "alto": 844,
+      "scroll_x": 0,
+      "scroll_y": 0
+    },
+    "copia": null,
+    "tablero_rama": "main",
+    "copia_error": "comentario de ejemplo: no se guardó copia"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T14:19:30Z",
+    "commit": "{commit_base}",
+    "detalle": {
+      "texto": false,
+      "html": false,
+      "movida": false
+    }
+  },
+  "tomado": {
+    "por": "orq-20261109-a3f2",
+    "fecha": "2026-11-09T14:05:20Z",
+    "agente": "agente-ajustes"
+  },
+  "ronda": null,
+  "item": null,
+  "hilo": [
+    {
+      "fecha": "2026-11-09T14:19:30Z",
+      "rol": "agente",
+      "por": "agente-ajustes",
+      "texto": "Listo: ahora dice entre qué horas llega el pedido («entre las 13:35 y las 13:45»). Una pregunta: en «Seguimiento del pedido», ¿quieres ese mismo rango o prefieres los minutos que faltan, como está hoy?",
+      "commit": "{commit_base}"
+    }
+  ],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T14:05:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "enviado",
+      "fecha": "2026-11-09T14:05:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "en-trabajo",
+      "fecha": "2026-11-09T14:05:20Z",
+      "rol": "orquestador",
+      "por": "orq-20261109-a3f2"
+    },
+    {
+      "estado": "resuelto",
+      "fecha": "2026-11-09T14:19:30Z",
+      "rol": "agente",
+      "por": "agente-ajustes"
+    }
+  ],
+  "origen": "web"
+}

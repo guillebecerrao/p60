@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pago · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+  <nav><a href="/carrito/">Volver al carrito</a></nav>
+</header>
+
+<main>
+  <h1>Pago</h1>
+
+  <section data-si="rechazado" class="aviso error" id="pago-rechazado" role="alert" hidden>
+    <h2>No pudimos cobrar tu tarjeta</h2>
+    <p>El banco rechazó el pago. No se hizo ningún cargo. Revisa los datos o elige otro medio de pago.</p>
+    <a class="boton" href="/pago/">Intentar de nuevo</a>
+  </section>
+
+  <div class="rejilla dos">
+    <div style="display:grid;gap:20px">
+      <section class="caja" id="entrega">
+        <h2>Entrega</h2>
+        <label class="campo">Dirección
+          <input type="text" value="Calle de Ejemplo 123" autocomplete="off">
+        </label>
+        <label class="campo">Indicaciones para quien reparte
+          <input type="text" placeholder="Timbre, piso, referencia" autocomplete="off">
+        </label>
+      </section>
+
+      <section class="caja" id="medio-de-pago">
+        <h2>Medio de pago</h2>
+        <label class="opcion"><input type="radio" name="medio" checked> Tarjeta terminada en 0000</label>
+        <label class="opcion"><input type="radio" name="medio"> Efectivo al recibir</label>
+      </section>
+    </div>
+
+    <section class="caja gris" id="resumen-pago">
+      <h2>Tu pedido</h2>
+      <div class="entre"><span>2 platos</span><span>$ 10.900</span></div>
+      <div class="entre"><span>Envío</span><span>$ 1.500</span></div>
+      <div class="entre total"><span>Total</span><span>$ 12.400</span></div>
+      <a class="boton ancho" id="pagar" href="/confirmado/">Pagar $ 12.400</a>
+      <p class="suave" style="font-size:.85rem">Maqueta: no se cobra nada. Para ver el rechazo, abre <a href="/pago/?estado=rechazado">este caso</a>.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="pie">Plato Listo · maqueta de ejemplo de Creative Board</footer>
+<script src="/maqueta.js"></script>
+</body>
+</html>
