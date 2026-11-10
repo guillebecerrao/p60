@@ -456,6 +456,8 @@ hablan con `postMessage`. El script solo acepta mensajes del origen del lienzo y
 | `cb:lista` | pantalla → lienzo | `url`, `titulo`, `alto` | La página terminó de cargar. |
 | `cb:preparar` | lienzo → pantalla | `pasos` | Aplica los pasos del estado (`contrato.md` §4). Responde `cb:preparada` con `{ok, paso_fallido}`. |
 | `cb:rueda` | pantalla → lienzo | `dy`, `x`, `y` | La pinza del trackpad (rueda con Ctrl) ocurrió sobre la pantalla, en el punto `x`, `y` de su ventana. La pantalla la frena, para que el navegador no agrande la página, y el lienzo acerca su vista hacia ese punto. El desplazamiento sin Ctrl no se avisa: es de la pantalla. |
+| `cb:cajas` | lienzo → pantalla | `selectores` | Pide medir los elementos que disparan transiciones (`desde.selector` de las conexiones de esa pantalla). Se manda al cargar, tras `cb:preparada` y cuando cambian los selectores del mapa. |
+| `cb:cajas-listas` | pantalla → lienzo | `cajas` | Por cada selector, su caja `{x, y, w, h}` en la ventana de la pantalla, o `null` si no existe o no se ve. La pantalla la reenvía al desplazarse, al cambiar de tamaño y poco después de la petición (por si la página termina de pintarse). Nada se guarda: la posición del elemento se mide en vivo, así que el mapa sigue siendo la única fuente. |
 | `cb:modo` | lienzo → pantalla | `comentar` (booleano) | Entra o sale del modo comentar: la app deja de reaccionar a los clics. |
 | `cb:elegido` | pantalla → lienzo | `ancla` (elemento, con los campos de `contrato.md` §5.2) o `caja` (región) | El builder señaló algo. |
 | `cb:ubicar` | lienzo → pantalla | `anclas` | Pide reubicar anclas guardadas. |
@@ -517,3 +519,15 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
 - **`estado`.** Con el hogar en contexto agrega `sin_ruta`, `solo_en_carril` y `sin_archivo` (listas de `id` de
   pantalla), que dicen dónde se dibuja cada pantalla (`contrato.md` §8).
 
+## Flechas que nacen de su disparador (BL-029)
+
+La flecha de una transición nace del elemento `desde.selector` de su pantalla de origen (un punto en el elemento, que se
+resalta con su texto al pasar el mouse por la flecha o su etiqueta), baja hasta el borde de la tarjeta y sigue su ruta.
+Es la misma ruta de siempre; solo cambia dónde empieza. Se recalcula al mover pantallas y con el zoom. Casos:
+
+| Caso | Qué se ve |
+|---|---|
+| `desde` con selector y elemento a la vista | Nace del elemento. Al enfocar la flecha, el elemento se enmarca y muestra `desde.texto`. |
+| `desde: null` | Sale del borde, con la etiqueta «automática» (el contrato no distingue una redirección de un tiempo). |
+| Selector que no se encuentra, o elemento fuera de la ventana de la tarjeta | Sale del borde, con un signo «!» discreto en la etiqueta que explica que la pantalla pudo cambiar. No rompe nada. |
+| Pantalla sin cargar todavía | Sale del borde, sin aviso, hasta que la pantalla conteste. |

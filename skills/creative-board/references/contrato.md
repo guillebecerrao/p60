@@ -321,7 +321,7 @@ paso N». Un estado que necesita algo fuera de esta lista se declara con `reprod
 | Campo | Oblig. | Tipo | Significado |
 |---|---|---|---|
 | `id` | sí | id | Único dentro de la pantalla. Una conexión se cita como `<pantalla>#<id>`. |
-| `desde` | sí | objeto o `null` | Elemento que la dispara: `{selector, texto}`. `null` si sale de la pantalla completa (redirección, tiempo). |
+| `desde` | sí | objeto o `null` | Elemento que la dispara: `{selector, texto}`. `null` si sale de la pantalla completa (redirección, tiempo). El visor hace nacer la flecha de ese elemento, medido en vivo en la pantalla (no se guarda ninguna posición; `interfaz.md`, «Flechas que nacen de su disparador»). |
 | `hacia` | sí | id | Pantalla de destino. Debe existir en `pantallas/`. |
 | `tipo` | sí | `navegacion` \| `cambio-estado` \| `error` | Clase de transición. |
 | `nota` | no | texto | Condición o aclaración («si la sala ya está tomada»). |

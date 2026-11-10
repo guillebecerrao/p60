@@ -10,6 +10,8 @@
                             cb:preparada { ok, paso_fallido }    terminó de aplicar los pasos del estado
         lienzo → pantalla   cb:preparar { pasos }                aplica los pasos (contrato.md §4)
         pantalla → lienzo   cb:rueda { dy, x, y }                pinza sobre la pantalla: el lienzo acerca su vista
+        lienzo → pantalla   cb:cajas { selectores }              pide medir los elementos que disparan transiciones (BL-029)
+        pantalla → lienzo   cb:cajas-listas { cajas }            selector → {x,y,w,h} en la ventana de la pantalla, o null
 
    Los mensajes de comentarios (cb:modo, cb:elegido, cb:ubicar, cb:copiar) los agrega la pieza de comentarios
    en `escuchar` y con el objeto `window.__cb`. */
@@ -210,6 +212,40 @@
       e.preventDefault();
       enviar({ type: 'cb:rueda', dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1), x: e.clientX, y: e.clientY });
     }, { passive: false, capture: true });
+  }
+
+  // Cajas de los elementos que disparan transiciones (BL-029). Se miden en la ventana de la pantalla (lo que se ve en
+  // la tarjeta) y se reenvían cuando cambian el desplazamiento o el tamaño, y unas veces tras la petición por si la
+  // página termina de pintarse después.
+  var selectoresCajas = [], pendienteCajas = false, ultimasCajas = '';
+  function medirCajas() {
+    var cajas = {};
+    selectoresCajas.forEach(function (sel) {
+      var el = null, r;
+      try { el = document.querySelector(sel); } catch (e) {}
+      if (!el) return (cajas[sel] = null);
+      r = el.getBoundingClientRect();
+      cajas[sel] = r.width > 0 && r.height > 0 ? { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height) } : null;
+    });
+    var json = JSON.stringify(cajas);
+    if (json === ultimasCajas) return;
+    ultimasCajas = json;
+    enviar({ type: 'cb:cajas-listas', cajas: cajas });
+  }
+  function medirPronto() {
+    if (pendienteCajas || !selectoresCajas.length) return;
+    pendienteCajas = true;
+    requestAnimationFrame(function () { pendienteCajas = false; medirCajas(); });
+  }
+  cb.mensajes['cb:cajas'] = function (m) {
+    selectoresCajas = (Array.isArray(m.selectores) ? m.selectores : []).filter(function (s) { return typeof s === 'string'; }).slice(0, 200);
+    ultimasCajas = '';
+    medirCajas();
+    [400, 1200, 3000].forEach(function (ms) { setTimeout(medirCajas, ms); });
+  };
+  if (padre) {
+    window.addEventListener('scroll', medirPronto, { passive: true, capture: true });
+    window.addEventListener('resize', medirPronto);
   }
 
   function lista() {
