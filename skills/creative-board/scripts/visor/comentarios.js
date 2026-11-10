@@ -550,6 +550,11 @@
     panel.appendChild(caja);
   }
 
+  // Enlace a una copia del tablero: solo con la forma `copias/CB-….html`; cualquier otra cosa (un comentario editado a mano
+  // o traído de otra rama) no se usa como enlace.
+  var COPIA_RE = /^copias\/CB-(?:\d{4,}|[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4})\.html$/;
+  function enlaceCopia(ruta) { return typeof ruta === 'string' && COPIA_RE.test(ruta) ? '/' + ruta : null; }
+
   function pintarRetiradas() {
     var caja = h('div', { clase: 'cb-lista' });
     if (!C.retiradas.length) caja.appendChild(h('p', { clase: 'cb-vacio', texto: 'No hay pantallas retiradas.' }));
@@ -557,7 +562,7 @@
       var bloque = h('div', { clase: 'cb-retirada' },
         h('div', { clase: 'cb-l1' }, h('b', { texto: r.nombre }), h('span', { clase: 'cb-sub', texto: r.id })),
         h('div', { clase: 'cb-l2', texto: (r.retirada.motivo || '') + (r.retirada.fecha ? ' · ' + r.retirada.fecha.slice(0, 10) : '') }));
-      bloque.appendChild(r.copia ? h('a', { href: '/' + r.copia, target: '_blank', rel: 'noopener', texto: 'Abrir su última copia ↗' })
+      bloque.appendChild(enlaceCopia(r.copia) ? h('a', { href: enlaceCopia(r.copia), target: '_blank', rel: 'noopener', texto: 'Abrir su última copia ↗' })
                                  : h('span', { clase: 'cb-sub', texto: 'sin copia guardada' }));
       r.comentarios.forEach(function (id) { var c = porId(id); if (c) bloque.appendChild(filaComentario(c)); });
       caja.appendChild(bloque);
@@ -614,7 +619,7 @@
     }
     // contexto y copia
     var ctx = c.contexto, links = h('div', { clase: 'cb-fila' });
-    if (ctx.copia) links.appendChild(h('a', { href: '/' + ctx.copia, target: '_blank', rel: 'noopener', texto: 'Ver copia original ↗', title: 'Lo que viste al comentar; abre sin el servidor de desarrollo' }));
+    if (enlaceCopia(ctx.copia)) links.appendChild(h('a', { href: enlaceCopia(ctx.copia), target: '_blank', rel: 'noopener', texto: 'Ver copia original ↗', title: 'Lo que viste al comentar; abre sin el servidor de desarrollo' }));
     else if (ctx.copia_error) links.appendChild(h('span', { clase: 'cb-sub', texto: 'sin copia: ' + ctx.copia_error }));
     if (c.ancla.pantalla) links.appendChild(h('button', { texto: 'Ir a la pantalla', onclick: function () { irAComentario(c); } }));
     cuerpo.appendChild(links);
@@ -679,7 +684,7 @@
           acc.appendChild(h('button', { clase: 'cb-primario', texto: 'Guardar', onclick: function () {
             api('/api/comentarios/' + c.id + '/accion', { accion: 'editar', texto: ta.value }).then(function (r) { if (!r.ok) aviso(r.datos.error, 'error'); CB.refrescar(); setTimeout(pintar, 250); }); } }));
         } }));
-        if (c.contexto.copia) acc.appendChild(h('a', { href: '/' + c.contexto.copia, target: '_blank', rel: 'noopener', texto: 'Copia ↗' }));
+        if (enlaceCopia(c.contexto.copia)) acc.appendChild(h('a', { href: enlaceCopia(c.contexto.copia), target: '_blank', rel: 'noopener', texto: 'Copia ↗' }));
         acc.appendChild(h('button', { clase: 'cb-peligro', texto: 'Descartar', onclick: function () { api('/api/comentarios/' + c.id + '/accion', { accion: 'descartar' }).then(function () { delete incluidos[c.id]; CB.refrescar(); setTimeout(pintar, 250); }); } }));
         fila.appendChild(acc);
         cuerpo.appendChild(fila);

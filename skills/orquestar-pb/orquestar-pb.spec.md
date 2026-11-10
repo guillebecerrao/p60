@@ -1,7 +1,7 @@
 ---
 component: orquestar-pb
 type: skill
-version: 2.4
+version: 2.5
 status: active
 agent_role: architect
 last_sync: 2026-11-10
@@ -90,3 +90,4 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 | 2.2 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Canal de Creative Board: `references/creative-board.md`, sección «Creative Board» en `templates/perfil.md` y tres líneas en `SKILL.md`. Opcional: sin la sección del perfil nada cambia. |
 | 2.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | `references/creative-board.md` §9: el tablero pertenece al producto y, con `contexto:`, vive en el repo de contexto; el orquestador atiende solo los orígenes de su perfil. Solo documentos: el código llega con el plan de `creative-board`. Queda pendiente para esa implementación la clave `Origen` en `templates/perfil.md`. |
 | 2.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | `templates/perfil.md`: claves `Origen` y `Puerto` y la nota de `## Creative Board: <id>`, que dejaba pendiente la versión 2.3. |
+| 2.5 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | `references/creative-board.md`: el código `70` de `esperar`/`pendientes` ya no cubre un comentario ilegible al listar (se salta con aviso); solo el pedido por nombre (BL-018). |

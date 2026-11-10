@@ -37,6 +37,8 @@ PING_VENCE_S = 600        # un ping más viejo que esto es basura y se limpia
 NOMBRE_PING = re.compile(r"^ping-(.+)--(.+)\.json$")
 ID_CB = H.ID_CB
 ID_ITEM = re.compile(r"^BL-\d{3,}$")
+ID_PANTALLA = re.compile(r"^[a-z0-9-]{1,60}$")
+COPIA_RE = re.compile(r"^copias/CB-(?:\d{4,}|[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4})\.html$")
 ID_ORQ = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 NOMBRE_CB = H.ARCHIVO_CB
 NOMBRE_R = H.ARCHIVO_R
@@ -369,6 +371,22 @@ def emitir(ctx: Ctx, texto: str, datos) -> None:
 
 # ───────────────────────── lectura de comentarios y rondas ─────────────────────────
 
+_AVISADOS: set = set()
+
+
+def _avisar_ilegible(p: Path, e) -> None:
+    """Un archivo ilegible se avisa una vez por la salida de errores (no en cada vuelta de `esperar`)."""
+    try:
+        clave = (str(p), p.stat().st_mtime_ns)
+    except OSError:
+        clave = (str(p), None)
+    if clave in _AVISADOS:
+        return
+    _AVISADOS.add(clave)
+    sys.stderr.write(f"cb: aviso: se salta {p.parent.name}/{p.name}: {e.mensaje}\n")
+    sys.stderr.flush()
+
+
 def _listar(carpeta: Path, patron, cache):
     if not carpeta.is_dir():
         return []
@@ -384,6 +402,9 @@ def _listar(carpeta: Path, patron, cache):
                 continue
             datos = leer_json(p)
         except FileNotFoundError:
+            continue
+        except Fallo as e:       # ilegible (conflicto de merge, versión mayor): se salta y se avisa, no detiene el resto
+            _avisar_ilegible(p, e)
             continue
         if cache is not None:
             cache[p] = (clave, datos)
@@ -664,10 +685,12 @@ def cmd_ver(args) -> int:
         raise Fallo(4, f"{cid} no existe" + (f" en la rama {rama} del tablero" if rama else ""))
     a, cx = c.get("ancla") or {}, c.get("contexto") or {}
     pant = None
-    if a.get("pantalla"):
+    if a.get("pantalla") and isinstance(a["pantalla"], str) and ID_PANTALLA.match(a["pantalla"]):
         with contextlib.suppress(FileNotFoundError):
             pant = leer_json(ctx.cb / "pantallas" / f"{a['pantalla']}.json")
     copia = cx.get("copia")
+    if not (isinstance(copia, str) and COPIA_RE.match(copia)):
+        copia = None      # solo la forma `copias/CB-….html`: nada fuera del tablero
     copia_abs = str((ctx.cb / copia).resolve()) if copia else None
     copia_falta = ctx.contexto and bool(copia_abs) and not Path(copia_abs).exists()   # en respaldo, como siempre
     origen = ctx.origen(c, {a["pantalla"]: pant} if pant else {})

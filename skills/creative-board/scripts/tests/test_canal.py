@@ -220,6 +220,43 @@ class TestPendientesYVer(Base):
         self.assertEqual(self.correr("ver", "malo")[0], 2)
 
 
+class TestIlegiblesYAnclas(Base):
+    """Hallazgos 3 y 4 de la revisión independiente."""
+
+    def test_comentario_ilegible_no_detiene_pendientes_ni_esperar(self):
+        self.comentario(1)
+        (self.cb / "comentarios" / "CB-0002.json").write_text("<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> otra\n", encoding="utf-8")
+        escribir(self.cb / "comentarios" / "CB-0003.json", dict(copy.deepcopy(BASE), id="CB-0003", version=2))
+        cod, out, err = self.correr("pendientes")
+        self.assertEqual(cod, 0, err)
+        self.assertIn("CB-0001", out)
+        self.assertIn("CB-0002.json", err)                       # avisa por la salida de errores
+        cod, out, err = self.correr("esperar", "--por", "orq-1", "--tiempo", "5")
+        self.assertEqual(cod, 0, err)
+        self.assertIn("CB-0001", out)
+
+    def test_ilegible_pedido_por_nombre_sigue_siendo_70(self):
+        (self.cb / "comentarios" / "CB-0002.json").write_text("<<<<<<< HEAD\n", encoding="utf-8")
+        self.assertEqual(self.correr("ver", "CB-0002")[0], 70)
+
+    def test_ver_con_ancla_de_pantalla_maliciosa_no_lee_fuera_del_tablero(self):
+        escribir(self.repo / "secreto.json", {"version": 1, "id": "secreto", "nombre": "NO DEBE LEERSE",
+                 "origen": {"tipo": "ruta", "valor": "/"}, "estado": {"nombre": "normal"}, "archivos": []})
+        c = copy.deepcopy(BASE)
+        c["ancla"]["pantalla"] = "../secreto"
+        c["contexto"]["copia"] = "../secreto.json"
+        escribir(self.cb / "comentarios" / "CB-0001.json", c)
+        cod, out, err = self.correr("--json", "ver", "CB-0001")
+        self.assertEqual(cod, 0, err)
+        d = json.loads(out)
+        self.assertIsNone(d["pantalla"])
+        self.assertIsNone(d["copia_absoluta"])
+        self.assertNotIn("NO DEBE LEERSE", out)
+        cod, out, _ = self.correr("ver", "CB-0001")
+        self.assertNotIn("NO DEBE LEERSE", out)
+        self.assertNotIn("secreto.json", out)
+
+
 class TestTomar(Base):
     def test_tomar_dos_veces(self):
         self.comentario(1)

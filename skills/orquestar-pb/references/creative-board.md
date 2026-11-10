@@ -57,7 +57,7 @@ todos tus comandos con `--por`. Funcionan con el visor cerrado.
 | `CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
 
 Códigos que debes manejar: `0` hecho · `3` conflicto (otro orquestador lo tomó, o la transición no corresponde) ·
-`4` no está activado o no existe · `5` se agotó el tiempo · `70` archivo ilegible: avisa y no reintentes en bucle.
+`4` no está activado o no existe · `5` se agotó el tiempo · `70` archivo ilegible (en `ver`, el comentario pedido; al listar, un comentario ilegible se salta y se avisa por stderr): avisa y no reintentes en bucle.
 `CB` nunca deja un comentario en `enviado`, `reabierto` ni `verificado`: eso es solo de la persona builder.
 
 ## 3. Al iniciar sesión
