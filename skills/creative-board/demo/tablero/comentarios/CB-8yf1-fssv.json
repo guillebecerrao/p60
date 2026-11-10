@@ -4,7 +4,7 @@
   "texto": "Falta el costo de envío de cada local: hoy solo se ve dentro del menú.",
   "autor": "Ana",
   "creado": "2026-11-09T16:40:00Z",
-  "actualizado": "2026-11-09T16:40:30Z",
+  "actualizado": "2026-11-09T16:44:10Z",
   "camino": "ahora",
   "estado": "en-trabajo",
   "ancla": {
@@ -54,11 +54,19 @@
   "tomado": {
     "por": "orq-20261109-a3f2",
     "fecha": "2026-11-09T16:40:30Z",
-    "agente": "agente-ajustes"
+    "agente": "agente-ajustes",
+    "hilo_visto": 1
   },
   "ronda": null,
   "item": null,
-  "hilo": [],
+  "hilo": [
+    {
+      "fecha": "2026-11-09T16:44:10Z",
+      "rol": "builder",
+      "por": "Ana",
+      "texto": "Que el costo de envío vaya en la misma línea que el tiempo de entrega."
+    }
+  ],
   "historial": [
     {
       "estado": "borrador",
