@@ -467,6 +467,48 @@ class StubVisor:
         self.eventos.append(a)
 
 
+class TestCarril(Base):
+    """Comentar sobre la rama de un carril (BL-016)."""
+
+    def con_carril(self, detalle):
+        self.svc = Comentarios(self.cb, self.repo, self.perfil, "main", lambda: COMMIT,
+                               carriles_fn=lambda i: detalle if i == "BL-001" else None)
+
+    def ancla(self, pid):
+        return {"tipo": "pantalla", "pantalla": pid, "tamano": "movil"}
+
+    def crear(self, pid, carril):
+        return self.svc.crear({"texto": "Va en la rama.", "ancla": self.ancla(pid),
+                               "contexto": {"url": "/" + pid + "/", "vista": VISTA, "carril": carril, "rama": "main"}})
+
+    def test_pantalla_que_solo_existe_en_el_carril(self):
+        self.con_carril({"nueva": pantalla("nueva")})
+        c = self.crear("nueva", "BL-001")
+        self.validar(self.leer(c["id"]))
+        self.assertEqual(c["contexto"]["carril"], "BL-001")
+        self.assertEqual(c["contexto"]["rama"], "main")
+        self.assertEqual(len(c["contexto"]["commit"]), 40)
+        self.assertEqual(self.svc.revisar_retiradas(), [])      # no queda ancla-perdida
+
+    def test_rechaza_si_no_existe_ni_en_la_base_ni_en_el_carril(self):
+        self.con_carril({"nueva": pantalla("nueva")})
+        with self.assertRaises(Rechazo) as e:
+            self.crear("fantasma", "BL-001")
+        self.assertEqual(e.exception.codigo, 400)
+        with self.assertRaises(Rechazo):
+            self.crear("nueva", None)                           # sin carril, la base no la tiene
+        with self.assertRaises(Rechazo):
+            self.crear("nueva", "BL-999")                       # otro carril: tampoco
+
+    def test_tras_integrarse_la_rama_el_comentario_vale_en_la_base(self):
+        self.con_carril({"nueva": pantalla("nueva")})
+        c = self.crear("nueva", "BL-001")
+        escribir(self.cb / "pantallas" / "nueva.json", pantalla("nueva"))   # la rama se integró
+        self.con_carril({})                                                  # el carril ya no existe
+        self.assertEqual(self.svc.revisar_retiradas(), [])
+        self.assertEqual(self.leer(c["id"])["vigencia"]["marca"], "vigente")
+
+
 class TestHttp(Base):
     def setUp(self):
         super().setUp()

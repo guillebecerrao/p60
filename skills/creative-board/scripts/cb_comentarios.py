@@ -219,13 +219,14 @@ def _responsable(perfil_ruta: Path) -> str:
 class Comentarios:
     """Todo lo que escribe esta pieza. `commit_fn()` devuelve el commit actual de la rama principal."""
 
-    def __init__(self, cb: Path, repo: Path, perfil_ruta: Path, rama: str | None, commit_fn, emitir=None):
+    def __init__(self, cb: Path, repo: Path, perfil_ruta: Path, rama: str | None, commit_fn, emitir=None, carriles_fn=None):
         self.cb = Path(cb)
         self.repo = Path(repo)
         self.perfil_ruta = Path(perfil_ruta)
         self.rama = rama
         self.commit_fn = commit_fn
         self.emitir = emitir or (lambda *a, **k: None)
+        self.carriles_fn = carriles_fn or (lambda ident: None)   # id de carril → {pid: pantalla} de esa rama, o None
 
     # ---- lectura -------------------------------------------------------------------------------------
     def autor(self) -> str:
@@ -242,13 +243,17 @@ class Comentarios:
         except FileNotFoundError:
             raise Rechazo(404, "%s no existe" % cid)
 
-    def pantalla(self, pid: str) -> dict:
+    def pantalla(self, pid: str, carril=None) -> dict:
         if not isinstance(pid, str) or not ID_RE.match(pid):
             raise Rechazo(400, "pantalla: identificador inválido")
+        if carril:                                   # la rama de un carril puede agregar pantallas que la base no tiene
+            propia = (self.carriles_fn(carril) or {}).get(pid)
+            if propia:
+                return propia
         try:
             return cb_canal.leer_json(self.cb / "pantallas" / (pid + ".json"))
         except FileNotFoundError:
-            raise Rechazo(400, "la pantalla «%s» no existe en pantallas/" % pid)
+            raise Rechazo(400, "la pantalla «%s» no existe en pantallas/%s" % (pid, (" ni en el carril «%s»" % carril) if carril else ""))
 
     def todas_las_pantallas(self) -> dict:
         out = {}
@@ -307,7 +312,7 @@ class Comentarios:
         c["estado"] = estado
 
     # ---- 1. crear -------------------------------------------------------------------------------------
-    def _ancla(self, a) -> dict:
+    def _ancla(self, a, carril=None) -> dict:
         if not isinstance(a, dict) or a.get("tipo") not in TIPOS:
             raise Rechazo(400, "ancla.tipo: elemento, region, pantalla, conexion o lienzo")
         tipo = a["tipo"]
@@ -318,7 +323,7 @@ class Comentarios:
                     raise Rechazo(400, "ancla.flujo: identificador inválido")
                 out["flujo"] = a["flujo"]
             return out
-        p = self.pantalla(a.get("pantalla"))
+        p = self.pantalla(a.get("pantalla"), carril)
         if p.get("retirada"):
             raise Rechazo(400, "la pantalla «%s» está retirada: no admite comentarios nuevos" % p["id"])
         out = {"tipo": tipo, "pantalla": p["id"]}
@@ -348,7 +353,9 @@ class Comentarios:
         if not isinstance(cuerpo, dict):
             raise Rechazo(400, "el cuerpo debe ser un objeto")
         texto = _texto(cuerpo.get("texto"), "texto")
-        ancla = self._ancla(cuerpo.get("ancla"))
+        _ctx = cuerpo.get("contexto")
+        _carril = _ctx.get("carril") if isinstance(_ctx, dict) and isinstance(_ctx.get("carril"), str) else None
+        ancla = self._ancla(cuerpo.get("ancla"), _carril)
         tipo = ancla["tipo"]
         camino = cuerpo.get("camino") or CAMINO_POR_ANCLA[tipo]
         if camino not in CAMINOS:
@@ -569,6 +576,9 @@ class Comentarios:
             if a.get("tipo") == "lienzo" or not _no_cerrado(c):
                 continue
             p = pantallas.get(a.get("pantalla"))
+            carril = (c.get("contexto") or {}).get("carril")
+            if p is None and carril:                      # una pantalla que solo existe en la rama de su carril
+                p = (self.carriles_fn(carril) or {}).get(a.get("pantalla"))
             perdida = p is None or bool(p.get("retirada")) or (
                 a.get("tipo") == "conexion" and a.get("conexion") not in [x.get("id") for x in p.get("conexiones", [])])
             if perdida and c["vigencia"].get("marca") != "ancla-perdida":
@@ -660,7 +670,16 @@ def _servicio(h) -> Comentarios:
     s = getattr(v, "_comentarios", None)
     if s is None:
         rama = (getattr(v, "perfil", None) or {}).get("rama")
-        s = v._comentarios = Comentarios(v.ctx.dir, v.ctx.repo, v.ctx.perfil, rama, v.commit_actual, v.emitir)
+        def detalle_carril(ident):
+            cs = getattr(v, "carriles", None)
+            if not cs:
+                return None
+            for k in cs.lista(detalle=True):
+                if k["id"] == ident:
+                    return {p["id"]: p for p in k.get("pantallas_detalle", [])}
+            return None
+        s = v._comentarios = Comentarios(v.ctx.dir, v.ctx.repo, v.ctx.perfil, rama, v.commit_actual, v.emitir,
+                                         detalle_carril)
     return s
 
 
