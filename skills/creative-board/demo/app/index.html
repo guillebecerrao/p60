@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elige un local · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+  <nav><a href="/carrito/">Carrito (2)</a></nav>
+</header>
+
+<main>
+  <section class="caja gris" id="direccion">
+    <div class="entre">
+      <p><span class="suave">Entregar en</span><br><strong>Calle de Ejemplo 123</strong></p>
+      <a href="/?estado=sin-cobertura" id="cambiar-direccion">Cambiar</a>
+    </div>
+  </section>
+
+  <section data-si="normal" id="locales">
+    <h1>Elige un local</h1>
+    <p class="suave">3 locales entregan en tu dirección.</p>
+    <ul class="lista rejilla tres" style="margin-top:16px">
+      <li class="caja" id="local-1">
+        <div class="ph"><span>Foto del local</span></div>
+        <h2>Cocina casera</h2>
+        <p class="suave">Platos del día · 25 a 35 min</p>
+        <a class="boton ancho" href="/menu/">Ver menú</a>
+      </li>
+      <li class="caja" id="local-2">
+        <div class="ph"><span>Foto del local</span></div>
+        <h2>Pizzas al horno</h2>
+        <p class="suave">Pizzas y empanadas · 30 a 40 min</p>
+        <a class="boton ancho" href="/menu/">Ver menú</a>
+      </li>
+      <li class="caja" id="local-3">
+        <div class="ph"><span>Foto del local</span></div>
+        <h2>Sánguches y jugos</h2>
+        <p class="suave">Para llevar · 15 a 25 min</p>
+        <a class="boton ancho" href="/menu/?estado=cerrado">Ver menú</a>
+      </li>
+    </ul>
+  </section>
+
+  <section data-si="sin-cobertura" class="aviso angosto" id="sin-cobertura" hidden>
+    <div class="ph"><span>Mapa de cobertura</span></div>
+    <h2>Todavía no llegamos a esta dirección</h2>
+    <p>Ningún local entrega en <strong>Camino Lejano 900</strong>. Prueba con otra dirección o retira en el local.</p>
+    <a class="boton" href="/">Usar otra dirección</a>
+  </section>
+</main>
+
+<footer class="pie">Plato Listo · maqueta de ejemplo de Creative Board</footer>
+<script src="/maqueta.js"></script>
+</body>
+</html>

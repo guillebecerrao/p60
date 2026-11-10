@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "ingredientes",
+  "nombre": "Ingredientes y alérgenos",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/ingredientes/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": "BL-012",
+  "archivos": [
+    "app/ingredientes/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "volver-al-plato",
+      "desde": {
+        "selector": "#volver-al-plato",
+        "texto": "Volver al plato"
+      },
+      "hacia": "plato",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

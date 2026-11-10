@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "CB-14sa-ef7a",
+  "texto": "Entre el carrito y el pago falta un paso para confirmar la dirección de entrega.",
+  "autor": "Ana",
+  "creado": "2026-11-09T17:03:00Z",
+  "actualizado": "2026-11-09T17:03:00Z",
+  "camino": "ronda",
+  "estado": "borrador",
+  "ancla": {
+    "tipo": "conexion",
+    "pantalla": "carrito",
+    "conexion": "ir-a-pagar"
+  },
+  "contexto": {
+    "url": null,
+    "rama": "main",
+    "commit": "{commit_base}",
+    "sucio": false,
+    "carril": null,
+    "vista": null,
+    "copia": null,
+    "tablero_rama": "main"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T17:03:00Z",
+    "commit": "{commit_base}"
+  },
+  "tomado": null,
+  "ronda": null,
+  "item": null,
+  "hilo": [],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T17:03:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    }
+  ],
+  "origen": "web"
+}

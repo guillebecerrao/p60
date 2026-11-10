@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "plato",
+  "nombre": "Detalle del plato",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/plato/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": "BL-012",
+  "archivos": [
+    "app/plato/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "agregar",
+      "desde": {
+        "selector": "#agregar",
+        "texto": "Agregar al pedido"
+      },
+      "hacia": "carrito",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

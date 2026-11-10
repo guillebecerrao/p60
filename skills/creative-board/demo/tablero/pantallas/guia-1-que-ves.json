@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "guia-1-que-ves",
+  "nombre": "1 · Qué estás viendo",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/1-que-ves.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/1-que-ves.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [
+    {
+      "id": "siguiente",
+      "desde": {
+        "selector": "a.siguiente",
+        "texto": "Sigue: paso 2"
+      },
+      "hacia": "guia-2-moverte",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

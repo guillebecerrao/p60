@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "guia-5-tu-comentario",
+  "nombre": "5 · Qué pasa con tu comentario",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/5-tu-comentario.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/5-tu-comentario.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [
+    {
+      "id": "siguiente",
+      "desde": {
+        "selector": "a.siguiente",
+        "texto": "Sigue: paso 6"
+      },
+      "hacia": "guia-6-que-revisar",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

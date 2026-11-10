@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "guia-8-ordenar",
+  "nombre": "8 · Ordenar las pantallas",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/8-ordenar.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/8-ordenar.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [],
+  "retirada": null
+}

@@ -35,6 +35,19 @@ agentes trabajando.
 **Requisitos:** Claude Code, git con worktrees, Python 3.9 o superior y un navegador. Sin dependencias: no instala
 paquetes ni usa un navegador automatizado. Solo local: escucha en `127.0.0.1`. Está escrita en español.
 
+## Probarla con el producto de ejemplo
+
+Para ver cómo se trabaja con el tablero antes de usarlo en tu producto:
+
+```
+python3 ~/.claude/skills/creative-board/scripts/cb_demo.py
+```
+
+Arma en una carpeta temporal «Plato Listo», una app de maqueta para pedir comida, con su tablero: tres flujos, casos
+de borde, comentarios en cada estado y un carril con una pantalla cambiada y una nueva. Empieza por la franja «Empieza
+aquí»: ocho láminas que explican el flujo de trabajo y qué probar. No toca ningún repo tuyo; al terminar imprime cómo
+cerrarlo. En el ejemplo no hay agentes conectados: lo que comentes queda enviado.
+
 ## Qué trae
 
 | Archivo | Para qué |
@@ -48,7 +61,8 @@ paquetes ni usa un navegador automatizado. Solo local: escucha en `127.0.0.1`. E
 | `scripts/cb_hogar.py` | La regla de hogar, los orígenes, qué atiende cada sesión y los identificadores: lo importan todos los demás |
 | `scripts/cb_canal.py`, `cb_comentarios.py`, `cb_carriles.py` | Canal del orquestador, comentarios y rondas, carriles por rama y origen |
 | `scripts/visor/` | La página del lienzo y el script que se agrega a cada pantalla |
-| `scripts/tests/` | Pruebas del hogar, el canal, los comentarios, los carriles y el visor |
+| `scripts/cb_demo.py`, `demo/` | Producto de ejemplo con guía: una app de maqueta para pedir comida, su tablero ya armado y ocho láminas que explican el flujo de trabajo |
+| `scripts/tests/` | Pruebas del hogar, el canal, los comentarios, los carriles, el visor y el ejemplo |
 
 El lado del orquestador (esperar envíos, tomarlos, rutearlos) está en `references/creative-board.md` de `orquestar-pb`.
 

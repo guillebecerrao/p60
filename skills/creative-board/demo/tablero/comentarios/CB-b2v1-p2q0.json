@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "CB-b2v1-p2q0",
+  "texto": "Los alérgenos deberían ir antes del precio: es lo primero que busca alguien con alergia.",
+  "autor": "Ana",
+  "creado": "2026-11-09T16:58:00Z",
+  "actualizado": "2026-11-09T16:58:00Z",
+  "camino": "ahora",
+  "estado": "enviado",
+  "ancla": {
+    "tipo": "elemento",
+    "pantalla": "plato",
+    "tamano": "movil",
+    "selector": "#alergenos > div",
+    "etiqueta": "div",
+    "texto": "Gluten Lácteos Sin frutos secos",
+    "huella_texto": "e0tah",
+    "huella_html": "1lvb8vm",
+    "html": "<div class=\"chips\"> <span class=\"chip activo\">Gluten</span><span class=\"chip activo\">Lácteos</span><span class=\"chip\">Sin frutos secos</span> </div>",
+    "caja": {
+      "x": 56,
+      "y": 590,
+      "ancho": 278,
+      "alto": 74
+    },
+    "fuente": null
+  },
+  "contexto": {
+    "url": "/plato/",
+    "rama": "feat/ingredientes",
+    "commit": "{commit_carril}",
+    "sucio": false,
+    "carril": "BL-012",
+    "vista": {
+      "ancho": 390,
+      "alto": 844,
+      "scroll_x": 0,
+      "scroll_y": 0
+    },
+    "copia": null,
+    "tablero_rama": "main",
+    "copia_error": "comentario de ejemplo: no se guardó copia"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T16:58:00Z",
+    "commit": "{commit_carril}",
+    "detalle": {
+      "texto": false,
+      "html": false,
+      "movida": false
+    }
+  },
+  "tomado": null,
+  "ronda": null,
+  "item": null,
+  "hilo": [],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T16:58:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "enviado",
+      "fecha": "2026-11-09T16:58:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    }
+  ],
+  "origen": "web"
+}

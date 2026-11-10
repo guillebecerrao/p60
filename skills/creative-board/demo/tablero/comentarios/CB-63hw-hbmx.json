@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "id": "CB-63hw-hbmx",
+  "texto": "Que este botón diga solo «Ir al carrito»: en el móvil el texto se corta.",
+  "autor": "Ana",
+  "creado": "2026-11-09T16:52:00Z",
+  "actualizado": "2026-11-09T16:52:00Z",
+  "camino": "ahora",
+  "estado": "enviado",
+  "ancla": {
+    "tipo": "elemento",
+    "pantalla": "menu",
+    "tamano": "movil",
+    "selector": "#ver-carrito",
+    "etiqueta": "a",
+    "texto": "Ver carrito · 2 platos · $ 10.900",
+    "huella_texto": "pmpmx1",
+    "huella_html": "1kj70w0",
+    "html": "<a class=\"boton ancho\" id=\"ver-carrito\" href=\"/carrito/\">Ver carrito · 2 platos · $ 10.900</a>",
+    "caja": {
+      "x": 20,
+      "y": 784,
+      "ancho": 350,
+      "alto": 48
+    },
+    "fuente": null
+  },
+  "contexto": {
+    "url": "/menu/",
+    "rama": "main",
+    "commit": "{commit_base}",
+    "sucio": false,
+    "carril": null,
+    "vista": {
+      "ancho": 390,
+      "alto": 844,
+      "scroll_x": 0,
+      "scroll_y": 0
+    },
+    "copia": null,
+    "tablero_rama": "main",
+    "copia_error": "comentario de ejemplo: no se guardó copia"
+  },
+  "vigencia": {
+    "marca": "vigente",
+    "revisado": "2026-11-09T16:52:00Z",
+    "commit": "{commit_base}",
+    "detalle": {
+      "texto": false,
+      "html": false,
+      "movida": false
+    }
+  },
+  "tomado": null,
+  "ronda": null,
+  "item": null,
+  "hilo": [],
+  "historial": [
+    {
+      "estado": "borrador",
+      "fecha": "2026-11-09T16:52:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    },
+    {
+      "estado": "enviado",
+      "fecha": "2026-11-09T16:52:00Z",
+      "rol": "builder",
+      "por": "Ana"
+    }
+  ],
+  "origen": "web"
+}

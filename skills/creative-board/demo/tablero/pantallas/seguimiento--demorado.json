@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "seguimiento--demorado",
+  "nombre": "Seguimiento del pedido · demorado",
+  "flujo": "pagar-y-recibir",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/seguimiento/"
+  },
+  "estado": {
+    "nombre": "demorado",
+    "reproducible": true,
+    "pasos": [
+      {
+        "accion": "url",
+        "consulta": "?estado=demorado"
+      }
+    ],
+    "nota": "El local avisó una demora y hay nueva hora estimada."
+  },
+  "tamanos": [
+    "movil"
+  ],
+  "item": null,
+  "archivos": [
+    "app/seguimiento/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "actualizar",
+      "desde": {
+        "selector": "#pedido-demorado a",
+        "texto": "Actualizar"
+      },
+      "hacia": "seguimiento",
+      "tipo": "cambio-estado",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

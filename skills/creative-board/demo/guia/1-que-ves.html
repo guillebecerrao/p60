@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1 · Qué estás viendo · Guía de Creative Board</title>
+<link rel="stylesheet" href="guia.css">
+</head>
+<body>
+<header>
+  <p class="paso">Empieza aquí · 1 de 8</p>
+  <h1>Qué estás viendo</h1>
+</header>
+
+<div class="cuerpo">
+  <div class="texto">
+    <p>Esto es un <strong>tablero</strong>: las pantallas reales de una app, funcionando, puestas una al lado de la otra. La app de ejemplo se llama Plato Listo y sirve para pedir comida.</p>
+    <ul>
+      <li>Cada franja es un <strong>flujo</strong>: un recorrido de la persona que usa la app.</li>
+      <li>Las líneas son <strong>conexiones</strong>: de qué pantalla se pasa a cuál.</li>
+      <li>Estas láminas también son un flujo. Léelas de izquierda a derecha.</li>
+    </ul>
+  </div>
+
+  <div class="dibujo" aria-hidden="true">
+    <div class="franja">
+      <b>Armar el pedido</b>
+      <div class="fila">
+        <div class="mini">Local</div><div class="flecha"></div>
+        <div class="mini">Menú</div><div class="flecha"></div>
+        <div class="mini">Carrito</div>
+      </div>
+    </div>
+    <div class="leyenda">
+      <div><div class="flecha"></div>navegación: un enlace o un botón</div>
+      <div><div class="flecha cambio"></div>cambio de estado de la misma pantalla</div>
+      <div><div class="flecha error"></div>error: algo salió mal</div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="prueba">
+    <strong>Pruébalo</strong>
+    <p>Baja a la franja «Armar el pedido» y sigue con la vista la línea que sale de «Elegir local».</p>
+  </div>
+  <a class="siguiente" href="2-moverte.html">Sigue:<br>paso 2 →</a>
+</footer>
+</body>
+</html>

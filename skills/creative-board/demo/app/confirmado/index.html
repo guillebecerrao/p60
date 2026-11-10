@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pedido confirmado · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+</header>
+
+<main>
+  <section class="caja centro angosto" id="confirmacion">
+    <div class="ph" style="width:96px;min-height:96px;border-radius:50%"><span>OK</span></div>
+    <h1>Pedido confirmado</h1>
+    <p>Pedido <strong>N.º 0042</strong> en Cocina casera.</p>
+    <p class="suave" id="tiempo-estimado">Llega entre las 13:35 y las 13:45.</p>
+    <a class="boton ancho" id="seguir-pedido" href="/seguimiento/">Seguir mi pedido</a>
+    <a class="boton secundario ancho" href="/">Volver al inicio</a>
+  </section>
+
+  <section class="caja gris angosto" id="detalle-pedido">
+    <h2>Detalle</h2>
+    <div class="entre"><span>Plato de ejemplo 1</span><span>$ 6.200</span></div>
+    <div class="entre"><span>Plato de ejemplo 2</span><span>$ 4.700</span></div>
+    <div class="entre"><span>Envío</span><span>$ 1.500</span></div>
+    <div class="entre total"><span>Pagado</span><span>$ 12.400</span></div>
+  </section>
+</main>
+
+<footer class="pie">Plato Listo · maqueta de ejemplo de Creative Board</footer>
+<script src="/maqueta.js"></script>
+</body>
+</html>
