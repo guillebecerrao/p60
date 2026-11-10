@@ -104,13 +104,13 @@
   // Estructura: barra, panel, compositor, revisión de ronda, aviso
   // ---------------------------------------------------------------------------------------------------------
   var barra = $('barra'), antesDe = $('btn-errores');
-  var btnComentar = h('button', { id: 'cb-comentar', clase: 'chip cb-btn', texto: '💬 Comentar', title: 'Señala un elemento (clic) o una región (arrastra) en una pantalla, o una conexión' });
-  var btnLienzo = h('button', { id: 'cb-lienzo', clase: 'chip cb-btn', texto: '＋ Sobre el lienzo', title: 'Un comentario sobre el flujo o el producto entero' });
   var btnBandeja = h('button', { id: 'cb-bandeja', clase: 'chip cb-btn', texto: 'Bandeja' });
-  var btnRonda = h('button', { id: 'cb-ronda', clase: 'chip cb-btn cb-ronda', texto: 'Enviar ronda', hidden: '' });
-  [btnComentar, btnLienzo, btnBandeja, btnRonda].forEach(function (b) { barra.insertBefore(b, antesDe); });
+  barra.insertBefore(btnBandeja, antesDe);
+  // «Enviar ronda» va en la barra de herramientas, junto a los modos de comentar: aparece cuando hay borradores.
+  var btnRonda = h('button', { id: 'cb-ronda', clase: 'cb-ronda', texto: 'Enviar ronda', hidden: '', title: 'Revisa y envía juntos los comentarios guardados en la ronda' });
+  $('herramientas-extra').appendChild(btnRonda);
 
-  var ayuda = h('div', { id: 'cb-ayuda', hidden: '' }, h('span', { texto: 'Modo comentar: clic en un elemento · arrastra para una región · clic en la etiqueta de una conexión · Esc para salir' }));
+  var ayuda = h('div', { id: 'cb-ayuda', hidden: '' }, h('span', { texto: 'Comentar: clic en un elemento · arrastra para una región · clic en la etiqueta de una conexión · Esc para salir' }));
   var panel = aislarTeclas(h('aside', { id: 'cb-panel', hidden: '' }));
   var compositor = aislarTeclas(h('div', { id: 'cb-compositor', hidden: '' }));
   var modalRonda = aislarTeclas(h('div', { id: 'cb-modal', hidden: '' }));
@@ -120,19 +120,37 @@
   // ---------------------------------------------------------------------------------------------------------
   // Modo comentar
   // ---------------------------------------------------------------------------------------------------------
-  function setModo(si) {
+  // Comentar es un modo de la barra de herramientas (tecla C); «sobre el lienzo» es una acción de la misma barra (tecla L),
+  // que se muestra activa mientras su comentario se escribe. El modo lo lleva `CB.herramienta`: aquí se aplica su efecto.
+  function aplicarModo(si) {
     C.modo = !!si;
     $('mundo').classList.toggle('comentando', C.modo);
-    btnComentar.classList.toggle('on', C.modo);
     ayuda.hidden = !C.modo;
     S.tarjetas.forEach(function (f) { enviarAFicha(f, { type: 'cb:modo', comentar: C.modo }); });
   }
-  btnComentar.onclick = function () { if (!C.modo) cerrarCompositor(); setModo(!C.modo); };
-  btnLienzo.onclick = function () {
-    setModo(false);
-    var flujos = (S.estado && S.estado.mapa && S.estado.mapa.flujos) || [];
-    abrirCompositor({ ancla: { tipo: 'lienzo' }, flujos: flujos });
-  };
+  function setModo(si) {
+    if (si) CB.herramienta('comentar');
+    else if (C.modo) CB.herramienta('seleccionar');
+  }
+  CB.alHerramienta.push(function (nombre) {
+    var si = nombre === 'comentar';
+    if (si === C.modo) return;
+    if (si) cerrarCompositor();
+    aplicarModo(si);
+  });
+  CB.registrarHerramienta({ id: 'comentar', nombre: 'Comentar', tecla: 'c', orden: 30, grupo: 'comentar', clase: 'comenta',
+    ayuda: 'Clic en un elemento, arrastra una región o toca una conexión',
+    icono: '<path d="M3.8 4.2h12.4v8.6H9.6L6.2 15.9v-3.1H3.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>' });
+  CB.registrarHerramienta({ id: 'sobre-lienzo', nombre: 'Comentar el lienzo', tecla: 'l', orden: 40, grupo: 'comentar', clase: 'comenta',
+    ayuda: 'Un comentario sobre un flujo o el producto entero',
+    icono: '<rect x="3.2" y="3.2" width="13.6" height="13.6" rx="2.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.6 2.2"/><path d="M10 7v6M7 10h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>',
+    activa: function () { return !!(C.pendiente && C.pendiente.ancla.tipo === 'lienzo'); },
+    accion: function () {
+      if (C.pendiente && C.pendiente.ancla.tipo === 'lienzo') return cerrarCompositor();
+      setModo(false);
+      var flujos = (S.estado && S.estado.mapa && S.estado.mapa.flujos) || [];
+      abrirCompositor({ ancla: { tipo: 'lienzo' }, flujos: flujos });
+    } });
   btnBandeja.onclick = function () { C.vista = C.vista === 'bandeja' ? null : 'bandeja'; pintarPanel(); };
   btnRonda.onclick = abrirRevisionRonda;
   document.addEventListener('keydown', function (e) {
@@ -350,6 +368,7 @@
   function cerrarCompositor() {
     compositor.hidden = true; compositor.textContent = '';
     C.pendiente = null; pintarPines();
+    CB.pintarHerramientas();
   }
 
   function abrirCompositor(p) {
@@ -397,6 +416,7 @@
     compositor.appendChild(h('div', { clase: 'cb-fila fin' }, h('small', { texto: 'Ctrl/⌘ + Enter guarda' }), guardar));
     pintarCamino();
     pintarPines();
+    CB.pintarHerramientas();
     texto.focus();
   }
 
@@ -476,7 +496,7 @@
 
   function avisoCarril(texto) {
     var el = $('cb-aviso-carril');
-    if (!el) { el = h('div', { id: 'cb-aviso-carril', clase: 'cb-aviso-vig', style: 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;max-width:420px' }); document.body.appendChild(el); }
+    if (!el) { el = h('div', { id: 'cb-aviso-carril', clase: 'cb-aviso-vig', style: 'position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:50;max-width:420px' }); document.body.appendChild(el); }
     el.textContent = texto; el.hidden = false;
     clearTimeout(avisoCarril.t); avisoCarril.t = setTimeout(function () { el.hidden = true; }, 6000);
   }
@@ -758,6 +778,7 @@
     var borradores = borradoresDeRonda().length;
     btnRonda.hidden = !borradores;
     btnRonda.textContent = 'Enviar ronda · ' + borradores;
+    btnRonda.setAttribute('aria-label', 'Enviar ronda: ' + borradores + (borradores === 1 ? ' borrador' : ' borradores') + ' sin enviar');
     var porVerificar = comentarios().filter(esperaAlBuilder).length;
     btnBandeja.textContent = 'Bandeja · ' + comentarios().filter(function (c) { return !esCerrado(c); }).length + (porVerificar ? ' (' + porVerificar + ' por revisar)' : '');
     if (!modalRonda.hidden && !borradores) cerrarRevision();

@@ -1250,7 +1250,8 @@ Reglas:
      lo acomodado.
    - **Una pantalla nueva nunca mueve una acomodada.** Aparece marcada como nueva (por `visita.json`), igual que
      hasta ahora.
-   - **Legibilidad con orden manual.** Al soltar una pantalla encima de otra, el visor la corre a la derecha lo justo. El
+   - **Legibilidad con orden manual.** Al soltar una pantalla encima de otra acomodada, el visor la deja en el lugar libre más
+     cercano a donde se soltó, pegada a uno de sus lados. El
      rótulo de una tarjeta se acorta si la vecina de la derecha empieza antes. Las bandas de flujo se ocultan y cada
      pantalla muestra su flujo con una insignia y un marco del color del flujo. Las conexiones se dibujan en ángulo recto,
      por el hueco entre dos pantallas o por un carril bajo todas, sin cruzar ninguna pantalla ni su rótulo; si no hay un

@@ -35,6 +35,10 @@ code { font: 12px ui-monospace, Menlo, monospace; background: #0003; padding: 1p
 #barra { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 20; display: flex; align-items: center; gap: 8px;
   padding: 0 14px; background: #0e0e12; border-bottom: 1px solid var(--linea); }
 #barra .espacio { flex: 1; }
+/* Los chips de estado ceden: se acortan antes de empujar fuera de la ventana los controles de la derecha. */
+#chips { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+#chips .chip { flex: 0 1 auto; min-width: 3.5em; overflow: hidden; text-overflow: ellipsis; }
+#chips #chip-vivo { flex: none; }
 #titulo { font-size: 14px; margin-right: 6px; white-space: nowrap; }
 .chip { padding: 3px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--linea); color: var(--suave);
   font-size: 12px; white-space: nowrap; }
@@ -44,10 +48,44 @@ code { font: 12px ui-monospace, Menlo, monospace; background: #0003; padding: 1p
 .chip.desconectado { color: var(--error); }
 button.chip { cursor: pointer; }
 button.chip:hover { border-color: #55555f; }
-.grupo { display: flex; gap: 4px; }
-.grupo button { padding: 5px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); white-space: nowrap; }
-.grupo button:hover { border-color: #55555f; }
-#btn-zoom { min-width: 62px; font-variant-numeric: tabular-nums; }
+#btn-zoom { min-width: 54px; font-variant-numeric: tabular-nums; }
+
+/* Barra de herramientas flotante, abajo y al centro: los modos del tablero. El activo va relleno y con su nombre escrito,
+   así se lee sin pasar el cursor; el color dice de qué familia es (azul: moverse y ordenar; rosa: comentar). El zoom
+   flota aparte, abajo a la derecha, con la misma piel. */
+#herramientas, #zoom { position: absolute; bottom: 14px; z-index: 14; display: flex; align-items: center; gap: 2px; padding: 5px;
+  background: #0e0e12f7; border: 1px solid #3f3f4a; border-radius: 14px; box-shadow: 0 12px 34px #000b, inset 0 1px 0 #ffffff0f; cursor: default; }
+#herramientas { left: 50%; transform: translateX(-50%); }
+#zoom { right: 12px; }
+#herramientas-modos, #herramientas-extra { display: flex; align-items: center; gap: 2px; }
+#herramientas .sep, #zoom .sep { width: 1px; height: 20px; margin: 0 5px; background: var(--linea); }
+#herramientas-extra:empty { display: none; }
+#herramientas-extra:not(:empty) { margin-left: 7px; }
+.herr, #zoom button { position: relative; height: 36px; min-width: 36px; padding: 0 8px; border: 0; border-radius: 9px; background: none;
+  color: #b9b9c6; display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap; }
+.herr:hover, #zoom button:hover { background: #ffffff12; color: var(--texto); }
+.herr .nombre { display: none; font-size: 12.5px; font-weight: 600; }
+.herr[aria-pressed="true"] { background: var(--navegacion); color: #0b1020; padding: 0 13px 0 9px; }
+.herr[aria-pressed="true"] .nombre { display: inline; }
+.herr.comenta[aria-pressed="true"] { background: var(--acento); color: #fff; }
+.herr > b { font-size: 14px; font-weight: 650; }
+/* Al pasar el cursor (o con el foco del teclado): nombre, atajo y para qué sirve. */
+.tip { position: absolute; left: 50%; bottom: calc(100% + 12px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px;
+  padding: 5px 7px 5px 10px; background: #000; border: 1px solid #3f3f4a; border-radius: 8px; color: var(--texto); font-size: 12px; font-weight: 400;
+  white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .1s .15s; }
+.tip b { font-weight: 600; }
+.tip small { order: 3; color: var(--suave); font-size: 11.5px; padding-right: 3px; }
+.herr:hover .tip, .herr:focus-visible .tip { opacity: 1; visibility: visible; }
+kbd { display: inline-block; min-width: 19px; padding: 0 5px; border: 1px solid #55555f; border-bottom-width: 2px; border-radius: 5px; background: #1f1f25;
+  color: var(--texto); font: 600 11px/17px ui-monospace, Menlo, monospace; text-align: center; }
+#atajos { position: absolute; left: 50%; bottom: 70px; transform: translateX(-50%); z-index: 15; width: min(420px, calc(100% - 24px)); padding: 12px 16px 14px;
+  background: #0e0e12fa; border: 1px solid #3f3f4a; border-radius: 12px; box-shadow: 0 12px 34px #000b; cursor: default; color: var(--suave); font-size: 12.5px; }
+#atajos[hidden] { display: none; }
+#atajos h3 { margin: 10px 0 4px; font-size: 12px; font-weight: 600; color: var(--texto); }
+#atajos h3:first-child { margin-top: 0; }
+#atajos dl { margin: 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 14px; align-items: baseline; }
+#atajos dt { color: var(--texto); }
+#atajos dd { margin: 0; }
 
 #escenario { position: absolute; inset: 44px 0 0 0; overflow: hidden; cursor: default; touch-action: none; outline: none; }
 #escenario.mano { cursor: grab; }                 /* herramienta mano, barra espaciadora: arrastrar mueve la vista */
@@ -160,8 +198,8 @@ button.chip:hover { border-color: #55555f; }
 #panel-errores h3 { margin: 0 0 6px; font-size: 13px; color: var(--error); }
 #panel-errores li { margin: 4px 0; color: var(--suave); }
 #panel-errores li b { color: var(--texto); font-weight: 600; }
-#leyenda { position: absolute; left: 12px; bottom: 10px; z-index: 10; display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap;
-  max-width: calc(100% - 24px); padding: 5px 12px; background: #0e0e12e6; border: 1px solid var(--linea); border-radius: 8px;
+#leyenda { position: absolute; left: 12px; bottom: 14px; z-index: 10; display: flex; gap: 4px 14px; align-items: center; flex-wrap: wrap;
+  max-width: calc(50% - 300px); padding: 6px 12px; background: #0e0e12e6; border: 1px solid var(--linea); border-radius: 8px;
   color: var(--suave); font-size: 11.5px; }
 #leyenda > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 #leyenda .sep { width: 1px; height: 14px; background: var(--linea); }
@@ -177,7 +215,11 @@ button.chip:hover { border-color: #55555f; }
 @keyframes aparece { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .tarjeta.entrando { animation: aparece .35s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tarjeta.entrando, .tarjeta.negada { animation: none; } #capa-lineas path, .etiqueta-conexion { transition: none; } }
-@media (max-width: 1100px) { #leyenda .ayuda { display: none; } }
+#leyenda .ayuda { display: none; }           /* los gestos viven en la barra de herramientas («?») */
+/* En una ventana angosta la leyenda no cabe junto a la barra: sube sobre ella. Más angosta aún, el zoom queda en lo esencial. */
+@media (max-width: 1380px) { #leyenda { bottom: 68px; max-width: calc(100% - 24px); } }
+@media (max-width: 760px) { #zoom #btn-menos, #zoom #btn-mas, #zoom .sep { display: none; } #herramientas { left: 12px; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
 @media (max-width: 720px) { #titulo { display: none; } }
 
 .tarjeta.sin-repo::after, .tarjeta.sin-ruta::after, .tarjeta.sin-archivo::after { content: ""; position: absolute; inset: calc(-6px * var(--ls)); border: calc(3px * var(--ls)) dashed var(--aviso); pointer-events: none; }

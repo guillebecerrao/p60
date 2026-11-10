@@ -1,7 +1,11 @@
 /* Creative Board: estilos de la pieza «Comentarios». Usa las variables de lienzo.css. */
 .cb-btn { cursor: pointer; }
 .cb-btn.on { background: var(--acento); border-color: var(--acento); color: #fff; }
-.cb-btn.cb-ronda { background: #2a1830; border-color: var(--acento); color: #ffd3e3; }
+/* «Enviar ronda», en la barra de herramientas: solo aparece con borradores esperando, y se nota. */
+#cb-ronda { height: 36px; padding: 0 13px; border-radius: 9px; border: 1px dashed var(--acento); background: #2a1830; color: #ffd3e3; font-size: 12.5px;
+  font-weight: 600; white-space: nowrap; }
+#cb-ronda:hover { background: var(--acento); color: #fff; border-style: solid; }
+#cb-ronda[hidden] { display: none; }
 
 /* Modo comentar: las pantallas reciben el mouse (la app no reacciona: el script de la pantalla frena los clics). */
 #mundo.comentando .marco iframe { pointer-events: auto; }
@@ -85,7 +89,7 @@ textarea { resize: vertical; }
 .cb-retirada .cb-l1 .cb-sub { order: 3; }
 
 /* Compositor: flota abajo y al centro */
-#cb-compositor { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 35; width: min(460px, calc(100% - 24px));
+#cb-compositor { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 35; width: min(460px, calc(100% - 24px));
   background: var(--panel); border: 1px solid var(--acento); border-radius: 12px; padding: 0 12px 12px; box-shadow: 0 10px 40px #000a; }
 #cb-compositor .cb-cab { padding: 10px 0; position: static; }
 #cb-compositor .cb-nota { color: var(--suave); display: block; margin-top: 6px; }
@@ -95,7 +99,7 @@ textarea { resize: vertical; }
 .cb-modal-c { width: min(620px, calc(100% - 24px)); max-height: 86vh; overflow: auto; background: var(--panel); border: 1px solid var(--linea); border-radius: 12px; padding: 0 12px 12px; }
 .cb-modal-c .cb-cab { padding-left: 0; padding-right: 0; }
 
-#cb-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; background: #101014; border: 1px solid var(--ok); color: var(--texto);
+#cb-toast { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 50; background: #101014; border: 1px solid var(--ok); color: var(--texto);
   padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 24px #000a; }
 #cb-toast.error { border-color: var(--error); }
 
