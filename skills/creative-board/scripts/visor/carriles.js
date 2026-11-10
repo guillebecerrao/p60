@@ -36,6 +36,7 @@
     function poner(p, rol) {
       if (!p || p.retirada) return;
       if (p.origen.tipo === 'prototipo') { omitidas++; return; }
+      if (CB.origenDe(p) !== (c.origen || 'app')) return;       // el carril de un origen solo muestra pantallas de ese origen
       columnas.push({ p: p, rol: rol });
     }
     (c.pantallas.agrega || []).forEach(function (id) { poner(detalle[id], 'carril'); });
@@ -46,23 +47,23 @@
     return { columnas: columnas, omitidas: omitidas };
   }
 
-  function claveDe(c, col, t) { return c.id + ':' + (col.rol === 'integrada' ? '=' : '') + col.p.id + '@' + t; }
+  function claveDe(c, col, t) { return (c.origen && c.origen !== 'app' ? c.origen + '/' : '') + c.id + ':' + (col.rol === 'integrada' ? '=' : '') + col.p.id + '@' + t; }
 
   // Una banda por carril, debajo de las de la base. La distribución (parejas de tamaños, filas, alturas) la hace
   // `CB.agregarBanda`, igual que para los flujos; aquí solo se dice qué columnas lleva y con qué servidor.
   function layoutCarriles(lay, estado) {
     if (!estado.mapa) return;
-    var servidorBase = estado.carriles.base.servidor;
     carriles(estado).forEach(function (c) {
+      var servidorBase = CB.servidorBase(c.origen || 'app');
       var r = pantallasDe(c, estado);
       if (!r.columnas.length) return;                 // sin pantallas que mostrar: solo aparece en el panel
       CB.agregarBanda(lay, {
-        nombre: etiqueta(c), clase: 'carril', controles: control(c, r.omitidas),
+        nombre: etiqueta(c) + (estado.hogar && estado.hogar.modo === 'contexto' ? ' · ' + ((estado.origenes.filter(function (o) { return o.id === c.origen; })[0] || {}).nombre || c.origen) : ''), clase: 'carril', controles: control(c, r.omitidas),
         n: r.columnas.filter(function (k) { return k.rol === 'carril'; }).length,
         columnas: r.columnas.map(function (col) {
           var integrada = col.rol === 'integrada';
           return { p: col.p, clave: function (t) { return claveDe(c, col, t); },
-                   carril: { id: c.id, item: c.item, rol: col.rol, servidor: integrada ? servidorBase : c.servidor } };
+                   carril: { id: c.id, origen: c.origen || 'app', item: c.item, rol: col.rol, servidor: integrada ? servidorBase : c.servidor } };
         }),
       });
     });
@@ -73,7 +74,7 @@
   function abrir(c) { return accion(c, 'abrir'); }
   function cerrar(c) { return accion(c, 'cerrar'); }
   function accion(c, que) {
-    return CB.post('/api/carriles/' + encodeURIComponent(c.id) + '/' + que, {})
+    return CB.post('/api/carriles/' + encodeURIComponent(c.id) + '/' + que, { origen: c.origen || 'app' })
       .then(function (r) { return r.json(); })
       .catch(function () { /* el indicador de conexión ya avisa */ })
       .then(function () { CB.refrescar(); });
@@ -116,7 +117,7 @@
 
   function pintarPanel(estado) {
     var lista = carriles(estado), vivos = lista.filter(function (c) { return c.servidor.estado === 'vivo' || c.servidor.estado === 'levantando'; }).length;
-    var tope = estado.perfil && estado.perfil.tope;
+    var tope = estado.perfil && estado.perfil.tope;        // en un hogar en contexto, el tope del hogar (origenes.json)
     boton.textContent = 'carriles: ' + lista.length + (vivos ? ' · ' + vivos + ' abiertos' : '');
     boton.className = 'chip' + (lista.some(function (c) { return c.servidor.estado === 'vivo'; }) ? ' vivo' : '');
     panel.textContent = '';
@@ -149,7 +150,9 @@
       S.tarjetas.forEach(function (f) {
         var r = f.el.getBoundingClientRect();
         if (r.right < e.left || r.left > e.right || r.bottom < e.top || r.top > e.bottom) return;
-        ids[f.carril && f.carril.rol !== 'integrada' ? f.carril.id : 'base'] = true;
+        var o = CB.origenDe(f.p);
+        ids[f.carril && f.carril.rol !== 'integrada' ? ((f.carril.origen || 'app') + '/' + f.carril.id) : 'base:' + o] = true;
+        if (!f.carril || f.carril.rol === 'integrada') ids.base = true;
       });
     }
     CB.post('/api/carriles/vista', { vistos: Object.keys(ids) }).catch(function () {});

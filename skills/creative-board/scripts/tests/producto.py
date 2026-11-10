@@ -23,7 +23,7 @@ contexto: %(contexto)s
 - **Activado:** sí
 - **Origen:** `%(origen)s`
 - **Levantar la app:** `python3 -m http.server {puerto} --bind 127.0.0.1`
-- **Listar rutas:** `printf '/\\n/reservar/\\n'`
+- **Listar rutas:** `cat rutas.txt`
 %(extra)s
 ## Estrategia
 
@@ -84,6 +84,10 @@ class Producto:
         self.panel = self.raiz / "agenda-panel"
         for r in (self.ctx, self.web, self.panel):
             repo_git(r)
+        for r in (self.web, self.panel):
+            (r / "rutas.txt").write_text("/\n/reservar/\n", encoding="utf-8")
+            git(r, "add", "-A")
+            git(r, "commit", "-q", "-m", "rutas")
         self.hogar = self.ctx / "p60" / "creative-board"
         for d in ("pantallas", "comentarios", "rondas", ".local"):
             (self.hogar / d).mkdir(parents=True)

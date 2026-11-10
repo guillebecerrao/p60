@@ -252,7 +252,7 @@
       if (a.tipo === 'lienzo' || !(esAbierto(c) || esperaAlBuilder(c)) || c.vigencia.marca === 'ancla-perdida' || C.barridoPedido[c.id]) return false;
       var p = porPantalla[a.pantalla], kid = c.contexto && c.contexto.carril;
       if (!p && kid) {                                  // una pantalla que solo existe en la rama de su carril
-        var k = ((estado.carriles && estado.carriles.carriles) || []).filter(function (x) { return x.id === kid; })[0];
+        var k = ((estado.carriles && estado.carriles.carriles) || []).filter(function (x) { return x.id === kid && (!c.origen || !x.origen || x.origen === c.origen); })[0];
         p = k && (k.pantallas_detalle || []).filter(function (x) { return x.id === a.pantalla; })[0];
       }
       return !p || !!p.retirada || (a.tipo === 'conexion' && !p.conexiones.some(function (x) { return x.id === a.conexion; }));
@@ -387,7 +387,7 @@
     var intentaCopia = conPantalla && !!ficha && !!ficha.iframe;
     // Si se comentó sobre la pantalla de un carril, el comentario lleva su carril y su rama (contrato.md §5.1).
     var idCarril = ficha && ficha.carril && ficha.carril.rol !== 'integrada' ? ficha.carril.id : null;
-    var delCarril = idCarril ? ((S.estado.carriles && S.estado.carriles.carriles) || []).filter(function (k) { return k.id === idCarril; })[0] : null;
+    var delCarril = idCarril ? ((S.estado.carriles && S.estado.carriles.carriles) || []).filter(function (k) { return k.id === idCarril && (!ficha.carril.origen || k.origen === ficha.carril.origen); })[0] : null;
     var cuerpo = { texto: p.texto, camino: p.camino, ancla: p.ancla,
                    contexto: { url: url, vista: vista, con_copia: intentaCopia, carril: idCarril, rama: delCarril ? delCarril.rama : undefined } };
     return api('/api/comentarios', cuerpo).then(function (r) {
@@ -469,12 +469,34 @@
     }
   }
 
+  // Con el hogar en contexto, a quién le llega cada comentario (contrato.md §5.8): su origen.
+  function destinoDe(c) {
+    if (!S.estado.hogar || S.estado.hogar.modo !== 'contexto') return '';
+    var o = c.origen;
+    if (o === undefined) { var p = S.estado.pantallas.filter(function (x) { return x.id === c.ancla.pantalla; })[0]; o = p ? CB.origenDe(p) : null; }
+    var info = (S.estado.origenes || []).filter(function (x) { return x.id === o; })[0];
+    return ' · → ' + (info ? info.nombre : (o || 'producto (contexto)'));
+  }
+
+  // Cuántos comentarios esperan en cada destino y si alguna sesión viva lo atiende.
+  function resumenDestinos() {
+    var ds = (S.estado.destinos || []);
+    if (!ds.length) return null;
+    var caja = h('div', { clase: 'cb-destinos' });
+    ds.forEach(function (d) {
+      var info = (S.estado.origenes || []).filter(function (x) { return x.id === d.origen; })[0];
+      var quien = d.atendido_por.length ? 'atiende ' + d.atendido_por.join(', ') : (d.pendientes ? 'nadie lo atiende' : 'sin sesión');
+      caja.appendChild(h('div', { clase: 'cb-destino' + (d.pendientes && !d.atendido_por.length ? ' sin-atender' : ''), texto: (info ? info.nombre : d.origen) + ' · ' + d.pendientes + ' esperan · ' + quien }));
+    });
+    return caja;
+  }
+
   function filaComentario(c) {
     var fila = h('div', { clase: 'cb-fila-c' + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), tabindex: '0',
       onclick: function () { abrirDetalle(c.id); irAComentario(c); } },
       h('div', { clase: 'cb-l1' }, h('b', { texto: c.id }), insigniaEstado(c), h('span', { clase: 'cb-camino-ins', texto: c.camino }), insigniaVigencia(c)),
       h('div', { clase: 'cb-l2', texto: recorta(c.texto, 110) }),
-      h('div', { clase: 'cb-l3', texto: describirAncla(c.ancla) }));
+      h('div', { clase: 'cb-l3', texto: describirAncla(c.ancla) + destinoDe(c) }));
     return fila;
   }
 
@@ -493,6 +515,8 @@
     });
     sel.value = C.filtro;
     panel.appendChild(h('div', { clase: 'cb-filtro' }, sel));
+    var rd = resumenDestinos();
+    if (rd) panel.appendChild(rd);
     var lista = filtrar(todos), caja = h('div', { clase: 'cb-lista' });
     if (!lista.length) caja.appendChild(h('p', { clase: 'cb-vacio', texto: todos.length ? 'Nada con este filtro.' : 'Aún no hay comentarios. Pulsa «Comentar» y señala algo en una pantalla.' }));
     lista.forEach(function (c) { caja.appendChild(filaComentario(c)); });

@@ -98,3 +98,6 @@ textarea { resize: vertical; }
 #cb-toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 50; background: #101014; border: 1px solid var(--ok); color: var(--texto);
   padding: 8px 16px; border-radius: 999px; box-shadow: 0 6px 24px #000a; }
 #cb-toast.error { border-color: var(--error); }
+
+.cb-destinos { padding: 4px 10px; font-size: 11px; color: #9a9aa6; }
+.cb-destino.sin-atender { color: #ffb020; }

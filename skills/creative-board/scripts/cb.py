@@ -1230,12 +1230,147 @@ class Intermediario:
         self.srv.server_close()
 
 
+class Fachada:
+    """Lo que el intermediario espera de `visor`, atado a un origen: su bloqueador de analítica y su marca de uso."""
+
+    def __init__(self, visor, bloqueador, marcar=None):
+        self._visor, self.bloqueador, self._marcar = visor, bloqueador, marcar
+
+    def origen_lienzo(self):
+        return self._visor.origen_lienzo()
+
+    def marcar_uso(self):
+        if self._marcar:
+            self._marcar()
+
+
+def _puerto_disponible(p):
+    try:
+        puerto_libre(p, tope=1)
+        return True
+    except CbError:
+        return False
+
+
+class Base:
+    """La app de la rama principal de un origen: su servidor de desarrollo y su intermediario (contrato.md §8)."""
+
+    def __init__(self, visor, origen, perfil):
+        self.visor, self.origen, self.perfil = visor, origen, perfil
+        self.id = origen.id
+        self.repo = Path(origen.repo)
+        self.estado = {"estado": "apagado", "puerto": None, "intermediario": None, "pid": None, "ultimo_uso": None}
+        self.salida = collections.deque(maxlen=40)
+        self.proc = None
+        self.inter = None
+        self.gen = 0
+        self.bloqueador = Bloqueador(patrones_analitica(perfil))
+        self.fachada = Fachada(visor, self.bloqueador, self.marcar_uso)
+
+    def marcar_uso(self):
+        self.estado["ultimo_uso"] = ahora()
+
+    def ocupa(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def _cambiar(self, gen=None, **campos):
+        if gen is not None and gen != self.gen:
+            return False
+        self.estado.update(campos)
+        with contextlib.suppress(OSError, CbError):
+            self.visor._guardar_carriles()
+        self.visor.emitir("cambio", {"tipo": "carril", "id": "base" if not self.visor.en_contexto else "base:" + self.id})
+        return True
+
+    def arrancar(self):
+        self.gen += 1
+        self.salida.clear()
+        threading.Thread(target=self.levantar, args=(self.gen,), daemon=True, name="app-" + self.id).start()
+
+    def levantar(self, gen):
+        """Levanta la app de la rama principal con el comando del perfil y espera a que responda."""
+        perfil, v = self.perfil, self.visor
+        try:
+            if "{puerto}" not in (perfil["levantar"] or ""):
+                raise CbError(4, "«Levantar la app» debe contener {puerto}")
+            with v.lock_puertos:
+                self.inter = Intermediario(self.fachada, "app", None, PUERTO_INTERMEDIARIO, tuple(v.puertos_usados()))
+                if perfil.get("puerto"):
+                    puerto_app = perfil["puerto"]
+                    if not _puerto_disponible(puerto_app):
+                        raise CbError(70, "el puerto %d, fijo en el perfil, está ocupado por otra cosa" % puerto_app)
+                else:
+                    puerto_app = puerto_libre(PUERTO_APP, excluir=tuple(v.puertos_usados() | {self.inter.puerto}))
+                self.inter.destino = puerto_app
+                self._cambiar(gen, estado="levantando", puerto=puerto_app, intermediario=self.inter.puerto)
+            comando = perfil["levantar"].replace("{puerto}", str(puerto_app))
+            carpeta = self.repo / perfil["carpeta"]
+            self.proc = proc = subprocess.Popen(comando, shell=True, cwd=str(carpeta), stdin=subprocess.DEVNULL,
+                                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                                errors="replace", start_new_session=True)
+            self._cambiar(gen, pid=proc.pid)
+            threading.Thread(target=self._leer_salida, args=(proc,), daemon=True).start()
+            limite = time.time() + perfil["espera"]
+            while time.time() < limite and not v.parar_ev.is_set() and gen == self.gen:
+                if proc.poll() is not None:
+                    return self._cambiar(gen, estado="error", error=self._ultimas_lineas())
+                if responde_http(puerto_app):
+                    self._cambiar(gen, estado="vivo", error=None)
+                    return self._vigilar(gen)
+                time.sleep(0.5)
+            if not v.parar_ev.is_set() and gen == self.gen:
+                self._cambiar(gen, estado="error", error="no respondió en %d s\n%s" % (perfil["espera"], self._ultimas_lineas()))
+        except (CbError, OSError) as e:
+            self._cambiar(gen, estado="error", error=getattr(e, "mensaje", str(e)))
+
+    def _leer_salida(self, proc):
+        with contextlib.suppress(ValueError, OSError):
+            for linea in proc.stdout:
+                self.salida.append(linea.rstrip())
+
+    def _ultimas_lineas(self):
+        return "\n".join(list(self.salida)[-15:])
+
+    def _vigilar(self, gen):
+        """Mientras el visor vive, el estado de la app sigue a lo que responde el puerto: si cae pasa a `error`, y si
+        alguien la vuelve a levantar en ese puerto, vuelve a `vivo`."""
+        while not self.visor.parar_ev.wait(2.0) and gen == self.gen:
+            vivo = responde_http(self.estado["puerto"], 1.5)
+            if vivo and self.estado["estado"] == "error":
+                self._cambiar(gen, estado="vivo", error=None)
+            elif not vivo and self.estado["estado"] == "vivo":
+                self._cambiar(gen, estado="error", error="el servidor de desarrollo dejó de responder\n" + self._ultimas_lineas())
+
+    def detener(self, guardar=True):
+        """Apaga el servidor y su intermediario (cierra el visor, o el builder la apaga a mano)."""
+        self.gen += 1
+        proc, inter = self.proc, self.inter
+        self.proc = self.inter = None
+        if proc is not None:
+            detener_proceso(proc)
+            with contextlib.suppress(Exception):
+                proc.stdout.close()
+        if inter is not None:
+            inter.cerrar()
+        self.estado.update(estado="apagado", puerto=None, intermediario=None, pid=None, error=None)
+        if guardar:
+            self._cambiar()
+
+
 class Visor:
-    """Estado del visor en ejecución: lectura de archivos, eventos hacia el lienzo y servidor de la app."""
+    """Estado del visor en ejecución: lectura de archivos, eventos hacia el lienzo y servidores de cada origen."""
 
     def __init__(self, ctx, perfil):
         self.ctx, self.perfil = ctx, perfil
-        self.bloqueador = Bloqueador(patrones_analitica(perfil))
+        self.hogar = ctx.hogar
+        self.en_contexto = self.hogar.modo == "contexto"
+        if self.en_contexto:
+            self.origenes = dict(H.cargar_origenes(self.hogar))
+        else:       # modo de respaldo: un hogar con un solo origen, `app`, cuyo repo es el del perfil
+            self.origenes = {"app": H.Origen("app", "app", "app", ctx.repo, ctx.perfil, perfil, perfil.get("rama") or "main")}
+        self.bases = {o.id: Base(self, o, o.datos if self.en_contexto else perfil)
+                      for o in self.origenes.values() if o.tipo == "app" and o.estado == "listo" and o.datos}
+        self.bloqueador = next(iter(self.bases.values())).bloqueador if self.bases else Bloqueador(ANALITICA_POR_DEFECTO)
         self.puerto = None
         self.srv = None
         self.parar_ev = threading.Event()
@@ -1243,14 +1378,58 @@ class Visor:
         self.lock_sub = threading.Lock()
         self.lock_visita = threading.Lock()
         self.lock_carriles = threading.Lock()
-        self.base = {"estado": "apagado", "puerto": None, "intermediario": None, "pid": None, "ultimo_uso": None}
-        self.salida_base = collections.deque(maxlen=40)
-        self.proc_base = None
-        self.inter_base = None
-        self.inter_proto = None
-        self._commit_cache = (0.0, None)
+        self.lock_puertos = threading.RLock()
+        self.lock_posiciones = threading.Lock()
+        self.inter_protos = {}
+        self._commit_cache = {}
+        self._rama_cache = (0.0, None)
+        self._rutas_cache, self._rutas_pend = {}, set()
         self._novedades_cache = {}
         self.carriles = _CARRILES.Carriles(self) if _CARRILES else None      # pieza «Carriles» (cb_carriles.py)
+
+    # ---- alias del modo de respaldo -----------------------------------------------------------------------
+    @property
+    def base(self):
+        """Estado de la base del origen `app` (modo de respaldo), o de la primera base."""
+        b = self.bases.get("app") or next(iter(self.bases.values()), None)
+        return b.estado if b else {"estado": "sin-repo", "puerto": None, "intermediario": None, "pid": None, "ultimo_uso": None}
+
+    @property
+    def proc_base(self):
+        b = self.bases.get("app") or next(iter(self.bases.values()), None)
+        return b.proc if b else None
+
+    def marcar_uso(self):
+        for b in self.bases.values():
+            if b.id == "app":
+                b.marcar_uso()
+
+    def origenes_app(self):
+        return [o for o in self.origenes.values() if o.tipo == "app" and o.estado == "listo"]
+
+    def tope(self):
+        """Servidores de desarrollo simultáneos en todo el tablero (contrato.md §8)."""
+        if self.en_contexto:
+            d = {}
+            with contextlib.suppress(FileNotFoundError, CbError):
+                d = leer_json(self.hogar.dir / "origenes.json")
+            n = d.get("tope_servidores") if isinstance(d, dict) else None
+            if _es_entero(n) and n >= 1:
+                return n
+            return 2 + len([o for o in self.origenes.values() if o.tipo == "app"])
+        return self.perfil["tope"]
+
+    def bases_ocupadas(self):
+        return [b for b in self.bases.values() if b.ocupa()]
+
+    def puertos_usados(self):
+        usados = {self.puerto} if self.puerto else set()
+        for b in self.bases.values():
+            usados.update(p for p in (b.estado.get("puerto"), b.estado.get("intermediario")) if p)
+        usados.update(i.puerto for i in self.inter_protos.values())
+        if self.carriles:
+            usados.update(self.carriles.puertos())
+        return usados
 
     # ---- direcciones ---------------------------------------------------------------------------------
     def origen_lienzo(self):
@@ -1268,7 +1447,10 @@ class Visor:
         if self.carriles:
             self.carriles.iniciar()
         self._guardar_carriles()
-        threading.Thread(target=self._levantar_base, daemon=True, name="app-base").start()
+        tope = self.tope()
+        for i, b in enumerate(self.bases.values()):          # en el orden de origenes.json, hasta el tope
+            if i < tope:
+                b.arrancar()
 
     def _escribir_visor_json(self):
         escribir_json(self.ctx.local / "visor.json", {
@@ -1279,12 +1461,10 @@ class Visor:
         self.parar_ev.set()
         if self.carriles:
             self.carriles.parar()                      # los servidores de los carriles no quedan huérfanos
-        if self.proc_base is not None:
-            detener_proceso(self.proc_base)
-        for i in (self.inter_base, self.inter_proto):
-            if i is not None:
-                i.cerrar()
-        self.base.update({"estado": "apagado", "puerto": None, "intermediario": None, "pid": None})
+        for b in self.bases.values():
+            b.detener(guardar=False)
+        for i in self.inter_protos.values():
+            i.cerrar()
         with contextlib.suppress(OSError, CbError):
             self._guardar_carriles()
         with contextlib.suppress(OSError, ValueError, CbError):
@@ -1294,84 +1474,77 @@ class Visor:
         if self.srv is not None:
             threading.Thread(target=self.srv.shutdown, daemon=True).start()
 
-    # ---- servidor de desarrollo de la base --------------------------------------------------------------
-    def _cambiar_base(self, **campos):
-        self.base.update(campos)
-        with contextlib.suppress(OSError, CbError):
-            self._guardar_carriles()
-        self.emitir("cambio", {"tipo": "carril", "id": "base"})
+    # ---- bases: abrir y cerrar a mano ------------------------------------------------------------------------
+    def abrir_origen(self, oid):
+        """`POST /api/origenes/<id>/abrir`. Con el tope alcanzado se apaga un carril sin uso; las bases solo ceden
+        su lugar a otra base abierta a mano. Devuelve el estado de la base, o None si el origen no tiene servidor."""
+        b = self.bases.get(oid)
+        if b is None:
+            return None
+        if b.estado["estado"] in ("levantando", "vivo"):
+            return b.estado
+        ocupados = len(self.bases_ocupadas()) + (self.carriles.ocupados() if self.carriles else 0)
+        if ocupados >= self.tope():
+            liberado = self.carriles.liberar() if self.carriles else False
+            if not liberado:
+                otras = sorted((x for x in self.bases_ocupadas() if x is not b), key=lambda x: x.estado.get("ultimo_uso") or "")
+                if otras:
+                    otras[0].detener()
+                else:
+                    b.estado["error"] = "tope de %d servidores alcanzado" % self.tope()
+                    return b.estado
+        b.estado["error"] = None
+        b.arrancar()
+        return b.estado
 
-    def _levantar_base(self):
-        """Levanta la app de la rama principal con el comando del perfil y espera a que responda."""
-        perfil = self.perfil
-        try:
-            if "{puerto}" not in perfil["levantar"]:
-                raise CbError(4, "«Levantar la app» debe contener {puerto}")
-            self.inter_base = Intermediario(self, "app", None, PUERTO_INTERMEDIARIO)
-            puerto_app = puerto_libre(PUERTO_APP, excluir=(self.puerto, self.inter_base.puerto))
-            self.inter_base.destino = puerto_app
-            self._cambiar_base(estado="levantando", puerto=puerto_app, intermediario=self.inter_base.puerto)
-            comando = perfil["levantar"].replace("{puerto}", str(puerto_app))
-            carpeta = self.ctx.repo / perfil["carpeta"]
-            self.proc_base = subprocess.Popen(comando, shell=True, cwd=str(carpeta), stdin=subprocess.DEVNULL,
-                                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                              errors="replace", start_new_session=True)
-            self._cambiar_base(pid=self.proc_base.pid)
-            threading.Thread(target=self._leer_salida, daemon=True).start()
-            limite = time.time() + perfil["espera"]
-            while time.time() < limite and not self.parar_ev.is_set():
-                if self.proc_base.poll() is not None:
-                    return self._cambiar_base(estado="error", error=self._ultimas_lineas())
-                if responde_http(puerto_app):
-                    self._cambiar_base(estado="vivo", error=None)
-                    return self._vigilar_base()
-                time.sleep(0.5)
-            if not self.parar_ev.is_set():
-                self._cambiar_base(estado="error", error="no respondió en %d s\n%s" % (perfil["espera"], self._ultimas_lineas()))
-        except (CbError, OSError) as e:
-            self._cambiar_base(estado="error", error=getattr(e, "mensaje", str(e)))
+    def cerrar_origen(self, oid):
+        b = self.bases.get(oid)
+        if b is None:
+            return None
+        b.detener()
+        return b.estado
 
-    def _leer_salida(self):
-        for linea in self.proc_base.stdout:
-            self.salida_base.append(linea.rstrip())
+    # ---- servidores de prototipos --------------------------------------------------------------------------------
+    def intermediario_prototipos(self, oid="app"):
+        """Un intermediario de archivos por origen, con raíz en el repo de ese origen (para `contexto`, el repo de
+        contexto en la rama del tablero)."""
+        with self.lock_puertos:
+            if oid not in self.inter_protos:
+                o = self.origenes.get(oid)
+                raiz = o.repo if o is not None and o.repo else self.ctx.repo
+                bloq = self.bases[oid].bloqueador if oid in self.bases else Bloqueador(ANALITICA_POR_DEFECTO)
+                self.inter_protos[oid] = Intermediario(Fachada(self, bloq), "estatico", raiz, PUERTO_INTERMEDIARIO,
+                                                       tuple(self.puertos_usados()))
+            return self.inter_protos[oid]
 
-    def _ultimas_lineas(self):
-        return "\n".join(list(self.salida_base)[-15:])
-
-    def _vigilar_base(self):
-        """Mientras el visor vive, el estado de la app sigue a lo que responde el puerto: si cae pasa a `error`, y si
-        alguien la vuelve a levantar en ese puerto, vuelve a `vivo`."""
-        while not self.parar_ev.wait(2.0):
-            vivo = responde_http(self.base["puerto"], 1.5)
-            if vivo and self.base["estado"] == "error":
-                self._cambiar_base(estado="vivo", error=None)
-            elif not vivo and self.base["estado"] == "vivo":
-                self._cambiar_base(estado="error", error="el servidor de desarrollo dejó de responder\n" + self._ultimas_lineas())
-
-    def marcar_uso(self):
-        self.base["ultimo_uso"] = ahora()
-
-    def intermediario_prototipos(self):
-        if self.inter_proto is None:
-            excluir = tuple(i.puerto for i in (self.inter_base,) if i) + (self.puerto,)
-            self.inter_proto = Intermediario(self, "estatico", self.ctx.repo, PUERTO_INTERMEDIARIO, excluir)
-        return self.inter_proto
+    # ---- carriles.json ---------------------------------------------------------------------------------------------
+    def carriles_estado(self, detalle=False):
+        bases = {}
+        for oid, o in self.origenes.items():
+            if oid in self.bases:
+                b = self.bases[oid]
+                srv = {k: b.estado.get(k) for k in ("estado", "puerto", "intermediario", "pid", "ultimo_uso", "error") if k in b.estado}
+                if srv.get("error") is None:
+                    srv.pop("error", None)
+                bases[oid] = {"rama": (o.datos or {}).get("rama") or "main", "commit": self.commit_de(oid), "servidor": srv}
+            elif o.tipo == "app":                                            # `sin-repo`
+                bases[oid] = {"rama": None, "commit": None, "servidor": {
+                    "estado": "sin-repo", "puerto": None, "intermediario": None, "pid": None, "ultimo_uso": None, "error": o.motivo}}
+        if self.en_contexto:
+            ip = self.inter_protos.get("contexto")
+            bases["contexto"] = {"rama": H.rama_actual(self.hogar.dir), "commit": self.commit_de("contexto"), "servidor": {
+                "estado": "vivo" if ip else "apagado", "puerto": None, "intermediario": ip.puerto if ip else None,
+                "pid": None, "ultimo_uso": None}}
+        salida = {"version": 1, "actualizado": ahora(), "bases": bases,
+                  "carriles": self.carriles.lista(detalle=detalle) if self.carriles else []}
+        if not self.en_contexto:
+            salida["base"] = bases.get("app") or next(iter(bases.values()), None)
+        return salida
 
     def _guardar_carriles(self):
-        """`.local/carriles.json` (contrato.md §8). Esta pieza solo escribe la base; los carriles los deriva la
-        pieza de carriles, que reemplaza la lista vacía."""
+        """`.local/carriles.json` (contrato.md §8): `bases` siempre y `base` solo en modo de respaldo."""
         with self.lock_carriles:
-            ruta = self.ctx.local / "carriles.json"
-            previo = {}
-            with contextlib.suppress(FileNotFoundError, CbError):
-                previo = leer_json(ruta)
-            servidor = {k: self.base.get(k) for k in ("estado", "puerto", "intermediario", "pid", "ultimo_uso")}
-            if self.base.get("error"):
-                servidor["error"] = self.base["error"]
-            escribir_json(ruta, {
-                "version": 1, "actualizado": ahora(),
-                "base": {"rama": self.perfil.get("rama") or "main", "commit": self.commit_actual(), "servidor": servidor},
-                "carriles": self.carriles.lista() if self.carriles else (previo.get("carriles", []) if isinstance(previo, dict) else [])})
+            escribir_json(self.ctx.local / "carriles.json", self.carriles_estado())
 
     # ---- eventos hacia el lienzo --------------------------------------------------------------------------
     def suscribir(self):
@@ -1395,9 +1568,10 @@ class Visor:
         """Estado en disco de los archivos que el lienzo dibuja: (tipo, id) → (mtime, tamaño)."""
         resultado = {}
         d = self.ctx.dir
-        with contextlib.suppress(OSError):
-            st = os.stat(d / "mapa.json")
-            resultado[("mapa", "mapa")] = (st.st_mtime_ns, st.st_size)
+        for tipo, nombre in (("mapa", "mapa.json"), ("origen", "origenes.json"), ("posiciones", ".local/posiciones.json")):
+            with contextlib.suppress(OSError):
+                st = os.stat(d / nombre)
+                resultado[(tipo, tipo)] = (st.st_mtime_ns, st.st_size)
         for tipo, carpeta in (("pantalla", "pantallas"), ("comentario", "comentarios"), ("ronda", "rondas")):
             with contextlib.suppress(OSError):
                 with os.scandir(d / carpeta) as it:
@@ -1406,6 +1580,10 @@ class Visor:
                             with contextlib.suppress(OSError):
                                 st = e.stat()
                                 resultado[(tipo, e.name[:-5])] = (st.st_mtime_ns, st.st_size)
+        if self.en_contexto:                      # la rama del repo de contexto cambió: otro tablero (contrato.md §12)
+            if time.time() - self._rama_cache[0] > 2:
+                self._rama_cache = (time.time(), H.rama_actual(self.hogar.dir) or "")
+            resultado[("tablero", self._rama_cache[1])] = (0, 0)
         return resultado
 
     def _vigilar(self):
@@ -1413,18 +1591,30 @@ class Visor:
         previo = self._instantanea()
         while not self.parar_ev.wait(0.5):
             actual = self._instantanea()
-            for clave in sorted(set(previo) | set(actual)):
+            for clave in sorted(set(previo) | set(actual), key=lambda k: (k[0], str(k[1]))):
                 if previo.get(clave) != actual.get(clave):
                     self.emitir("cambio", {"tipo": clave[0], "id": clave[1]})
             previo = actual
 
     # ---- lectura de estado --------------------------------------------------------------------------------
-    def commit_actual(self):
-        t, valor = self._commit_cache
+    def commit_de(self, oid):
+        """Commit de la rama principal del repo de un origen (para `contexto`, `HEAD` del repo de contexto)."""
+        t, valor = self._commit_cache.get(oid, (0.0, None))
         if time.time() - t > 2:
-            valor = commit_principal(self.ctx, self.perfil)
-            self._commit_cache = (time.time(), valor)
+            o = self.origenes.get(oid)
+            valor = None
+            if o is not None and o.repo is not None:
+                rama = None if oid == "contexto" else (o.datos or {}).get("rama")
+                for ref in ([rama] if rama else []) + ["HEAD"]:
+                    h = git("rev-parse", "--verify", "--quiet", ref + "^{commit}", cwd=o.repo)
+                    if h and COMMIT_RE.match(h):
+                        valor = h
+                        break
+            self._commit_cache[oid] = (time.time(), valor)
         return valor
+
+    def commit_actual(self):
+        return self.commit_de("contexto" if self.en_contexto else "app")
 
     def leer_visita(self):
         try:
@@ -1437,13 +1627,86 @@ class Visor:
             pass
         return {"version": 1, "ultima_visita": None, "vistas": {}}
 
+    def leer_posiciones(self):
+        """`.local/posiciones.json` (contrato.md §10). Solo el visor lo lee y lo escribe."""
+        try:
+            p = leer_json(self.ctx.local / "posiciones.json")
+            if isinstance(p, dict) and isinstance(p.get("pantallas"), dict):
+                return p
+        except (FileNotFoundError, CbError):
+            pass
+        return {"version": 1, "actualizado": None, "pantallas": {}}
+
+    def _rutas_base(self, oid):
+        """Rutas de la base de un origen, calculadas aparte (el comando del perfil puede tardar) y guardadas por commit.
+        None mientras no se sepan: el lienzo no marca nada hasta entonces."""
+        o = self.origenes.get(oid)
+        if o is None or o.estado != "listo" or not o.datos or not o.datos.get("listar_rutas"):
+            return None
+        commit = self.commit_de(oid)
+        previo = self._rutas_cache.get(oid)
+        if (previo is None or previo[0] != commit) and oid not in self._rutas_pend:
+            self._rutas_pend.add(oid)
+
+            def calcular():
+                try:
+                    rutas = listar_rutas(o.datos, o.repo / o.datos["carpeta"])
+                except CbError:
+                    rutas = None
+                self._rutas_cache[oid] = (commit, rutas)
+                self._rutas_pend.discard(oid)
+                self.emitir("cambio", {"tipo": "origen", "id": oid})
+            threading.Thread(target=calcular, daemon=True, name="rutas-" + oid).start()
+        return previo[1] if previo else None
+
+    def marcas_de_pantallas(self, pantallas):
+        """Con el hogar en contexto, dónde se dibuja cada pantalla (contrato.md §8): `sin_ruta` (la ruta no existe en
+        ningún checkout), `solo_en_carril` (existe solo en una rama en curso) y `sin_archivo` (prototipo sin archivo)."""
+        sin_ruta, solo_carril, sin_archivo = [], [], []
+        if not self.en_contexto:
+            return sin_ruta, solo_carril, sin_archivo
+        agregadas = set()
+        for k in (self.carriles.derivados if self.carriles else []):
+            agregadas.update((k["origen"], pid) for pid in k["pantallas"]["agrega"])
+        for p in pantallas:
+            if p["retirada"] is not None:
+                continue
+            oid = H.origen_de_pantalla(p, self.hogar)
+            o = self.origenes.get(oid)
+            if p["origen"]["tipo"] == "prototipo":
+                if o is not None and o.repo is not None and not (o.repo / p["origen"]["valor"]).is_file():
+                    sin_archivo.append(p["id"])
+            elif o is not None and o.tipo == "app" and o.estado == "listo":
+                rutas = self._rutas_base(oid)
+                if rutas is None or any(ruta_coincide(r, p["origen"]["valor"]) for r in rutas):
+                    continue
+                (solo_carril if (oid, p["id"]) in agregadas else sin_ruta).append(p["id"])
+        return sin_ruta, solo_carril, sin_archivo
+
+    def destinos(self, comentarios, rondas, pantallas):
+        """Cuántos comentarios esperan en cada destino y qué sesiones vivas lo atienden (interfaz.md §3)."""
+        import cb_canal
+        rs = {r["id"]: r for r in rondas if isinstance(r, dict) and "id" in r}
+        por_id = {p["id"]: p for p in pantallas}
+        cuenta = {}
+        for c in comentarios:
+            if cb_canal.es_pendiente(c, rs):
+                o = H.origen_de_comentario(c, por_id, self.hogar) or "contexto"
+                cuenta[o] = cuenta.get(o, 0) + 1
+        vivas = cb_canal.sesiones_vivas(self.ctx.dir)
+        salida = []
+        for oid in self.origenes:
+            quien = sorted(i for i, at in vivas if at is None or oid in at)
+            salida.append({"origen": oid, "pendientes": cuenta.get(oid, 0), "atendido_por": quien})
+        return salida
+
     def estado(self):
         """Todo lo que el lienzo necesita para dibujar (`GET /api/estado`)."""
         d = self.ctx.dir
         errores = []
         try:
             mapa = leer_json(d / "mapa.json")
-            for det in validar_mapa(mapa):
+            for det in validar_mapa(mapa, self.en_contexto):
                 errores.append({"donde": "mapa.json", "detalle": det})
             if errores:
                 mapa = None
@@ -1453,11 +1716,12 @@ class Visor:
         except CbError as e:
             mapa = None
             errores.append({"donde": "mapa.json", "detalle": e.mensaje})
+        ids_origen = set(self.origenes) if self.en_contexto else None
         crudas, e1 = leer_carpeta(d / "pantallas")
         errores += e1
         pantallas = []
         for pid, p in crudas.items():
-            det = validar_pantalla(p, pid, mapa["tamanos"] if mapa else None)
+            det = validar_pantalla(p, pid, mapa["tamanos"] if mapa else None, ids_origen)
             if det:
                 errores += [{"donde": "pantallas/%s.json" % pid, "detalle": x} for x in det]
             else:
@@ -1468,39 +1732,65 @@ class Visor:
         visita = self.leer_visita()
         commit = self.commit_actual()
         with self.lock_carriles:
-            carriles = {"version": 1, "actualizado": ahora(),
-                        "base": {"rama": self.perfil.get("rama") or "main", "commit": commit,
-                                 "servidor": {k: self.base.get(k) for k in ("estado", "puerto", "intermediario", "pid", "ultimo_uso", "error") if k in self.base}},
-                        "carriles": self.carriles.lista(detalle=True) if self.carriles else []}
+            carriles = self.carriles_estado(detalle=True)
         prototipos = None
-        if any(p["origen"]["tipo"] == "prototipo" and p["retirada"] is None for p in pantallas):
-            prototipos = {"intermediario": self.intermediario_prototipos().puerto}
+        con_proto = {H.origen_de_pantalla(p, self.hogar) for p in pantallas
+                     if p["origen"]["tipo"] == "prototipo" and p["retirada"] is None}
+        for oid in con_proto:
+            if oid in self.origenes:
+                self.intermediario_prototipos(oid)
+        if not self.en_contexto and "app" in con_proto:
+            prototipos = {"intermediario": self.intermediario_prototipos("app").puerto}
         pf = self.perfil
-        return {
+        sin_ruta, solo_carril, sin_archivo = self.marcas_de_pantallas(pantallas)
+        datos = {
+            "sin_ruta": sin_ruta, "solo_en_carril": solo_carril, "sin_archivo": sin_archivo,
             "mapa": mapa, "pantallas": pantallas, "comentarios": list(comentarios.values()),
             "rondas": list(rondas.values()), "carriles": carriles, "visita": visita, "commit": commit,
             "perfil": {"activado": pf["activado"], "levantar": pf["levantar"], "carpeta": pf["carpeta"],
-                       "listar_rutas": pf["listar_rutas"], "espera": pf["espera"], "tope": pf["tope"],
+                       "listar_rutas": pf["listar_rutas"], "espera": pf["espera"], "tope": self.tope(),
                        "analitica": pf["analitica"]},
+            "posiciones": self.leer_posiciones(),
             # Añadidos de esta pieza (los campos desconocidos se ignoran, contrato.md §1):
             "prototipos": prototipos, "errores": errores,
-            "novedades": {"cambiadas": self._pantallas_cambiadas(pantallas, visita, commit)},
+            "novedades": {"cambiadas": self._pantallas_cambiadas(pantallas, visita)},
+            "hogar": {"modo": self.hogar.modo, "ruta": str(self.hogar.dir)},
+            "tablero": H.estado_tablero(self.hogar) if self.en_contexto else None,
+            "origenes": [{"id": o.id, "nombre": o.nombre, "tipo": o.tipo, "estado": o.estado, "motivo": o.motivo,
+                          "rama": (H.rama_actual(o.repo) if o.id == "contexto" and o.repo else (o.datos or {}).get("rama") or o.rama),
+                          "commit": self.commit_de(o.id),
+                          "intermediario": (self.inter_protos[o.id].puerto if o.id in self.inter_protos else None)}
+                         for o in self.origenes.values()],
+            "perfiles": {o.id: {k: o.datos[k] for k in ("levantar", "carpeta", "listar_rutas", "espera", "puerto", "analitica")}
+                         for o in self.origenes.values() if o.datos},
+            "destinos": self.destinos(list(comentarios.values()), list(rondas.values()), pantallas) if self.en_contexto else [],
         }
+        return datos
 
-    def _pantallas_cambiadas(self, pantallas, visita, commit):
-        """Pantallas cuyos `archivos` cambiaron entre la última visita y hoy (contrato.md §10)."""
-        previo = (visita.get("ultima_visita") or {}).get("commit")
-        if not previo or not commit or previo == commit:
-            return []
-        if self._novedades_cache.get("clave") != (previo, commit):
-            salida = git("diff", "--name-only", previo, commit, cwd=self.ctx.repo)
-            self._novedades_cache = {"clave": (previo, commit), "archivos": (salida or "").splitlines()}
-        archivos = self._novedades_cache["archivos"]
+    def _pantallas_cambiadas(self, pantallas, visita):
+        """Pantallas cuyos `archivos` cambiaron entre la última visita y hoy, en el repo de su origen (contrato.md §10)."""
+        ult = visita.get("ultima_visita") or {}
+        previos = dict(ult.get("commits") or {})
+        if not self.en_contexto and ult.get("commit"):
+            previos.setdefault("app", ult["commit"])
         cambiadas = []
-        for p in pantallas:
-            regs = [glob_a_regex(g) for g in (p.get("archivos") or [])]
-            if any(r.match(a) for r in regs for a in archivos):
-                cambiadas.append(p["id"])
+        for oid, previo in previos.items():
+            o = self.origenes.get(oid)
+            actual = self.commit_de(oid)
+            if o is None or o.repo is None or not previo or not actual or previo == actual:
+                continue
+            clave = (oid, previo, actual)
+            if self._novedades_cache.get("clave:" + oid) != clave:
+                salida = git("diff", "--name-only", previo, actual, cwd=o.repo)
+                self._novedades_cache["clave:" + oid] = clave
+                self._novedades_cache["archivos:" + oid] = (salida or "").splitlines()
+            archivos = self._novedades_cache["archivos:" + oid]
+            for p in pantallas:
+                if H.origen_de_pantalla(p, self.hogar) != oid:
+                    continue
+                regs = [glob_a_regex(g) for g in (p.get("archivos") or [])]
+                if any(r.match(a) for r in regs for a in archivos):
+                    cambiadas.append(p["id"])
         return cambiadas
 
     def actualizar_visita(self, cuerpo):
@@ -1524,6 +1814,8 @@ class Visor:
                 v["lienzo"] = {"x": lienzo["x"], "y": lienzo["y"], "zoom": lienzo["zoom"]}
             if cuerpo.get("cierre") is True:
                 v["ultima_visita"] = {"fecha": ahora(), "commit": self.commit_actual()}
+                if self.en_contexto:
+                    v["ultima_visita"]["commits"] = {oid: self.commit_de(oid) for oid in self.origenes if self.commit_de(oid)}
             escribir_json(self.ctx.local / "visita.json", v)
         return v
 
@@ -1568,10 +1860,23 @@ def _ruta_visita(h, m):
         h.json(400, {"error": str(e)})
 
 
+def _ruta_origen(accion):
+    def f(h, m):
+        v = h.visor
+        oid = urllib.parse.unquote(m.group(1))
+        res = v.abrir_origen(oid) if accion == "abrir" else v.cerrar_origen(oid)
+        if res is None:
+            return h.json(404, {"error": "ese origen no tiene servidor de desarrollo"})
+        h.json(200, {k: res.get(k) for k in ("estado", "puerto", "intermediario", "pid", "ultimo_uso", "error")})
+    return f
+
+
 RUTAS_GET = [(re.compile(r"^/api/ping$"), _ruta_ping),
              (re.compile(r"^/api/estado$"), _ruta_estado),
              (re.compile(r"^/api/eventos$"), _ruta_eventos)]
-RUTAS_POST = [(re.compile(r"^/api/visita$"), _ruta_visita)]
+RUTAS_POST = [(re.compile(r"^/api/visita$"), _ruta_visita),
+              (re.compile(r"^/api/origenes/([^/]+)/abrir$"), _ruta_origen("abrir")),
+              (re.compile(r"^/api/origenes/([^/]+)/cerrar$"), _ruta_origen("cerrar"))]
 try:                                    # pieza «Comentarios» (interfaz.md §5): agrega sus rutas a estas tablas
     import cb_comentarios
     cb_comentarios.registrar(RUTAS_GET, RUTAS_POST)
@@ -1807,7 +2112,8 @@ def cmd_cerrar(args, ctx, perfil):
     # Servidores de desarrollo que pudieron quedar si el visor cayó sin limpiar.
     with contextlib.suppress(FileNotFoundError, CbError):
         c = leer_json(ctx.local / "carriles.json")
-        servidores = [c.get("base", {}).get("servidor", {})] + [x.get("servidor", {}) for x in c.get("carriles", [])]
+        servidores = [b.get("servidor", {}) for b in (c.get("bases") or {"app": c.get("base") or {}}).values()] \
+            + [x.get("servidor", {}) for x in c.get("carriles", [])]
         for s in servidores:
             if pid_vivo(s.get("pid")) and s.get("puerto") and proceso_coincide(s["pid"], str(s["puerto"])):
                 matar_grupo(s["pid"])

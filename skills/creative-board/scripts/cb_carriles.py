@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import collections
 import contextlib
+import types
 import json
 import os
 import re
@@ -220,7 +221,7 @@ def slug_ruta(ruta):
     return (s or "inicio")[:60].strip("-") or "inicio"
 
 
-def _sintetica(ruta, item, tamanos):
+def _sintetica(ruta, item, tamanos, origen=None):
     """Pantalla de una ruta nueva en una rama sin `pantallas/`: estado normal, tamaño escritorio (contrato.md §8)."""
     tam = "escritorio" if not tamanos or "escritorio" in tamanos else sorted(tamanos)[0]
     con_param = "[" in ruta
@@ -228,12 +229,16 @@ def _sintetica(ruta, item, tamanos):
     if con_param:
         estado["nota"] = "Ruta con parámetros: no hay un valor real con el que cargarla."
     return {"version": 1, "id": slug_ruta(ruta), "nombre": ruta, "flujo": None,
-            "origen": {"tipo": "ruta", "valor": ruta}, "estado": estado, "tamanos": [tam], "item": item,
+            "origen": dict({"tipo": "ruta", "valor": ruta}, **({"de": origen} if origen else {})), "estado": estado, "tamanos": [tam], "item": item,
             "conexiones": [], "retirada": None}
 
 
-def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, rutas_base=None, item=None):
+def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, rutas_base=None, item=None,
+                       origen=None, hogar=None):
     """Qué pantallas agrega o cambia la rama del worktree frente a la base (contrato.md §8).
+
+    Con el hogar en contexto (`hogar` dado) siempre se comparan rutas —la carpeta `pantallas/` de un worktree es una
+    copia vieja del hogar— y solo cuentan las pantallas de `origen` (contrato.md §8).
 
     Devuelve {agrega: [id], cambia: [id], origen_pantallas: 'mapa'|'rutas', detalle: [pantalla], aviso: str|None}.
     `detalle` trae la definición de cada pantalla tal como la ve la rama, para que el lienzo la dibuje.
@@ -245,11 +250,15 @@ def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, r
     prefijo = rel.as_posix() + "/"
     del_codigo = [p for p, e in cambios.items() if not p.startswith(prefijo) and e != "D"]
     base_p, _ = c.leer_carpeta(Path(dir_cb) / "pantallas")
+    en_ctx = hogar is not None and hogar.modo == "contexto"
+    if en_ctx:
+        base_p = {pid: p for pid, p in base_p.items() if not c.validar_pantalla(p, pid)
+                  and c.H.origen_de_pantalla(p, hogar) == origen}
     aviso = None
     agrega, cambia, detalle = [], [], {}
 
-    if (wt / rel / "pantallas").is_dir():
-        origen = "mapa"
+    if not en_ctx and (wt / rel / "pantallas").is_dir():
+        origen_pant = "mapa"
         crudas, _ = c.leer_carpeta(wt / rel / "pantallas")
         propias = {pid: p for pid, p in crudas.items() if not c.validar_pantalla(p, pid, tamanos)}
         if len(propias) < len(crudas):
@@ -269,7 +278,7 @@ def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, r
                 cambia.append(pid)
                 detalle[pid] = p
     else:
-        origen = "rutas"
+        origen_pant = "rutas"
         try:
             rutas_rama = c.listar_rutas(perfil, wt / perfil["carpeta"])
             if rutas_base is None:
@@ -278,7 +287,17 @@ def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, r
             for r in rutas_rama:
                 if any(c.ruta_coincide(b, r) for b in rutas_base):
                     continue
-                p = _sintetica(r, item, tamanos)
+                declarada = next((q for q in base_p.values() if q["origen"]["tipo"] == "ruta" and q["retirada"] is None
+                                  and c.ruta_coincide(q["origen"]["valor"], r)), None) if en_ctx else None
+                if declarada is not None:           # la pantalla del hogar que declara esa ruta, y no una provisoria
+                    for q in base_p.values():
+                        if q["origen"]["tipo"] == "ruta" and q["retirada"] is None and c.ruta_coincide(q["origen"]["valor"], r) \
+                                and q["id"] not in vistas:
+                            vistas.add(q["id"])
+                            agrega.append(q["id"])
+                            detalle[q["id"]] = q
+                    continue
+                p = _sintetica(r, item, tamanos, origen if en_ctx else None)
                 if p["id"] not in vistas and p["id"] not in base_p:
                     vistas.add(p["id"])
                     agrega.append(p["id"])
@@ -290,7 +309,8 @@ def calcular_pantallas(repo, dir_cb, worktree, base_ref, perfil, tamanos=None, r
             if not p.get("retirada") and any(r.match(f) for r in regs for f in del_codigo):
                 cambia.append(pid)
                 detalle[pid] = p
-    return {"agrega": sorted(agrega), "cambia": sorted(set(cambia)), "origen_pantallas": origen,
+    cambia = [pid for pid in cambia if pid not in agrega]
+    return {"agrega": sorted(agrega), "cambia": sorted(set(cambia)), "origen_pantallas": origen_pant,
             "detalle": [detalle[k] for k in sorted(detalle)], "aviso": aviso}
 
 
@@ -315,9 +335,9 @@ class _VisorCarril:
     """Lo que el intermediario espera de `visor`, atado a un carril: cada petición que pasa marca el uso de ESE
     carril. Así `cb.py` sirve más de un origen sin cambiar su intermediario."""
 
-    def __init__(self, visor, carriles, worktree):
+    def __init__(self, visor, carriles, worktree, bloqueador=None):
         self._visor, self._carriles, self._wt = visor, carriles, worktree
-        self.bloqueador = visor.bloqueador
+        self.bloqueador = bloqueador or visor.bloqueador
 
     def origen_lienzo(self):
         return self._visor.origen_lienzo()
@@ -345,7 +365,7 @@ class Carriles:
         self.derivados = []          # carriles derivados con sus pantallas, sin servidor
         self.servidores = {}         # worktree → servidor (estado de ejecución)
         self.cache = {}              # worktree → (huella, resultado de calcular_pantallas)
-        self.rutas_base = (None, None)
+        self.rutas_base = {}         # origen → (commit de la base, rutas de la base)
         self.parar_ev = threading.Event()
         self.hilo = None
         self._ultimo_json = None
@@ -370,7 +390,10 @@ class Carriles:
         c = cb()
         with contextlib.suppress(FileNotFoundError, c.CbError, OSError):
             previo = c.leer_json(self.visor.ctx.local / "carriles.json")
-            for car in previo.get("carriles", []) if isinstance(previo, dict) else []:
+            viejos = list(previo.get("carriles", [])) if isinstance(previo, dict) else []
+            if isinstance(previo, dict):
+                viejos += [{"servidor": b.get("servidor")} for b in (previo.get("bases") or {}).values() if isinstance(b, dict)]
+            for car in viejos:
                 s = car.get("servidor") or {}
                 if c.pid_vivo(s.get("pid")) and s.get("puerto") and c.proceso_coincide(s["pid"], str(s["puerto"])):
                     c.matar_grupo(s["pid"])
@@ -404,48 +427,76 @@ class Carriles:
                 salida.append(c)
             return salida
 
-    def _buscar(self, ident):
+    def _buscar(self, ident, origen=None):
+        """Un carril se identifica por el par origen + id (contrato.md §8); sin origen, el primero con ese id."""
         for d in self.derivados:
-            if d["id"] == ident:
+            if d["id"] == ident and (origen is None or d["origen"] == origen):
                 return d
         return None
 
+    def puertos(self):
+        with self.lock:
+            return {p for s in self.servidores.values() for p in (s["puerto"], s["intermediario"]) if p}
+
+    def ocupados(self):
+        with self.lock:
+            return sum(1 for s in self.servidores.values() if self._ocupa(s))
+
+    def liberar(self):
+        """Apaga el carril de uso más antiguo que no tenga pantallas a la vista, para hacer lugar a una base abierta
+        a mano. True si apagó alguno."""
+        with self.lock:
+            t = ahora_ts()
+            cand = [(x["uso_ts"], k) for k, x in self.servidores.items()
+                    if self._ocupa(x) and x["estado"] in ("vivo", "error") and x["vista_hasta"] < t]
+            if not cand:
+                return False
+            pend = self._soltar(self.servidores[min(cand)[1]], "apagado para abrir una base (tope de servidores)")
+        self._matar(*pend)
+        self._avisar()
+        return True
+
     # ---- derivación (con caché) ------------------------------------------------------------------------------------
     def refrescar(self, avisar=True):
-        """Rederiva los carriles y recalcula las pantallas de los que cambiaron. Apaga los servidores de worktrees
-        que ya no existen (la rama se integró). Devuelve True si algo cambió."""
+        """Rederiva los carriles de cada origen de tipo app y recalcula las pantallas de los que cambiaron. Apaga los
+        servidores de worktrees que ya no existen (la rama se integró). Devuelve True si algo cambió."""
         c, v = cb(), self.visor
-        ctx, perfil = v.ctx, v.perfil
-        base = c.commit_principal(ctx, perfil)
-        carriles = derivar_carriles(ctx.repo, ctx.perfil.parent)
+        ctx, en_ctx = v.ctx, v.en_contexto
         tamanos = None
         with contextlib.suppress(FileNotFoundError, c.CbError):
             tamanos = (c.leer_json(ctx.dir / "mapa.json") or {}).get("tamanos")
-        rel = _rel_cb(ctx.repo, ctx.dir)
         base_firma = _firma_dir(ctx.dir / "pantallas")
         nuevos = []
-        for car in carriles:
-            wt = car["worktree"]
-            st = c.git("status", "--porcelain", "-uall", cwd=wt)
-            huella = (car["commit"], base, st, base_firma, _firma_dir(Path(wt) / rel / "pantallas"), car["item"], tamanos and sorted(tamanos))
-            previo = self.cache.get(wt)
-            if previo and previo[0] == huella:
-                res = previo[1]
-            else:
-                if rel and (Path(wt) / rel / "pantallas").is_dir():
-                    rutas = None
-                else:                                           # solo hace falta (y cuesta) sin `pantallas/`
-                    if self.rutas_base[0] != base:
-                        try:
-                            self.rutas_base = (base, c.listar_rutas(perfil, ctx.repo / perfil["carpeta"]))
-                        except c.CbError:
-                            self.rutas_base = (base, None)
-                    rutas = self.rutas_base[1]
-                res = calcular_pantallas(ctx.repo, ctx.dir, wt, base, perfil, tamanos, rutas, car["item"])
-                self.cache[wt] = (huella, res)
-            nuevos.append(dict(car, pantallas={"agrega": res["agrega"], "cambia": res["cambia"]},
-                               origen_pantallas=res["origen_pantallas"], detalle=res["detalle"],
-                               aviso_pantallas=res["aviso"]))
+        for o in v.origenes_app():
+            perfil = o.datos if en_ctx else v.perfil
+            repo = o.repo
+            backlog = o.perfil_ruta.parent if o.perfil_ruta else ctx.perfil.parent
+            base = c.commit_principal(types.SimpleNamespace(repo=repo), perfil)
+            rel = _rel_cb(repo, ctx.dir)
+            for car in derivar_carriles(repo, backlog):
+                wt = car["worktree"]
+                st = c.git("status", "--porcelain", "-uall", cwd=wt)
+                huella = (car["commit"], base, st, base_firma, _firma_dir(Path(wt) / rel / "pantallas"), car["item"],
+                          tamanos and sorted(tamanos), o.id)
+                previo = self.cache.get(wt)
+                if previo and previo[0] == huella:
+                    res = previo[1]
+                else:
+                    if not en_ctx and (Path(wt) / rel / "pantallas").is_dir():
+                        rutas = None
+                    else:                                       # solo hace falta (y cuesta) sin `pantallas/`
+                        if self.rutas_base.get(o.id, (None, None))[0] != base:
+                            try:
+                                self.rutas_base[o.id] = (base, c.listar_rutas(perfil, repo / perfil["carpeta"]))
+                            except c.CbError:
+                                self.rutas_base[o.id] = (base, None)
+                        rutas = self.rutas_base[o.id][1]
+                    res = calcular_pantallas(repo, ctx.dir, wt, base, perfil, tamanos, rutas, car["item"],
+                                             origen=o.id, hogar=v.hogar if en_ctx else None)
+                    self.cache[wt] = (huella, res)
+                nuevos.append(dict(car, origen=o.id, pantallas={"agrega": res["agrega"], "cambia": res["cambia"]},
+                                   origen_pantallas=res["origen_pantallas"], detalle=res["detalle"],
+                                   aviso_pantallas=res["aviso"]))
         vistos = {n["worktree"] for n in nuevos}
         with self.lock:
             self.derivados = nuevos
@@ -471,10 +522,6 @@ class Carriles:
     @staticmethod
     def _ocupa(s):
         return s["proc"] is not None and s["proc"].poll() is None
-
-    def _base_ocupa(self):
-        p = self.visor.proc_base
-        return p is not None and p.poll() is None
 
     def _soltar(self, s, motivo):
         """Marca el servidor como apagado (con `self.lock` tomado) y devuelve lo que hay que matar después."""
@@ -510,27 +557,29 @@ class Carriles:
         t = ahora_ts()
         with self.lock:
             for d in self.derivados:
-                if d["id"] in ids:
+                if d["id"] in ids or "%s/%s" % (d["origen"], d["id"]) in ids:
                     s = self._srv(d["worktree"])
                     s["vista_hasta"] = t + VENTANA_VISTA_S
                     s["uso_ts"] = t
-        if "base" in ids:
-            self.visor.marcar_uso()
+        for oid in [i[5:] for i in ids if i.startswith("base:")] + (["app"] if "base" in ids else []):
+            b = self.visor.bases.get(oid)
+            if b is not None:
+                b.marcar_uso()
 
-    def abrir(self, ident):
+    def abrir(self, ident, origen=None):
         """Levanta el servidor del carril. Con el tope alcanzado apaga el de uso más antiguo sin pantallas a la
         vista; si todos las tienen, el carril queda apagado con un aviso. Devuelve el carril, o None si no existe."""
         victima = None
         with self.lock:
-            d = self._buscar(ident)
+            d = self._buscar(ident, origen)
             if d is None:
                 return None
             wt = d["worktree"]
             s = self._srv(wt)
             if s["estado"] in ("levantando", "vivo"):
                 return self._con_servidor(d)
-            tope = self.visor.perfil["tope"]
-            ocupados = int(self._base_ocupa()) + sum(1 for k, x in self.servidores.items() if k != wt and self._ocupa(x))
+            tope = self.visor.tope()
+            ocupados = len(self.visor.bases_ocupadas()) + sum(1 for k, x in self.servidores.items() if k != wt and self._ocupa(x))
             if ocupados >= tope:
                 t = ahora_ts()
                 candidatos = [(x["uso_ts"], k) for k, x in self.servidores.items()
@@ -558,11 +607,11 @@ class Carriles:
         return resultado
 
     def _con_servidor(self, d):
-        return next((c for c in self.lista(detalle=True) if c["id"] == d["id"]), None)
+        return next((c for c in self.lista(detalle=True) if c["id"] == d["id"] and c["origen"] == d["origen"]), None)
 
-    def cerrar(self, ident):
+    def cerrar(self, ident, origen=None):
         with self.lock:
-            d = self._buscar(ident)
+            d = self._buscar(ident, origen)
             if d is None:
                 return None
             pend = self._soltar(self._srv(d["worktree"]), None)
@@ -597,7 +646,11 @@ class Carriles:
         """Levanta el servidor de desarrollo de un worktree con el comando del perfil, en su propio puerto y con su
         propio intermediario, y espera a que responda (contrato.md §8, «Vida del servidor»)."""
         c, v = cb(), self.visor
-        perfil = v.perfil
+        with self.lock:
+            d = next((x for x in self.derivados if x["worktree"] == wt), None)
+        origen = v.origenes.get(d["origen"]) if d else None
+        perfil = origen.datos if (v.en_contexto and origen is not None) else v.perfil
+        bloqueador = v.bases[origen.id].bloqueador if origen is not None and origen.id in v.bases else v.bloqueador
         inter = None
         try:
             if "{puerto}" not in (perfil["levantar"] or ""):
@@ -605,18 +658,14 @@ class Carriles:
             carpeta = Path(wt) / perfil["carpeta"]
             if not carpeta.is_dir():
                 return self._fallar(wt, gen, "la carpeta de la app («%s») no existe en esta rama: no puede correr aislada" % perfil["carpeta"])
-            with self.lock:         # el puerto de la app se reserva dentro del candado: dos carriles que abren a la vez no lo comparten
-                usados = {v.puerto}
-                usados.update(p for p in (v.base.get("puerto"), v.base.get("intermediario")) if p)
-                for x in self.servidores.values():
-                    usados.update(p for p in (x["puerto"], x["intermediario"]) if p)
-                usados.add(v.inter_proto.puerto if v.inter_proto else 0)
+            with v.lock_puertos, self.lock:   # el puerto se reserva dentro del candado: dos servidores que abren a la vez no lo comparten
+                usados = set(v.puertos_usados())
                 puerto_app = c.puerto_libre(c.PUERTO_APP, excluir=tuple(usados))
                 st = self.servidores.get(wt)
                 if st is None or st["gen"] != gen:
                     return
                 st["puerto"] = puerto_app
-            inter = c.Intermediario(_VisorCarril(v, self, wt), "app", None, c.PUERTO_INTERMEDIARIO, tuple(usados | {puerto_app}))
+            inter = c.Intermediario(_VisorCarril(v, self, wt, bloqueador), "app", None, c.PUERTO_INTERMEDIARIO, tuple(usados | {puerto_app}))
             inter.destino = puerto_app
             if not self._cambiar(wt, gen, puerto=puerto_app, intermediario=inter.puerto, inter=inter):
                 return inter.cerrar()
@@ -701,15 +750,24 @@ class Carriles:
 # 4. Rutas HTTP del lienzo
 # ============================================================================================================
 
+def _origen_del_cuerpo(h):
+    """`{"origen": "<id>"}` en el cuerpo, o None (el primer carril con ese id: lo que vale en modo de respaldo)."""
+    try:
+        cuerpo = h.cuerpo_json()
+    except ValueError:
+        return None
+    return cuerpo.get("origen") if isinstance(cuerpo, dict) and isinstance(cuerpo.get("origen"), str) else None
+
+
 def _ruta_abrir(h, m):
     car = h.visor.carriles
-    res = car.abrir(urllib.parse.unquote(m.group(1))) if car else None
+    res = car.abrir(urllib.parse.unquote(m.group(1)), _origen_del_cuerpo(h)) if car else None
     h.json(200, res) if res else h.json(404, {"error": "no existe ese carril"})
 
 
 def _ruta_cerrar(h, m):
     car = h.visor.carriles
-    res = car.cerrar(urllib.parse.unquote(m.group(1))) if car else None
+    res = car.cerrar(urllib.parse.unquote(m.group(1)), _origen_del_cuerpo(h)) if car else None
     h.json(200, res) if res else h.json(404, {"error": "no existe ese carril"})
 
 

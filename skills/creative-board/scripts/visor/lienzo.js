@@ -143,7 +143,7 @@
     // Los casos de borde van uno al lado del otro con el mismo origen, el estado «normal» primero.
     var grupos = new Map();
     propias.forEach(function (p) {
-      var k = p.origen.tipo + ':' + p.origen.valor;
+      var k = origenDe(p) + ':' + p.origen.tipo + ':' + p.origen.valor;
       if (!grupos.has(k)) grupos.set(k, []);
       grupos.get(k).push(p);
     });
@@ -211,12 +211,13 @@
 
   function calcularLayout(estado) {
     var T = estado.mapa.tamanos;
+    var soloCarril = estado.solo_en_carril || [];
     var flujos = estado.mapa.flujos.map(function (f) { return { id: f.id, nombre: f.nombre, orden: f.orden }; });
     var ids = flujos.map(function (f) { return f.id; });
     flujos.push({ id: null, nombre: 'Sin flujo', orden: [] });
     var defs = [], todas = [];
     flujos.forEach(function (f) {
-      var ps = pantallasDelFlujo(estado.pantallas, f, ids);
+      var ps = pantallasDelFlujo(estado.pantallas.filter(function (p) { return soloCarril.indexOf(p.id) < 0; }), f, ids);
       if (!ps.length) return;
       var filas = armarFilas(ps.map(function (p) { return { p: p, clave: function (t) { return p.id + '@' + t; } }; }), T);
       defs.push({ nombre: f.nombre, n: ps.length, filas: filas });
@@ -364,15 +365,37 @@
     });
   }, { root: escenario, rootMargin: '300px' });
 
-  function servidorBase() { return S.estado.carriles.base.servidor; }
+  // ---- orígenes: cada pantalla dice de qué origen viene (contrato.md §4 y §11) -------------------------------------
+  function enContexto() { return !!(S.estado && S.estado.hogar && S.estado.hogar.modo === 'contexto'); }
+  function origenesDe() { return (S.estado && S.estado.origenes) || []; }
+  function infoOrigen(id) { return origenesDe().filter(function (o) { return o.id === id; })[0] || null; }
+  // `origen.de`, con los valores por defecto del contrato: `app` en respaldo, `contexto` para un prototipo y, para una
+  // ruta, la única app declarada.
+  function origenDe(p) {
+    if (p.origen && p.origen.de) return p.origen.de;
+    if (!enContexto()) return 'app';
+    if (p.origen.tipo === 'prototipo') return 'contexto';
+    var apps = origenesDe().filter(function (o) { return o.tipo === 'app'; });
+    return apps.length === 1 ? apps[0].id : null;
+  }
+  CB.origenDe = origenDe;
+  function basesDe() { var c = S.estado.carriles; return c.bases || { app: c.base }; }
+  var SIN_SERVIDOR = { estado: 'sin-repo', puerto: null, intermediario: null };
+  // Servidor de la base de un origen: el de su app. Nunca se mezclan dos apps en un puerto.
+  function servidorBase(origen) { var b = basesDe()[origen]; return b ? b.servidor : SIN_SERVIDOR; }
+  CB.servidorBase = servidorBase;
 
-  // Servidor de una tarjeta: el de su carril, o el de la base (la «integrada» de un carril lleva el de la base).
-  function servidorDe(ficha) { return ficha.carril ? ficha.carril.servidor : servidorBase(); }
+  // Servidor de una tarjeta: el de su carril, o el de la base de su origen (la «integrada» de un carril lleva el de la base).
+  function servidorDe(ficha) { return ficha.carril ? ficha.carril.servidor : servidorBase(origenDe(ficha.p)); }
 
   function puertoDe(ficha) {
     if (ficha.carril) { var sc = ficha.carril.servidor; return sc.estado === 'vivo' ? sc.intermediario : null; }
-    if (ficha.p.origen.tipo === 'prototipo') return S.estado.prototipos ? S.estado.prototipos.intermediario : null;
-    var s = servidorBase();
+    if (ficha.p.origen.tipo === 'prototipo') {
+      var io = infoOrigen(origenDe(ficha.p));
+      if (io && io.intermediario) return io.intermediario;
+      return S.estado.prototipos ? S.estado.prototipos.intermediario : null;
+    }
+    var s = servidorBase(origenDe(ficha.p));
     return s.estado === 'vivo' ? s.intermediario : null;
   }
 
@@ -409,6 +432,10 @@
     var p = ficha.p, s = ficha.carril && ficha.carril.rol !== 'integrada' ? ficha.carril.servidor : null;
     if (!p.estado.reproducible) return { clase: 'no-reproducible', texto: 'No reproducible', ayuda: 'No se puede llegar a este estado con los pasos admitidos: no hay pantalla viva' };
     if (s && s.estado === 'en-construccion') return { clase: 'en-construccion', texto: 'En construcción', ayuda: 'Este carril no puede correr aislado: no hay pantalla viva' };
+    var io = infoOrigen(origenDe(p));
+    if (enContexto() && io && io.estado !== 'listo') return { clase: 'sin-repo', texto: 'Sin repo', ayuda: (io.nombre || io.id) + ': ' + (io.motivo || 'el repo no está en esta máquina') + '. Corre cualquier comando de cb.py desde ese repo para registrarlo' };
+    if (enContexto() && p.origen.tipo === 'prototipo' && (S.estado.sin_archivo || []).indexOf(p.id) >= 0) return { clase: 'sin-archivo', texto: 'Prototipo sin archivo', ayuda: 'No existe ' + p.origen.valor + ' en el repo de su origen' };
+    if (enContexto() && (S.estado.sin_ruta || []).indexOf(p.id) >= 0 && !ficha.carril) return { clase: 'sin-ruta', texto: 'Sin ruta', ayuda: 'La ruta ' + p.origen.valor + ' no existe en la base ni en ningún carril de ' + (io ? io.nombre : 'su origen') };
     if (p.origen.tipo === 'prototipo') return { clase: 'prototipo', texto: 'Prototipo', ayuda: 'Archivo HTML de prototipo (' + p.origen.valor + '): todavía no es una pantalla de la app' };
     return null;
   }
@@ -416,12 +443,13 @@
   // Rótulo de la pantalla, una vez por pareja (va sobre el tamaño principal): nombre, estado y qué clase de pantalla es.
   function pintarRotulo(ficha) {
     var p = ficha.p, r = ficha.rotulo, clase = claseDePantalla(ficha);
-    ['prototipo', 'no-reproducible', 'en-construccion'].forEach(function (k) { ficha.el.classList.toggle(k, !!clase && clase.clase === k); });
+    ['prototipo', 'no-reproducible', 'en-construccion', 'sin-repo', 'sin-ruta', 'sin-archivo'].forEach(function (k) { ficha.el.classList.toggle(k, !!clase && clase.clase === k); });
     r.textContent = '';
     r.hidden = !ficha.principal;
     if (!ficha.principal) return;
     r.appendChild(h('span', { clase: 'nombre', texto: p.nombre, title: p.id }));
     if (clase) r.appendChild(h('span', { clase: 'insignia clase ' + clase.clase, texto: clase.texto, title: clase.ayuda }));
+    if (enContexto()) { var oi = infoOrigen(origenDe(p)); r.appendChild(h('span', { clase: 'insignia origen', texto: oi ? oi.nombre : (origenDe(p) || 'sin origen'), title: 'Origen de la pantalla: ' + (origenDe(p) || '—') })); }
     if (p.estado.nombre !== 'normal') r.appendChild(h('span', { clase: 'insignia estado', texto: p.estado.nombre, title: 'Estado de la pantalla' + (p.estado.nota ? ': ' + p.estado.nota : '') }));
     if (ficha.carril) r.appendChild(h('span', { clase: 'insignia carril ' + ficha.carril.rol, texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'rama ' + ficha.carril.id,
       title: ficha.carril.rol === 'integrada' ? 'Como está hoy en la rama principal' : 'Como la deja este carril' }));
@@ -463,8 +491,11 @@
   function pintarCubierta(ficha) {
     var cub = ficha.cubierta, cont = cub.firstChild, p = ficha.p;
     var titulo = null, detalle = null, error = false;
+    var vacia = sinNadaQueCargar(ficha);
     if (!p.estado.reproducible) {
       titulo = 'No reproducible'; detalle = p.estado.nota || '';
+    } else if (vacia) {
+      titulo = vacia.texto; detalle = vacia.ayuda;
     } else if (ficha.estadoCarga === 'lista') {
       cub.hidden = true; return;
     } else if (!ficha.iframe) {
@@ -486,8 +517,14 @@
     cub.hidden = false;
   }
 
+  // Pantallas que no tienen nada que cargar: origen sin repo, ruta que no existe en ningún checkout, prototipo sin archivo.
+  function sinNadaQueCargar(ficha) {
+    var c = claseDePantalla(ficha);
+    return c && (c.clase === 'sin-repo' || c.clase === 'sin-ruta' || c.clase === 'sin-archivo') ? c : null;
+  }
+
   function intentarCargar(ficha) {
-    if (ficha.iframe || !ficha.visible || !ficha.p.estado.reproducible) return pintarCubierta(ficha);
+    if (ficha.iframe || !ficha.visible || !ficha.p.estado.reproducible || sinNadaQueCargar(ficha)) return pintarCubierta(ficha);
     var url = urlDe(ficha);
     if (!url) return pintarCubierta(ficha);
     var f = h('iframe', { src: url, name: 'cb:' + ficha.key, title: ficha.p.nombre + ' (' + ficha.key + ')', 'data-clave': ficha.key });
@@ -746,12 +783,34 @@
     var mapa = estado.mapa;
     $('titulo').textContent = (mapa ? mapa.producto : 'Creative Board');
     document.title = (mapa ? mapa.producto + ' · ' : '') + 'Creative Board';
-    var s = estado.carriles.base.servidor, chip = $('chip-app');
-    var textos = { vivo: 'app: viva · :' + s.puerto, levantando: 'app: levantando…', error: 'app: con error', apagado: 'app: apagada' };
-    chip.textContent = textos[s.estado] || 'app: ' + s.estado;
-    chip.className = 'chip ' + s.estado;
-    chip.title = s.error || 'Servidor de desarrollo de la rama principal';
+    var chip = $('chip-app');
+    var contexto = !!(estado.hogar && estado.hogar.modo === 'contexto');
+    Array.prototype.slice.call(document.querySelectorAll('.chip-origen, #chip-rama')).forEach(function (n) { n.remove(); });
+    chip.hidden = contexto;
+    if (!contexto) {
+      var s = (estado.carriles.bases ? estado.carriles.bases.app : estado.carriles.base).servidor;
+      var textos = { vivo: 'app: viva · :' + s.puerto, levantando: 'app: levantando…', error: 'app: con error', apagado: 'app: apagada' };
+      chip.textContent = textos[s.estado] || 'app: ' + s.estado;
+      chip.className = 'chip ' + s.estado;
+      chip.title = s.error || 'Servidor de desarrollo de la rama principal';
+    } else {                                                  // un chip por origen, y la rama del tablero
+      var ref = $('chip-commit');
+      var rama = h('span', { clase: 'chip', id: 'chip-rama', texto: 'tablero: ' + ((estado.tablero && estado.tablero.rama) || '?') + (estado.tablero && estado.tablero.sucio ? ' · ' + estado.tablero.sucio + ' sin commitear' : ''),
+        title: 'Rama del repo de contexto: lo que se escribe en el tablero queda en ella' });
+      ref.parentNode.insertBefore(rama, ref);
+      estado.origenes.forEach(function (o) {
+        var sv = (estado.carriles.bases || {})[o.id], st = sv ? sv.servidor.estado : (o.estado === 'listo' ? 'vivo' : 'sin-repo');
+        var texto = o.tipo === 'app' ? o.nombre + ': ' + ({ vivo: 'viva · :' + (sv && sv.servidor.puerto), levantando: 'levantando…', error: 'con error', apagado: 'apagada', 'sin-repo': 'sin repo' }[st] || st) : o.nombre;
+        var c = h('span', { clase: 'chip chip-origen ' + (o.tipo === 'app' ? st : ''), texto: texto, title: (sv && sv.servidor.error) || o.motivo || o.id });
+        if (o.tipo === 'app' && (st === 'apagado' || st === 'error')) {
+          c.style.cursor = 'pointer'; c.title += ' · clic para abrir';
+          c.onclick = function () { post('/api/origenes/' + encodeURIComponent(o.id) + '/abrir', {}).then(refrescar); };
+        }
+        ref.parentNode.insertBefore(c, ref);
+      });
+    }
     $('chip-commit').textContent = estado.commit ? estado.commit.slice(0, 7) : '';
+    $('chip-commit').title = contexto ? 'Commit del repo de contexto (rama del tablero)' : 'Commit actual de la rama principal';
     $('chip-commit').hidden = !estado.commit;
     var b = $('btn-errores'), n = estado.errores.length;
     b.hidden = n === 0;
