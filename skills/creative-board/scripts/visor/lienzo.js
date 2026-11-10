@@ -1064,6 +1064,7 @@
   }
   escenario.addEventListener('wheel', function (e) {
     if (e.target.closest('#panel-errores')) return;          // el panel de errores se desplaza solo
+    if (e.target.closest('.tarjeta.activa') && !e.ctrlKey && !e.metaKey) return;  // sobre una pantalla en uso: solo ella se mueve (BL-031)
     e.preventDefault();                                      // ni zoom de página ni «atrás» con el gesto horizontal
     var r = escenario.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) return acercarConRueda(e.deltaY * (e.deltaMode === 1 ? 16 : 1), e.clientX - r.left, e.clientY - r.top);

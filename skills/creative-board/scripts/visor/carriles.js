@@ -84,9 +84,9 @@
 
   function botonDe(c) {
     var s = c.servidor.estado;
-    if (s === 'vivo' || s === 'levantando') return h('button', { texto: 'Cerrar', title: 'Apaga el servidor de este carril', onclick: function () { cerrar(c); } });
-    return h('button', { clase: 'on', texto: s === 'apagado' ? 'Abrir' : 'Reintentar',
-      title: 'Levanta el servidor de desarrollo de esta rama en su propio puerto', onclick: function () { abrir(c); } });
+    if (s === 'vivo' || s === 'levantando') return h('button', { texto: 'Apagar', title: 'Apaga el servidor de desarrollo de esta rama y libera la memoria que usaba', onclick: function () { cerrar(c); } });
+    return h('button', { clase: 'on', texto: s === 'apagado' ? 'Encender' : 'Reintentar',
+      title: 'Levanta la app de esta rama en un servidor de desarrollo en tu máquina, en su propio puerto. Consume memoria: del orden de cientos de MB, según la app. Apágalo cuando termines.', onclick: function () { abrir(c); } });
   }
 
   function chipDe(c) {

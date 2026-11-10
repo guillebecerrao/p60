@@ -200,7 +200,8 @@
   if (padre) {
     var estilo = document.createElement('style');
     estilo.setAttribute('data-cb-ui', '');
-    estilo.textContent = 'astro-dev-toolbar{display:none!important}';
+    // overscroll-behavior: al llegar al final de la pantalla, el desplazamiento no se encadena al lienzo (BL-031).
+    estilo.textContent = 'astro-dev-toolbar{display:none!important}html,body{overscroll-behavior:contain!important}';
     document.documentElement.appendChild(estilo);
     // La pinza del trackpad (rueda con Ctrl) sobre la pantalla agrandaría la página entera del tablero. Se frena aquí y
     // se le avisa al lienzo, que acerca su vista hacia ese punto. El desplazamiento normal sigue siendo de la pantalla.
