@@ -885,20 +885,21 @@
     var tj = asa && asa.closest('.tarjeta'), fm = tj && S.tarjetas.get(tj.getAttribute('data-clave'));
     var cm = fm && S.layout && S.layout.cards.filter(function (k) { return k.key === fm.key; })[0];
     if (cm && puedeMoverse(cm)) {
-      movimiento = { ficha: fm, clave: posClave(cm), x0: cm.x, y0: cm.y, px: e.clientX, py: e.clientY, movido: false };
-      try { escenario.setPointerCapture(e.pointerId); } catch (_) { /* sin puntero activo */ }
-      fm.el.classList.add('moviendo');
+      movimiento = { ficha: fm, clave: posClave(cm), x0: cm.x, y0: cm.y, px: e.clientX, py: e.clientY, movido: false, id: e.pointerId };
       return;
     }
-    arrastre = { x: e.clientX - S.vista.x, y: e.clientY - S.vista.y, id: e.pointerId };
-    escenario.setPointerCapture(e.pointerId);
-    escenario.classList.add('arrastrando');
+    arrastre = { x: e.clientX - S.vista.x, y: e.clientY - S.vista.y, px: e.clientX, py: e.clientY, movido: false, id: e.pointerId };
   });
+  // El puntero se captura recién cuando el gesto se mueve: capturarlo al presionar se lleva el clic y el doble clic
+  // (el navegador los entrega al elemento que captura), y «doble clic para usar» dejaba de funcionar con un mouse real.
+  function capturar(id) { try { escenario.setPointerCapture(id); } catch (_) { /* sin puntero activo */ } }
   var cuadro = null;
   escenario.addEventListener('pointermove', function (e) {
+    if ((movimiento || arrastre) && !e.buttons) return soltar();                   // se soltó fuera de la ventana
     if (movimiento) {
       var dx = (e.clientX - movimiento.px) / S.vista.z, dy = (e.clientY - movimiento.py) / S.vista.z;
       if (!movimiento.movido && Math.hypot(dx, dy) * S.vista.z < 4) return;       // un clic no mueve nada
+      if (!movimiento.movido) { capturar(movimiento.id); movimiento.ficha.el.classList.add('moviendo'); }
       movimiento.movido = true;
       var pp = S.estado.posiciones = S.estado.posiciones || { pantallas: {} };
       pp.pantallas[movimiento.clave] = { x: Math.round(movimiento.x0 + dx), y: Math.round(movimiento.y0 + dy) };
@@ -906,6 +907,10 @@
       return;
     }
     if (!arrastre) return;
+    if (!arrastre.movido) {
+      if (Math.hypot(e.clientX - arrastre.px, e.clientY - arrastre.py) < 3) return;
+      arrastre.movido = true; capturar(arrastre.id); escenario.classList.add('arrastrando');
+    }
     S.vista.x = e.clientX - arrastre.x; S.vista.y = e.clientY - arrastre.y;
     aplicarVista();
   });
@@ -933,18 +938,43 @@
   }
   escenario.addEventListener('pointerup', soltar);
   escenario.addEventListener('pointercancel', soltar);
+  // Moverse como en una herramienta de diseño: dos dedos (o la rueda) desplazan la vista en cualquier dirección; la pinza,
+  // que el navegador entrega como rueda con Ctrl, y Ctrl/⌘ + rueda acercan hacia el cursor. Una pantalla en modo «usar»
+  // recibe ella la rueda (es otro documento): ahí el desplazamiento es de la pantalla y no llega a este manejador.
+  function acercarConRueda(deltaY, cx, cy) {
+    var d = Math.max(-60, Math.min(60, deltaY));
+    acercarEn(Math.exp(-d * 0.01), cx, cy);
+  }
   escenario.addEventListener('wheel', function (e) {
     if (e.target.closest('#panel-errores')) return;          // el panel de errores se desplaza solo
-    e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {                           // pellizco del trackpad o Ctrl/⌘ + rueda: acercar
-      var r = escenario.getBoundingClientRect(), d = Math.max(-60, Math.min(60, e.deltaY));
-      acercarEn(Math.exp(-d * 0.01), e.clientX - r.left, e.clientY - r.top);
-    } else {                                                // rueda o dos dedos: mover
-      var k = e.deltaMode === 1 ? 16 : 1;
-      S.vista.x -= e.deltaX * k; S.vista.y -= e.deltaY * k;
-      aplicarVista();
-    }
+    e.preventDefault();                                      // ni zoom de página ni «atrás» con el gesto horizontal
+    var r = escenario.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey) return acercarConRueda(e.deltaY * (e.deltaMode === 1 ? 16 : 1), e.clientX - r.left, e.clientY - r.top);
+    var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? r.height : 1, dx = e.deltaX * k, dy = e.deltaY * k;
+    if (e.shiftKey && !dx) { dx = dy; dy = 0; }             // rueda de mouse con Mayús: de lado
+    S.vista.x -= dx; S.vista.y -= dy;
+    aplicarVista();
   }, { passive: false });
+  // Fuera del lienzo (barra, paneles) la pinza tampoco debe agrandar la página entera.
+  document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
+  // La pinza sobre una pantalla que recibe el mouse (modo «usar» o comentar) ocurre dentro de ella: su script la frena y
+  // la avisa con `cb:rueda`, para que se acerque el lienzo y no la página (interfaz.md §4).
+  alMensaje['cb:rueda'] = function (ficha, m) {
+    var dy = Number(m.dy), x = Number(m.x), y = Number(m.y);
+    if (!isFinite(dy) || !isFinite(x) || !isFinite(y) || !ficha.iframe) return;
+    var f = ficha.iframe.getBoundingClientRect(), r = escenario.getBoundingClientRect();
+    acercarConRueda(dy, f.left + x * S.vista.z - r.left, f.top + y * S.vista.z - r.top);
+  };
+  // Safari no entrega la pinza como rueda sino como gesto: mismo resultado, acercar hacia donde están los dedos.
+  var gesto = null;
+  escenario.addEventListener('gesturestart', function (e) { e.preventDefault(); gesto = S.vista.z; });
+  escenario.addEventListener('gesturechange', function (e) {
+    e.preventDefault();
+    if (gesto === null || !e.scale) return;
+    var r = escenario.getBoundingClientRect();
+    acercarEn(gesto * e.scale / S.vista.z, e.clientX - r.left, e.clientY - r.top);
+  });
+  escenario.addEventListener('gestureend', function (e) { e.preventDefault(); gesto = null; });
 
   $('btn-mas').onclick = function () { var c = centroEscenario(); acercarEn(1.25, c.x, c.y); };
   $('btn-menos').onclick = function () { var c = centroEscenario(); acercarEn(0.8, c.x, c.y); };

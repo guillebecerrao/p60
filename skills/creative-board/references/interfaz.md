@@ -414,6 +414,7 @@ hablan con `postMessage`. El script solo acepta mensajes del origen del lienzo y
 |---|---|---|---|
 | `cb:lista` | pantalla → lienzo | `url`, `titulo`, `alto` | La página terminó de cargar. |
 | `cb:preparar` | lienzo → pantalla | `pasos` | Aplica los pasos del estado (`contrato.md` §4). Responde `cb:preparada` con `{ok, paso_fallido}`. |
+| `cb:rueda` | pantalla → lienzo | `dy`, `x`, `y` | La pinza del trackpad (rueda con Ctrl) ocurrió sobre la pantalla, en el punto `x`, `y` de su ventana. La pantalla la frena, para que el navegador no agrande la página, y el lienzo acerca su vista hacia ese punto. El desplazamiento sin Ctrl no se avisa: es de la pantalla. |
 | `cb:modo` | lienzo → pantalla | `comentar` (booleano) | Entra o sale del modo comentar: la app deja de reaccionar a los clics. |
 | `cb:elegido` | pantalla → lienzo | `ancla` (elemento, con los campos de `contrato.md` §5.2) o `caja` (región) | El builder señaló algo. |
 | `cb:ubicar` | lienzo → pantalla | `anclas` | Pide reubicar anclas guardadas. |
@@ -454,6 +455,9 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
   de respaldo (`creative-board/`), el padre de `--dir` sigue siendo el repo.
 - **`ver` y la copia ausente.** `copia_absoluta` es `null` y se dice «la copia se hizo en otra máquina» solo con el hogar
   en contexto; en modo de respaldo se mantiene la ruta de siempre, con el aviso «el archivo no está».
+- **Moverse por el lienzo.** Dos dedos en el trackpad, o la rueda, desplazan la vista en cualquier dirección (Mayús + rueda,
+  de lado). La pinza y Ctrl/⌘ + rueda acercan hacia el cursor. Arrastrar con clic también mueve la vista. Sobre una
+  pantalla en modo «usar», el desplazamiento es de la pantalla; la pinza sigue acercando el lienzo (`cb:rueda`).
 - **Gesto para mover una pantalla.** Se arrastra desde su cabecera o su rótulo; arrastrar el resto del lienzo mueve la
   vista. Solo se mueven las pantallas de la base: las tarjetas de un carril se quedan en la banda de su carril.
   Con alguna pantalla acomodada, las bandas de flujo se ocultan (cada pantalla lleva su flujo en una insignia y un marco

@@ -9,6 +9,7 @@
         pantalla → lienzo   cb:lista { url, titulo, alto }      la página terminó de cargar
                             cb:preparada { ok, paso_fallido }    terminó de aplicar los pasos del estado
         lienzo → pantalla   cb:preparar { pasos }                aplica los pasos (contrato.md §4)
+        pantalla → lienzo   cb:rueda { dy, x, y }                pinza sobre la pantalla: el lienzo acerca su vista
 
    Los mensajes de comentarios (cb:modo, cb:elegido, cb:ubicar, cb:copiar) los agrega la pieza de comentarios
    en `escuchar` y con el objeto `window.__cb`. */
@@ -201,6 +202,13 @@
     estilo.setAttribute('data-cb-ui', '');
     estilo.textContent = 'astro-dev-toolbar{display:none!important}';
     document.documentElement.appendChild(estilo);
+    // La pinza del trackpad (rueda con Ctrl) sobre la pantalla agrandaría la página entera del tablero. Se frena aquí y
+    // se le avisa al lienzo, que acerca su vista hacia ese punto. El desplazamiento normal sigue siendo de la pantalla.
+    window.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      enviar({ type: 'cb:rueda', dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1), x: e.clientX, y: e.clientY });
+    }, { passive: false, capture: true });
   }
 
   function lista() {

@@ -26,7 +26,8 @@
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto);
-  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
+  font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden;
+  overscroll-behavior: none; }      /* el gesto horizontal del trackpad mueve el lienzo: no es «atrás» del navegador */
 button { font: inherit; color: inherit; cursor: pointer; }
 button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--navegacion); outline-offset: 2px; }
 code { font: 12px ui-monospace, Menlo, monospace; background: #0003; padding: 1px 5px; border-radius: 4px; }
