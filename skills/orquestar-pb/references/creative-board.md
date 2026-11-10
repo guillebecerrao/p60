@@ -49,10 +49,10 @@ todos tus comandos con `--por`. Funcionan con el visor cerrado.
 | `CB puesta-al-dia --por ID` | Al iniciar |
 | `CB esperar --por ID` | En segundo plano, mientras dura la sesión |
 | `CB pendientes [--todos]` | Red de seguridad en cada vuelta; qué espera al builder |
-| `CB ver CB-NNNN` | Para armar el encargo de un comentario |
-| `CB tomar CB-NNNN… --por ID [--agente A] [--item BL-NNN]` | Antes de entregar |
-| `CB responder CB-NNNN "texto" --rol … --por … [--estado resuelto\|ya-no-aplica] [--commit H]` | Los agentes al terminar; tú, si cierras algo |
-| `CB mover CB-NNNN borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
+| `CB ver CB-ID` | Para armar el encargo de un comentario |
+| `CB tomar CB-ID… --por ID [--agente A] [--item BL-NNN]` | Antes de entregar |
+| `CB responder CB-ID "texto" --rol … --por … [--estado resuelto\|ya-no-aplica] [--commit H]` | Los agentes al terminar; tú, si cierras algo |
+| `CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
 
 Códigos que debes manejar: `0` hecho · `3` conflicto (otro orquestador lo tomó, o la transición no corresponde) ·
 `4` no está activado o no existe · `5` se agotó el tiempo · `70` archivo ilegible: avisa y no reintentes en bucle.
@@ -111,8 +111,8 @@ reescribas y no pidas aprobación: entrégalos textuales, con su ancla.
 | El ajuste toca archivos que otro agente está cambiando (cruza con el `toca` de un ítem `en-curso`) | Al agente que tiene esos archivos |
 | Ningún agente vivo sobre esa pantalla | Al **agente de ajustes**, uno por sesión, que atiende en fila: un comentario a la vez, en el orden en que llegan |
 
-**El encargo** lleva: el texto del comentario **copiado tal cual**, su ancla (la salida de `CB ver CB-NNNN`, o la ruta
-al archivo del comentario), cómo cerrar el comentario (`CB responder CB-NNNN "qué hiciste" --rol agente --por <su
+**El encargo** lleva: el texto del comentario **copiado tal cual**, su ancla (la salida de `CB ver CB-ID`, o la ruta
+al archivo del comentario), cómo cerrar el comentario (`CB responder CB-ID "qué hiciste" --rol agente --por <su
 nombre> --estado resuelto --commit <hash>`, o `--estado ya-no-aplica` con el motivo si el comentario ya no corresponde
 a lo que hay; que no adivine) y, si cambia una pantalla, que mantenga `creative-board/pantallas/` al día. Si el
 comentario trae una copia, cita su ruta absoluta.
@@ -122,15 +122,15 @@ comentario trae una copia, cita su ruta absoluta.
 1. Si no existe el del día: `backlog.py nuevo "Ajustes de Creative Board AAAA-MM-DD" --tipo chore --via mantenimiento
    --acepta <persona responsable>`. Es una orden directa XS: llévalo a `aprobado` y a `en-curso` con el agente de
    ajustes como `--agente`. Se cierra con el día o cuando no queden ajustes abiertos.
-2. Una línea por comentario en su «Registro»: `- AAAA-MM-DD — CB-0007 → <agente>: <texto corto>`.
-3. `CB tomar CB-NNNN --por ID --agente <agente> --item BL-NNN` (puedes completar `--agente` e `--item` con un segundo
+2. Una línea por comentario en su «Registro»: `- AAAA-MM-DD — CB-k3f9-w7qz → <agente>: <texto corto>`.
+3. `CB tomar CB-ID --por ID --agente <agente> --item BL-NNN` (puedes completar `--agente` e `--item` con un segundo
    `tomar` tuyo, que no cambia el estado).
 
 **Un ajuste que resulta mayor** (toca más de una pantalla, cambia un flujo, datos o alcance, o ya no es XS) no se
 trabaja: frena al agente si ya empezó y devuélvelo a la ronda,
 
 ```
-CB mover CB-NNNN borrador --camino ronda --rol orquestador --por ID --nota "Es mayor: <por qué>"
+CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "Es mayor: <por qué>"
 ```
 
 El comentario vuelve a `borrador`, sin tomar, con la nota en el hilo. Avísalo a la persona responsable en una línea en
@@ -138,13 +138,13 @@ tu próximo reporte. Un cambio de alcance siempre pide aprobación; un ajuste no
 
 ## 6. Camino `ronda`: aquí sí ordenas
 
-Una ronda llega completa, con su `R-NNN`. Toma todos sus comentarios y clasifícalos antes de entregar:
+Una ronda llega completa, con su `R-ID`. Toma todos sus comentarios y clasifícalos antes de entregar:
 
 | Situación | Qué haces |
 |---|---|
-| Comentarios sobre un ítem `en-curso`, `en-revision` o `en-validacion` | Entrégalos **juntos** al agente de ese ítem, como un solo retrabajo: `backlog.py retrabajo <ID> "ronda R-NNN: …"` y un encargo con todos los comentarios textuales. `tomar … --item <ID>`. |
+| Comentarios sobre un ítem `en-curso`, `en-revision` o `en-validacion` | Entrégalos **juntos** al agente de ese ítem, como un solo retrabajo: `backlog.py retrabajo <ID> "ronda R-ID: …"` y un encargo con todos los comentarios textuales. `tomar … --item <ID>`. |
 | Varios comentarios describen un cambio mayor | Agrúpalos en una historia o épica nueva (`backlog.py nuevo …`, `propuesto` o `aclarando`) y **preséntala para aprobación** (`references/comunicacion.md`). Los comentarios quedan `en-trabajo` con `--item` apuntando a ella; no se entregan a ningún agente hasta que se apruebe. |
-| Una pregunta, una idea sin decisión | Regístrala como ítem `borrador` y llévala a refinamiento. Deja una nota en el comentario: `CB responder CB-NNNN "Registrado como BL-NNN, en refinamiento" --rol orquestador --por ID`. |
+| Una pregunta, una idea sin decisión | Regístrala como ítem `borrador` y llévala a refinamiento. Deja una nota en el comentario: `CB responder CB-ID "Registrado como BL-NNN, en refinamiento" --rol orquestador --por ID`. |
 
 Los comentarios sobre el lienzo o una conexión suelen ser de esta clase. Responde a la persona responsable con **una**
 presentación de la ronda (qué hiciste con cada grupo y qué espera su aprobación), no un mensaje por comentario.

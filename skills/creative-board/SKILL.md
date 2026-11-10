@@ -33,7 +33,7 @@ Lee solo la parte del procedimiento que corresponde a tu papel.
 - **Orquestas** y el perfil dice `Activado: sí`: abrir el visor, hacer el primer uso, pedir el mapa al día en cada
   encargo y correr el chequeo.
 - **Construyes o cambias una pantalla** en un producto con `creative-board/`: actualizar el mapa es parte de terminar.
-- **Recibiste un comentario** `CB-NNNN` en tu encargo: responderlo sobre lo que hay hoy.
+- **Recibiste un comentario** `CB-ID` en tu encargo: responderlo sobre lo que hay hoy.
 
 **NO** la uses para:
 - Decidir a qué agente va un comentario, agruparlo o convertirlo en ítem → `orquestar-pb`. Esta skill no lanza agentes
@@ -95,7 +95,7 @@ Formato completo y ejemplo: `references/contrato.md` §4.
 
 ### Si recibes un comentario
 
-1. **Lee el comentario completo:** `CB ver CB-NNNN`. Trae el texto textual, el ancla (selector, texto y HTML del
+1. **Lee el comentario completo:** `CB ver CB-ID`. Trae el texto textual, el ancla (selector, texto y HTML del
    elemento; archivo y línea si existen), la pantalla y cómo llegar a su estado, la rama y el commit sobre los que se
    comentó, la ruta absoluta de la copia, la marca de vigencia y el hilo.
 2. **Abre la copia** (un HTML que se abre desde el disco): es lo que la persona builder tenía delante. Si
@@ -104,12 +104,12 @@ Formato completo y ejemplo: `references/contrato.md` §4.
    orienta (`cambio`, `ancla-perdida`, `por-revisar`), pero quien confirma eres tú, en el código.
 4. **Decide, sin adivinar:**
    - Corresponde → haz el cambio, commitea y cierra:
-     `CB responder CB-NNNN "qué hiciste" --rol agente --por <tu nombre> --estado resuelto --commit <hash completo>`.
+     `CB responder CB-ID "qué hiciste" --rol agente --por <tu nombre> --estado resuelto --commit <hash completo>`.
    - Ya no corresponde (el elemento no existe, ya cambió, el pedido se refiere a otra cosa) → no toques nada:
-     `CB responder CB-NNNN "ya no aplica porque…" --rol agente --por <tu nombre> --estado ya-no-aplica`.
+     `CB responder CB-ID "ya no aplica porque…" --rol agente --por <tu nombre> --estado ya-no-aplica`.
      La persona builder lo confirma o lo reabre reformulado.
    - Es ambiguo, o admite dos lecturas → pregunta en el hilo, sin `--estado`, y avisa al orquestador:
-     `CB responder CB-NNNN "¿te refieres a A o a B?" --rol agente --por <tu nombre>`.
+     `CB responder CB-ID "¿te refieres a A o a B?" --rol agente --por <tu nombre>`.
    - Resulta mayor de lo que parecía (más de una pantalla, un flujo, datos, alcance) → detente y avisa al
      orquestador, que lo devuelve a la ronda.
 5. **Si el cambio tocó una pantalla,** actualiza su archivo (sección anterior). Si el comentario pedía eliminarla,

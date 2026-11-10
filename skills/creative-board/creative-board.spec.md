@@ -176,7 +176,7 @@ Del componente, para pasar a `active`. Las casillas marcadas se cumplen en las p
       `cb.py chequeo` valida, con su copia cuando corresponde, y la copia se abre sin servidor ni red.
 - [x] Dado un comentario por el camino `ahora`, cuando se guarda, entonces `cb.py esperar` termina con código 0 en 2
       segundos o menos y lo lista; dado un grupo de borradores, cuando se envía la ronda, entonces `esperar` los
-      entrega juntos bajo su `R-NNN`.
+      entrega juntos bajo su `R-ID`.
 - [x] Dado un comentario tomado por un orquestador, cuando otro ejecuta `tomar`, entonces recibe código 3.
 - [x] Dado un comentario `resuelto`, cuando cualquier comando de `cb.py` intenta dejarlo `verificado`, entonces se
       rechaza con código 2.
@@ -242,7 +242,7 @@ Del componente, para pasar a `active`. Las casillas marcadas se cumplen en las p
   carpeta completa, con `scripts/`, sin `__pycache__`.
 - **Señal de vida por orquestador** en vez de suponer que todo lo tomado por otra sesión está muerto: el PRD admite
   dos sesiones a la vez.
-- **Numeración correlativa `CB-NNNN`** en vez de identificadores por fecha: se citan en el backlog y en el chat. Vale
+- **Numeración correlativa `CB-ID`** en vez de identificadores por fecha: se citan en el backlog y en el chat. Vale
   porque hay un solo visor por proyecto y el alcance es local; no resiste a dos personas comentando en clones
   distintos a la vez, que el PRD deja fuera.
 - **Un solo comando, `cb.py`, con el canal en un archivo propio** (`cb_canal.py`): el visor y el canal se construyen
