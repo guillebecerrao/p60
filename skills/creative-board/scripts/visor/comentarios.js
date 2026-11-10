@@ -77,10 +77,16 @@
 
   // Tarjeta donde vive un comentario: la de su carril (la de la rama, no la «integrada») mientras esa tarjeta exista;
   // si el carril ya no la muestra (rama integrada o worktree retirado), la de la base. null si no hay ninguna.
+  // Clave de la tarjeta del carril donde se comentó: `[<origen>/]<carril>:<pantalla>@<tamano>` (carriles.js).
+  function claveCarril(c) {
+    var a = c.ancla, carril = c.contexto && c.contexto.carril;
+    return carril ? (c.origen && c.origen !== 'app' ? c.origen + '/' : '') + carril + ':' + a.pantalla + '@' + a.tamano : null;
+  }
   function claveDeComentario(c) {
     var a = c.ancla, carril = c.contexto && c.contexto.carril;
     if (!a || !a.pantalla || !a.tamano) return null;
-    if (carril && S.tarjetas.has(carril + ':' + a.pantalla + '@' + a.tamano)) return carril + ':' + a.pantalla + '@' + a.tamano;
+    var kc = claveCarril(c);
+    if (carril && S.tarjetas.has(kc)) return kc;
     var k = a.pantalla + '@' + a.tamano;
     return S.tarjetas.has(k) ? k : null;
   }
@@ -152,6 +158,23 @@
 
   // «Comentar la pantalla» en la cabecera de cada tarjeta, y el contador de sus comentarios.
   CB.alCabecera.push(function (ficha, cab) {
+    // Un comentario hecho en un carril tiene su pin solo en la tarjeta de esa rama. En la tarjeta de la base de la misma
+    // pantalla (y en su «integrada») va un indicador aparte, sin ubicar el ancla: el elemento puede no existir ahí.
+    if (!ficha.carril || ficha.carril.rol === 'integrada') {
+      var porRama = {};
+      comentarios().forEach(function (c) {
+        if (!c.contexto || !c.contexto.carril || c.ancla.pantalla !== ficha.p.id || c.ancla.tamano !== ficha.t || esCerrado(c)) return;
+        if (!S.tarjetas.has(claveCarril(c))) return;           // sin tarjeta de rama, el comentario se cuenta aquí, como siempre
+        var k = (c.origen && c.origen !== 'app' ? c.origen + '/' : '') + c.contexto.carril;
+        (porRama[k] = porRama[k] || { id: c.contexto.carril, origen: c.origen, n: 0 }).n++;
+      });
+      Object.keys(porRama).forEach(function (k) {
+        var r = porRama[k];
+        cab.appendChild(h('button', { clase: 'cb-en-rama', texto: r.n + (r.n === 1 ? ' comentario' : ' comentarios') + ' en ' + r.id,
+          title: 'Comentarios hechos en la rama ' + r.id + ': el elemento puede no existir en esta versión. Se abren en la bandeja; desde ahí vas a la tarjeta de la rama.',
+          onclick: function () { C.carrilFiltro = { id: r.id, origen: r.origen }; C.vista = 'bandeja'; C.pestana = 'comentarios'; pintarPanel(); } }));
+      });
+    }
     var n = comentarios().filter(function (c) { return esDeFicha(c, ficha) && !esCerrado(c); }).length;
     cab.appendChild(h('button', { texto: '💬' + (n ? ' ' + n : ''), title: 'Comentar esta pantalla completa',
       onclick: function () {
@@ -441,6 +464,8 @@
 
   function filtrar(lista) {
     return lista.filter(function (c) {
+      var cf = C.carrilFiltro;
+      if (cf && !(c.contexto && c.contexto.carril === cf.id && (!cf.origen || c.origen === cf.origen))) return false;
       if (C.filtro === 'abiertos') return esAbierto(c) || esperaAlBuilder(c);
       if (C.filtro === 'espera') return esperaAlBuilder(c);
       if (C.filtro === 'cerrados') return esCerrado(c);
@@ -515,6 +540,8 @@
     });
     sel.value = C.filtro;
     panel.appendChild(h('div', { clase: 'cb-filtro' }, sel));
+    if (C.carrilFiltro) panel.appendChild(h('div', { clase: 'cb-filtro-rama' }, h('span', { texto: 'Solo los de la rama ' + C.carrilFiltro.id + ' · ' }),
+      h('button', { texto: 'ver todos', onclick: function () { C.carrilFiltro = null; pintarPanel(); } })));
     var rd = resumenDestinos();
     if (rd) panel.appendChild(rd);
     var lista = filtrar(todos), caja = h('div', { clase: 'cb-lista' });

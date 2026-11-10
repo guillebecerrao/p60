@@ -3,7 +3,7 @@
    Qué hace:
    - Pide `/api/estado` y dibuja las pantallas del mapa como un lienzo que se mueve y se acerca. Cada flujo es
      una banda; cada pantalla, una pareja de tamaños bajo un rótulo; las conexiones van por corredores y nunca
-     pasan sobre una pantalla (ver «distribución» y «trazado de las conexiones»). No se guardan posiciones.
+     pasan sobre una pantalla (ver «distribución» y «trazado de las conexiones»). Las posiciones que alguien acomoda se guardan aparte (ver «orden manual»).
    - Cada pantalla (<id>@<tamano>) es un iframe con el tamaño real que dice el mapa, servido por el intermediario
      (interfaz.md §3), que carga al entrar en la vista y no se descarga al salir.
    - Dibuja las conexiones entre pantallas y se actualiza solo con `/api/eventos`.
@@ -233,7 +233,7 @@
   }
 
   // ---- orden manual (contrato.md §10) ---------------------------------------------------------------------------------
-  // Las posiciones son por persona (`.local/posiciones.json`, solo las escribe el visor). Una pantalla con entrada se
+  // Las posiciones son del equipo (`posiciones.json` del hogar, versionado; solo las escribe el visor). Una pantalla con entrada se
   // dibuja ahí; una sin entrada la ubica el lienzo: junto a su flujo si ese flujo ya tiene pantallas acomodadas, o en el
   // orden automático, debajo de todo lo acomodado. Una pantalla nueva nunca mueve una acomodada.
   var GAP_NUEVA = 260;        // entre una pantalla nueva y la que la precede en su flujo
@@ -1032,7 +1032,7 @@
     btnOrden.textContent = 'Orden' + (total ? ' · ' + total + ' acomodadas' : ' · automático');
     panelOrden.textContent = '';
     panelOrden.appendChild(h('h3', { texto: 'Orden de las pantallas' }));
-    panelOrden.appendChild(h('p', { clase: 'nota', texto: 'Arrastra una pantalla desde su cabecera. Una pantalla nueva aparece junto a su flujo sin mover las que acomodaste. Solo tú ves este orden: no se comparte ni se versiona.' }));
+    panelOrden.appendChild(h('p', { clase: 'nota', texto: 'Arrastra una pantalla desde su cabecera. Una pantalla nueva aparece junto a su flujo sin mover las que acomodaste. El orden es del equipo: queda en posiciones.json del tablero y se commitea con él.' }));
     var todas = h('button', { texto: 'Volver al orden automático: todo el tablero', onclick: function () { quitarPosiciones({ quitar_todo: true }); } });
     if (!total) todas.disabled = true;
     panelOrden.appendChild(todas);

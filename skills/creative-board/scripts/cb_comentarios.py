@@ -381,8 +381,8 @@ class Comentarios:
                 url = _texto(url, "contexto.url", 2000, vacio=True)
             vista = _vista(ctx_in.get("vista"))
         carril = ctx_in.get("carril")
-        if carril is not None and not (isinstance(carril, str) and re.match(r"^[A-Za-z0-9._-]{1,60}$", carril)):
-            raise Rechazo(400, "contexto.carril: BL-NNN o texto sin espacios")
+        if carril is not None and not (isinstance(carril, str) and re.match(r"^[A-Za-z0-9._/-]{1,60}$", carril)):
+            raise Rechazo(400, "contexto.carril: BL-NNN, o el nombre de la rama, sin espacios")
         rama = ctx_in.get("rama")
         if rama is not None and not (isinstance(rama, str) and re.match(r"^[\w./-]{1,200}$", rama)):
             raise Rechazo(400, "contexto.rama inválida")

@@ -68,7 +68,7 @@ Cada comando con `--por` renueva su señal de vida y anota qué orígenes atiend
 
 **Lo que `cb.py` nunca hace:** mover un comentario a `enviado`, `reabierto` o `verificado` (son del builder y solo
 existen en el visor); borrar archivos de `pantallas/`, `comentarios/` o `rondas/`; leer o escribir
-`.local/posiciones.json`; modificar `origenes.json`; ejecutar comandos de git que escriban; escribir en el repo de
+escribir `posiciones.json` (solo el visor; `chequeo` lo lee para validar su formato); modificar `origenes.json`; ejecutar comandos de git que escriban; escribir en el repo de
 contexto fuera de `p60/creative-board/`.
 
 ## 2. Comandos
@@ -393,7 +393,7 @@ lienzo; cualquier otra se rechaza con 403. Las respuestas son JSON.
 | `POST /api/comentarios/<id>/vigencia` | Guarda la marca que el lienzo calculó al cargar la pantalla. |
 | `POST /api/rondas` | Envía la ronda con los borradores que el builder confirmó. Responde la ronda creada. |
 | `POST /api/visita` | Actualiza `visita.json`: pantallas vistas, posición del lienzo, cierre de la visita. |
-| `POST /api/posiciones` | Guarda el orden manual (`contrato.md` §10). Recibe `{"mover": {"<id>@<tamano>": {"x", "y"}}, "quitar": ["<id>@<tamano>"], "quitar_todo": false}`, los tres opcionales; mezcla solo esas claves en `.local/posiciones.json` y responde el archivo completo. Es la única escritura de ese archivo. |
+| `POST /api/posiciones` | Guarda el orden manual (`contrato.md` §10). Recibe `{"mover": {"<id>@<tamano>": {"x", "y"}}, "quitar": ["<id>@<tamano>"], "quitar_todo": false}`, los tres opcionales; mezcla solo esas claves en `posiciones.json` del hogar (compartido y versionado; claves ordenadas, una entrada por línea) y responde el archivo completo. Es la única escritura de ese archivo; con el archivo ilegible responde 409. |
 | `POST /api/carriles/<id>/abrir` · `/cerrar` | Levanta o apaga el servidor de un carril. Con el hogar en contexto, el cuerpo lleva `{"origen": "<id>"}`, porque el `id` de un carril es único solo dentro de su origen; sin cuerpo vale `app`. |
 | `POST /api/origenes/<id>/abrir` · `/cerrar` | Levanta o apaga la base de un origen de tipo app (la que no cupo en el tope al abrir, o la que el builder quiere apagar). |
 

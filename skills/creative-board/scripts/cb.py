@@ -787,6 +787,15 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False, origenes=None):
     except CbError as e:
         anotar("formato", "mapa.json", e.mensaje)
     tamanos = mapa["tamanos"] if isinstance(mapa, dict) and isinstance(mapa.get("tamanos"), dict) else None
+    if (ctx.dir / "posiciones.json").is_file():              # solo se valida el formato: lo escribe el visor
+        try:
+            pos = leer_json(ctx.dir / "posiciones.json")
+            if not isinstance(pos, dict) or not isinstance(pos.get("pantallas"), dict) or not all(
+                    CLAVE_PANTALLA_RE.match(str(k)) and isinstance(v, dict) and _es_entero(v.get("x")) and _es_entero(v.get("y"))
+                    for k, v in pos["pantallas"].items()):
+                anotar("formato", "posiciones.json", "debe ser {version, pantallas: {<pantalla>@<tamano>: {x, y}}} con enteros")
+        except CbError as e:
+            anotar("formato", "posiciones.json", e.mensaje)
 
     pantallas, errores = leer_carpeta(carpeta_pant)
     for e in errores:
@@ -1568,7 +1577,7 @@ class Visor:
         """Estado en disco de los archivos que el lienzo dibuja: (tipo, id) → (mtime, tamaño)."""
         resultado = {}
         d = self.ctx.dir
-        for tipo, nombre in (("mapa", "mapa.json"), ("origen", "origenes.json"), ("posiciones", ".local/posiciones.json")):
+        for tipo, nombre in (("mapa", "mapa.json"), ("origen", "origenes.json"), ("posiciones", "posiciones.json")):
             with contextlib.suppress(OSError):
                 st = os.stat(d / nombre)
                 resultado[(tipo, tipo)] = (st.st_mtime_ns, st.st_size)
@@ -1627,15 +1636,20 @@ class Visor:
             pass
         return {"version": 1, "ultima_visita": None, "vistas": {}}
 
-    def leer_posiciones(self):
-        """`.local/posiciones.json` (contrato.md §10). Solo el visor lo lee y lo escribe."""
+    def leer_posiciones(self, estricto=False):
+        """`posiciones.json` del hogar (contrato.md §10): compartido y versionado, lo escribe solo el visor. Si existe
+        pero no se puede leer (marcas de conflicto de un merge), con `estricto` lanza CbError y sin él devuelve vacío."""
         try:
-            p = leer_json(self.ctx.local / "posiciones.json")
+            p = leer_json(self.ctx.dir / "posiciones.json")
             if isinstance(p, dict) and isinstance(p.get("pantallas"), dict):
                 return p
-        except (FileNotFoundError, CbError):
+            raise CbError(70, "posiciones.json: se esperaba {version, pantallas}")
+        except FileNotFoundError:
             pass
-        return {"version": 1, "actualizado": None, "pantallas": {}}
+        except CbError:
+            if estricto:
+                raise
+        return {"version": 1, "pantallas": {}}
 
     def _rutas_base(self, oid):
         """Rutas de la base de un origen, calculadas aparte (el comando del perfil puede tardar) y guardadas por commit.
@@ -1684,8 +1698,10 @@ class Visor:
         return sin_ruta, solo_carril, sin_archivo
 
     def guardar_posiciones(self, cuerpo):
-        """`POST /api/posiciones` (contrato.md §10): mezcla solo las claves que llegan en `.local/posiciones.json` y
-        devuelve el archivo completo. Es la única escritura de ese archivo: ningún comando de `cb.py` lo toca."""
+        """`POST /api/posiciones` (contrato.md §10): mezcla solo las claves que llegan en `posiciones.json` y devuelve
+        el archivo completo. Es la única escritura de ese archivo: ningún comando de `cb.py` lo toca. El archivo se
+        escribe con claves ordenadas y una entrada por línea, para que git solo marque conflicto si dos ramas movieron
+        la misma pantalla. Con el archivo ilegible (un conflicto sin resolver) no escribe: CbError."""
         if not isinstance(cuerpo, dict):
             raise ValueError("el cuerpo debe ser un objeto")
         mover, quitar, todo = cuerpo.get("mover") or {}, cuerpo.get("quitar") or [], cuerpo.get("quitar_todo") is True
@@ -1702,14 +1718,19 @@ class Visor:
         if not all(isinstance(k, str) and CLAVE_PANTALLA_RE.match(k) for k in quitar):
             raise ValueError("«quitar» debe ser una lista de <pantalla>@<tamano>")
         with self.lock_posiciones:
-            p = self.leer_posiciones()
+            p = self.leer_posiciones(estricto=True)
             if todo:
                 p["pantallas"] = {}
             for k in quitar:
                 p["pantallas"].pop(k, None)
             p["pantallas"].update(nuevos)
-            p["version"], p["actualizado"] = 1, ahora()
-            escribir_json(self.ctx.local / "posiciones.json", p)
+            p = {"version": 1, "pantallas": dict(sorted(p["pantallas"].items()))}
+            entradas = ",\n".join('    %s: {"x": %d, "y": %d}' % (json.dumps(k), v["x"], v["y"]) for k, v in p["pantallas"].items())
+            texto = '{\n  "version": 1,\n  "pantallas": {' + (("\n" + entradas + "\n  ") if entradas else "") + "}\n}\n"
+            ruta = self.ctx.dir / "posiciones.json"
+            tmp = ruta.parent / (".%s.tmp-%d" % (ruta.name, os.getpid()))
+            tmp.write_text(texto, encoding="utf-8")
+            os.replace(tmp, ruta)
         return p
 
     def destinos(self, comentarios, rondas, pantallas):
@@ -1758,6 +1779,10 @@ class Visor:
         comentarios, e2 = leer_carpeta(d / "comentarios")
         rondas, e3 = leer_carpeta(d / "rondas")
         errores += e2 + e3
+        try:
+            self.leer_posiciones(estricto=True)
+        except CbError as e:
+            errores.append({"donde": "posiciones.json", "detalle": e.mensaje})
         visita = self.leer_visita()
         commit = self.commit_actual()
         with self.lock_carriles:
@@ -1908,6 +1933,8 @@ def _ruta_posiciones(h, m):
         h.json(200, h.visor.guardar_posiciones(h.cuerpo_json()))
     except ValueError as e:
         h.json(400, {"error": str(e)})
+    except CbError as e:
+        h.json(409, {"error": "no se escribe: " + e.mensaje})
 
 
 RUTAS_POST = [(re.compile(r"^/api/visita$"), _ruta_visita),

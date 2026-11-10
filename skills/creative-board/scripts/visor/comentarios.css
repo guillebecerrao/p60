@@ -101,3 +101,6 @@ textarea { resize: vertical; }
 
 .cb-destinos { padding: 4px 10px; font-size: 11px; color: #9a9aa6; }
 .cb-destino.sin-atender { color: #ffb020; }
+
+.cb-en-rama { padding: 2px 8px; border-radius: 5px; border: 1px solid #3a4a6d; background: #1b2236; color: #c9d4ff; font-size: 11px; }
+.cb-filtro-rama { padding: 2px 10px; font-size: 11px; color: #9a9aa6; }

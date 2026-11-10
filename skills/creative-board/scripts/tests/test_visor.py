@@ -150,7 +150,7 @@ class TestEstado(Base):
 class TestPosiciones(Base):
     def test_mezcla_por_clave_quita_y_rechaza(self):
         self.abrir()
-        ruta = self.p.hogar / ".local" / "posiciones.json"
+        ruta = self.p.hogar / "posiciones.json"
         est, d = self.peticion("POST", "/api/posiciones", {"mover": {"inicio@movil": {"x": 10.4, "y": -20}}})
         self.assertEqual((est, d["pantallas"]), (200, {"inicio@movil": {"x": 10, "y": -20}}))
         est, d = self.peticion("POST", "/api/posiciones", {"mover": {"panel-inicio@movil": {"x": 1, "y": 2}}})
@@ -161,17 +161,25 @@ class TestPosiciones(Base):
         self.assertEqual(self.peticion("GET", "/api/estado")[1]["posiciones"]["pantallas"], d["pantallas"])
         est, d = self.peticion("POST", "/api/posiciones", {"quitar_todo": True})
         self.assertEqual((est, d["pantallas"]), (200, {}))
+        # El archivo es compartido y versionado: claves ordenadas, una entrada por línea, sin fechas.
+        self.peticion("POST", "/api/posiciones", {"mover": {"b@movil": {"x": 2, "y": 3}, "a@movil": {"x": 1, "y": 1}}})
+        self.assertEqual(ruta.read_text(), '{\n  "version": 1,\n  "pantallas": {\n    "a@movil": {"x": 1, "y": 1},\n    "b@movil": {"x": 2, "y": 3}\n  }\n}\n')
+        ruta.write_text("<<<<<<< HEAD\n{}\n=======\n{}\n>>>>>>> otra\n", encoding="utf-8")        # un conflicto sin resolver
+        self.assertEqual(self.peticion("POST", "/api/posiciones", {"mover": {"a@movil": {"x": 9, "y": 9}}})[0], 409)
+        self.assertIn("<<<<<<<", ruta.read_text(), "no se pisa un archivo con conflicto")
+        self.assertTrue(any(e["donde"] == "posiciones.json" for e in self.peticion("GET", "/api/estado")[1]["errores"]))
+        ruta.unlink()
         self.assertEqual(self.peticion("POST", "/api/posiciones", {"mover": {"mala clave": {"x": 1, "y": 1}}})[0], 400)
         self.assertEqual(self.peticion("POST", "/api/posiciones", {"mover": {"a@movil": {"x": "1", "y": 1}}})[0], 400)
         self.assertEqual(self.peticion("POST", "/api/posiciones", {"quitar_todo": True}, origen="http://evil.example")[0], 403)
 
     def test_ningun_comando_de_cb_toca_posiciones_json(self):
         import subprocess
-        ruta = self.p.hogar / ".local" / "posiciones.json"
-        escribir(ruta, {"version": 1, "actualizado": "2026-11-11T15:12:44Z", "pantallas": {"inicio@movil": {"x": 1, "y": 2}}})
+        ruta = self.p.hogar / "posiciones.json"
+        escribir(ruta, {"version": 1, "pantallas": {"inicio@movil": {"x": 1, "y": 2}}})
         antes = ruta.stat().st_mtime_ns
         for args in (["hogar"], ["chequeo", "--sin-rutas"], ["pendientes"], ["sincronizar", "--origen", "contexto"],
-                     ["puesta-al-dia", "--por", "ctx-t", "--ping-espera", "0"], ["esperar", "--por", "ctx-t", "--tiempo", "1"]):
+                     ["puesta-al-dia", "--por", "ctx-t", "--ping-espera", "0"], ["esperar", "--por", "ctx-t", "--tiempo", "1"], ["chequeo"]):
             subprocess.run([sys.executable, str(AQUI.parent / "cb.py"), *args], cwd=str(self.p.ctx), capture_output=True, timeout=60)
         self.assertEqual(ruta.stat().st_mtime_ns, antes)
         for f in ("cb_canal.py", "cb_comentarios.py", "cb_carriles.py", "cb_hogar.py"):

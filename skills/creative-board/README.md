@@ -65,5 +65,5 @@ El lado del orquestador (esperar envíos, tomarlos, rutearlos) está en `referen
 - **Dos caminos.** `ahora` para un ajuste acotado, que sale al guardarlo; `ronda` para lo grande, que sale junto.
 - **El mapa se mantiene al terminar.** Quien crea o cambia una pantalla actualiza su archivo; `cb.py chequeo` avisa
   de lo que falta.
-- **Tú ordenas el lienzo.** Lo que acomodas es tuyo y ningún agente lo toca.
+- **El equipo ordena el lienzo.** Lo que se acomoda queda en `posiciones.json`, versionado con el tablero, y ningún agente lo toca.
 - **Solo tú verificas.** Ningún agente puede marcar un comentario como verificado.

@@ -15,7 +15,7 @@ coordinarse entre sí. Los comandos que operan sobre estos archivos están en `r
 7. Copia de pantalla: `copias/`
 8. Carriles: `.local/carriles.json`
 9. Sección «Creative Board» de `backlog/PERFIL.md`
-10. Estado local por persona: `.local/` (visita, posiciones, visor, señal de vida, ping)
+10. Estado local por persona: `.local/` (visita, visor, señal de vida, ping) y el orden de las pantallas, `posiciones.json`, que es del equipo
 11. Orígenes: `origenes.json`
 12. Ramas del repo de contexto
 
@@ -129,6 +129,7 @@ juntar dos repos primero crea su repo de contexto.
 <hogar>/
 ├── origenes.json             qué orígenes componen el tablero (§11). Solo en un hogar en contexto
 ├── mapa.json                 cabecera del mapa: tamaños, flujos, sincronización
+├── posiciones.json           dónde está cada pantalla en el lienzo (orden manual, compartido; §10). Lo escribe solo el visor
 ├── pantallas/<id>.json       una pantalla por archivo, con su origen y sus conexiones salientes
 ├── comentarios/CB-ID.json    un comentario por archivo
 ├── rondas/R-ID.json          una ronda enviada por archivo
@@ -145,6 +146,7 @@ juntar dos repos primero crea su repo de contexto.
 |---|---|---|
 | `origenes.json` | sí | Quien conduce el tablero (ver abajo), a mano o en el primer uso. Ningún comando lo modifica. |
 | `mapa.json` | sí | Quien conduce el tablero. Los trabajadores nunca. |
+| `posiciones.json` | sí | **Solo** el servidor del visor, cuando alguien mueve una pantalla. Ningún comando lo modifica. |
 | `pantallas/` | sí | El agente que crea o cambia una pantalla, y quien conduce el tablero. |
 | `comentarios/`, `rondas/` | sí | El servidor del visor (acciones del builder) y `cb.py` (orquestadores, sesión de contexto y agentes). |
 | `copias/` | **no** | El servidor del visor. |
@@ -214,7 +216,7 @@ la reserva empieza en el sitio y termina en el panel de la sede). Las pantallas 
 aquí, se dibujan en un grupo «Sin flujo».
 
 `flujos[].orden` es el orden **compartido** y el que usa el lienzo mientras nadie mueve nada. Lo que cada persona
-acomoda a mano se guarda aparte, en `.local/posiciones.json` (§10), y nunca en este archivo.
+acomoda a mano se guarda aparte, en `posiciones.json` (§10), y nunca en este archivo.
 
 Mapa de un hogar en contexto:
 
@@ -922,6 +924,12 @@ da por vivo cuando responde a una petición HTTP; si no responde dentro de «Esp
 ya se dibujan en la base, y los comentarios hechos sobre el carril conservan `contexto.carril` como dato histórico: se
 muestran sobre la pantalla de la base.
 
+**Comentarios hechos en un carril.** El pin va solo en la tarjeta de ese carril, donde su ancla es válida. En la tarjeta de la
+base de la misma pantalla, y en la «integrada» del carril, el lienzo muestra un **indicador** aparte, «N comentarios en
+<carril>», que abre esos comentarios en la bandeja (y desde ahí se va a la tarjeta del carril). Nunca se ubica el ancla
+sobre la base: el elemento puede no existir ahí y daría un «ancla perdida» falso. El contador de comentarios de la tarjeta
+de la base no suma los del carril. Si la pantalla solo existe en la rama, no hay tarjeta de base y el indicador no aplica.
+
 Carriles de un hogar en contexto:
 
 ```json
@@ -1097,12 +1105,11 @@ Sección de un proyecto que lo descartó:
 ## 10. Estado local por persona: `.local/`
 
 Nada de esta carpeta se versiona ni se comparte, y no cambia al cambiar de rama. Si se borra, el tablero funciona
-igual: se pierden el resumen de novedades y el orden manual de las pantallas, y hay que volver a levantar el visor.
+igual: se pierde el resumen de novedades y hay que volver a levantar el visor. (El orden de las pantallas, `posiciones.json`, no está aquí: vive en el hogar y es del equipo.)
 
 | Archivo | Qué guarda | Quién lo escribe |
 |---|---|---|
 | `visita.json` | La última visita del builder y la posición del lienzo. | Servidor del visor. |
-| `posiciones.json` | Dónde acomodó la persona cada pantalla. | **Solo** el servidor del visor. |
 | `visor.json` | El visor que está corriendo, para reutilizarlo. | `cb.py abrir`. |
 | `carriles.json` | Bases, carriles y sus servidores (§8). | Servidor del visor. |
 | `origenes.json` | Dónde está en esta máquina el repo de cada origen, cuando no está donde dice el hogar (§11). | `cb.py`, solo. |
@@ -1142,34 +1149,39 @@ repo de su origen) y comentarios que pasaron a `resuelto` o `ya-no-aplica` despu
 }
 ```
 
-**`posiciones.json`** — el orden manual del lienzo. La persona arrastra una pantalla y el tablero recuerda dónde la
-dejó. Es **por persona y no se versiona.**
+**`posiciones.json`** — el orden manual del lienzo. Alguien arrastra una pantalla y el tablero recuerda dónde la dejó.
+Es **compartido por el equipo y versionado**: vive en el hogar, junto a `mapa.json` (no en `.local/`), cambia de rama
+con el tablero y se integra por merge como el resto (§12). Se describe aquí por su lugar en el lienzo.
 
 | Campo | Oblig. | Tipo | Significado |
 |---|---|---|---|
 | `version` | sí | entero | `1`. |
-| `actualizado` | sí | fecha | Última escritura. |
 | `pantallas` | sí | objeto | Pantalla (`<id>@<tamano>`) → `{x, y}`: esquina superior izquierda de su marco, en coordenadas del lienzo (píxeles CSS con zoom 1), enteros que pueden ser negativos. Puede estar vacío. |
 
 ```json
 {
   "version": 1,
-  "actualizado": "2026-11-11T15:12:44Z",
   "pantallas": {
     "inicio@escritorio": {"x": 0, "y": 0},
-    "reservar@movil": {"x": 1560, "y": 0},
-    "reservar--sala-ocupada@movil": {"x": 2010, "y": 0},
     "panel-solicitudes@escritorio": {"x": 2460, "y": 0},
-    "proto-reserva-recurrente@movil": {"x": 1560, "y": 1040}
+    "proto-reserva-recurrente@movil": {"x": 1560, "y": 1040},
+    "reservar--sala-ocupada@movil": {"x": 2010, "y": 0},
+    "reservar@movil": {"x": 1560, "y": 0}
   }
 }
 ```
 
+**Forma exacta del archivo.** El visor lo escribe con las claves ordenadas, **una entrada por línea** y sin fechas ni
+nada que cambie en cada escritura: así git solo marca conflicto si dos ramas movieron la misma pantalla (o dos
+entradas contiguas; en ese caso se conservan ambas líneas). El archivo se crea la primera vez que alguien mueve una
+pantalla; para que dos ramas no lo creen a la vez, el primer uso lo deja ya creado, con `pantallas` vacío.
+
 Reglas:
 
-1. **Solo lo escribe el servidor del visor**, cuando la persona mueve una pantalla (`POST /api/posiciones`,
-   `references/interfaz.md` §3). Ningún comando de `cb.py` lo lee ni lo escribe, `cb.py chequeo` no lo valida y
-   ningún agente lo toca: por eso la persona puede ordenar mientras los agentes trabajan.
+1. **Solo lo escribe el servidor del visor**, cuando alguien mueve una pantalla (`POST /api/posiciones`,
+   `references/interfaz.md` §3). Ningún comando de `cb.py` lo escribe y ningún agente lo toca: por eso se puede ordenar
+   mientras los agentes trabajan. `cb.py chequeo` solo valida su formato (un conflicto de merge sin resolver es un
+   `formato`). Si el archivo no se puede leer, el visor no lo sobrescribe: responde 409 y lo dice.
 2. **Pantalla con entrada = acomodada.** Se dibuja en ese lugar. Mover una pantalla acomodada solo cambia su entrada.
 3. **Pantalla sin entrada = libre.** El lienzo la ubica solo, y no guarda esa ubicación:
    - Si nadie acomodó nada, vale el orden automático: por flujo, según `flujos[].orden` de `mapa.json`.
@@ -1192,10 +1204,10 @@ Reglas:
 7. **Dos pestañas a la vez.** Cada movimiento envía solo las claves que cambió; el servidor las mezcla en el archivo
    y gana la última escritura de cada clave.
 
-Por qué por persona y sin versionar: el orden compartido ya existe y está versionado (`flujos[].orden`); lo que la
-persona acomoda es su mesa de trabajo. Versionado, cada arrastre ensuciaría el repo de contexto y sería el archivo
-que más choca entre ramas (§12). Pasarlo después a compartido es copiar el archivo al hogar; el camino inverso deja
-ruido en la historia.
+Por qué compartido: el equipo tiene una sola fuente de verdad sobre cómo se ve el tablero, y es lo más simple. El costo
+es que cada arrastre cambia un archivo del repo de contexto, que se commitea con el resto del tablero (§2.5); la forma
+del archivo (una entrada por línea, claves ordenadas) acota los conflictos. Una disposición propia de cada persona
+(«vistas personales») queda fuera de esta versión.
 
 **`visor.json`** — hay un solo visor por hogar. `cb.py abrir` lo lee: si el proceso `pid` vive y `url` responde,
 lo reutiliza; si no, lo reemplaza.
@@ -1379,9 +1391,9 @@ lienzo, para que nadie escriba en la rama equivocada sin verlo.
 
 - Una pantalla, un comentario y una ronda son un archivo cada uno. Dos ramas chocan solo si tocan el mismo.
 - Los identificadores de comentarios y rondas son al azar (§1): dos ramas o dos clones nunca crean el mismo archivo.
-- Lo que no es de la rama no se versiona: copias, posiciones, señal de vida, carriles y pings viven en `.local/` y
-  `copias/`.
-- Los únicos archivos compartidos son `mapa.json` y `origenes.json`: chicos, y solo los edita quien conduce el tablero.
+- Lo que no es de la rama no se versiona: copias, señal de vida, carriles y pings viven en `.local/` y `copias/`.
+- Los archivos compartidos son `mapa.json`, `origenes.json` y `posiciones.json`. Los dos primeros son chicos y solo los edita
+  quien conduce el tablero; el tercero lo escribe el visor, una entrada por línea.
 
 **Cuando sí chocan**, se resuelve a mano y después `cb.py chequeo` debe pasar:
 
@@ -1391,6 +1403,7 @@ lienzo, para que nadie escriba en la rama equivocada sin verlo.
 | La misma pantalla cambió en dos ramas | Es un choque real de diseño: lo decide quien conduce el tablero. |
 | `mapa.json` → `sincronizado_origenes` | Por cada origen, queda el de `fecha` más nueva; después se corre `cb.py sincronizar`. |
 | `mapa.json` → `flujos`, u `origenes.json` | A mano, por quien conduce el tablero. |
+| `posiciones.json` | Dos ramas que movieron pantallas distintas se integran solas. Si movieron la misma, git marca el conflicto en esa línea: se elige la posición que se quiere (o se conservan ambas líneas si solo eran contiguas) y se borran las marcas; el archivo debe quedar como JSON válido. Mientras tenga marcas el visor no lo escribe y `cb.py chequeo` lo informa como `formato`. |
 
 Un archivo que quedó con marcas de conflicto no es JSON válido: `cb.py chequeo` lo informa como `formato`, el lienzo
 lo lista entre los errores y no lo dibuja, y ningún comando escribe sobre él.

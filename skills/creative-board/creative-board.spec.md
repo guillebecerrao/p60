@@ -47,7 +47,7 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
   Board»; los ítems de cada `backlog/` (para asociar pantallas, carriles y comentarios); lo que la persona builder
   hace en el visor.
 - **Output:** el hogar del tablero: orígenes, mapa, pantallas, comentarios y rondas versionados; copias de pantalla
-  y estado local (visita, posiciones, señal de vida, pings, carriles) sin versionar. Un servidor local mientras el
+  y estado local (visita, señal de vida, pings, carriles) sin versionar; las posiciones de las pantallas van en el hogar, versionadas. Un servidor local mientras el
   visor está abierto. Nada fuera del hogar, salvo la sección del perfil de cada repo de código.
 - **Piezas:**
 
@@ -84,8 +84,9 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
   12. **Ramas en el repo de contexto.** Con el hogar en contexto, los cambios al tablero de cada persona viven en su
       rama de ese repo y se integran por merge; los identificadores de comentarios y rondas son al azar para que dos
       ramas o dos clones no choquen (`contrato.md` §1 y §12).
-  13. **Orden manual por persona.** La persona acomoda las pantallas; las posiciones las escribe solo el visor, en el
-      estado local, y una pantalla nueva aparece junto a su flujo sin mover las acomodadas (`contrato.md` §10).
+  13. **Orden manual compartido.** Cualquiera acomoda las pantallas; las posiciones las escribe solo el visor, en
+      `posiciones.json` del hogar (versionado, una entrada por línea), y una pantalla nueva aparece junto a su flujo sin
+      mover las acomodadas (`contrato.md` §10).
   14. **Ping antes de dar a otra sesión por caída** (`contrato.md` §10).
 
 - **Lo que la skill le pide a cada lector** (`SKILL.md`, una sección del procedimiento por papel):
@@ -121,7 +122,7 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
     destino que no atiende.
   - **El orquestador es el único canal hacia los agentes de un repo de código.** Creative Board no lanza agentes ni
     escribe en `backlog/`. Lo que va a contexto lo atiende una sesión de contexto, con el mismo canal.
-  - **Las posiciones las escribe solo el visor.** Ningún comando de `cb.py` lee ni escribe `.local/posiciones.json`.
+  - **Las posiciones las escribe solo el visor.** Ningún comando de `cb.py` escribe `posiciones.json`; `chequeo` solo valida su formato.
   - **Compatibilidad.** Todo archivo válido en la versión 0.2 sigue siéndolo; un hogar sin `origenes.json` se
     comporta como en 0.2.
   - **Sin dependencias:** Python 3.9+ de la biblioteca estándar y JavaScript sin paso de compilación. Sin paquetes,
@@ -148,7 +149,7 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
 | El repo de un origen está en otra carpeta que la que dice `origenes.json` | El primer comando de `cb.py` que corre desde ese repo anota la ruta real en el estado local. |
 | Una pantalla o un comentario nombra un origen no declarado | Error de `formato` en el chequeo; el lienzo no la dibuja y la lista entre los errores. |
 | Dos apps tienen una pantalla con el mismo nombre natural | El `id` es único en el tablero: se antepone el origen (`panel-inicio`). |
-| Pantalla declarada cuya ruta existe solo en un carril | Se dibuja en ese carril, no en la base, y se puede comentar ahí; el pin se ve solo en la tarjeta de ese carril. No es un hallazgo del chequeo. |
+| Pantalla declarada cuya ruta existe solo en un carril | Se dibuja en ese carril, no en la base, y se puede comentar ahí; el pin se ve solo en la tarjeta de ese carril. No es un hallazgo del chequeo. Para una pantalla que sí existe en la base, el comentario hecho en un carril muestra su pin solo en la tarjeta del carril; en la de la base (y en la «integrada») va un indicador aparte, «N comentarios en <carril>», que abre esos comentarios en la bandeja. |
 | Pantalla declarada cuya ruta no existe en ningún checkout de su origen | Tarjeta «sin ruta»; el chequeo la informa como `pantalla-sin-ruta`. |
 | La rama del repo de contexto y la de un repo de código no se corresponden | El tablero no lo supone nunca: cada pantalla se dibuja donde su ruta existe. La cabecera muestra la rama del tablero y la de cada origen. |
 | Una sesión intenta tomar un comentario de otro destino | Código 3, con el nombre del destino. |
@@ -156,7 +157,7 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
 | Comentario sobre un prototipo cuyo PRD ya está congelado (`activas/`) | La sesión de contexto responde en el hilo con lo que implica y lo deja `en-trabajo` hasta que la persona responsable decida. |
 | Comentario escrito sobre el prototipo que en realidad es de la app | Quien lo tomó lo dice en el hilo y lo devuelve a la ronda; el builder lo reescribe sobre la pantalla correcta. `origen` no se edita. |
 | Una ronda trae comentarios para varios destinos | Cada sesión recibe la ronda con los suyos. |
-| Se cambia la rama del repo de contexto con el visor abierto | El visor recarga todo y lo dice. Las posiciones y las copias de pantallas que no están en esa rama se ignoran y se conservan. |
+| Se cambia la rama del repo de contexto con el visor abierto | El visor recarga todo y lo dice. Las copias de pantallas que no están en esa rama se ignoran y se conservan; las posiciones cambian con la rama, porque son parte del tablero. |
 | Un agente responde un comentario que no existe en la rama actual del tablero | Código 4, con el nombre de la rama. |
 | El mismo comentario cambió en dos ramas y choca al mergear | Se resuelve a mano con la regla de `contrato.md` §12; mientras tenga marcas de conflicto es `formato` y nadie escribe sobre él. |
 | Un comentario llega a otra máquina sin su copia | `cb.py ver` lo dice; el agente trabaja con el HTML del ancla y el commit. El chequeo lo informa como aviso. |
@@ -251,7 +252,7 @@ De la implementación del hogar en contexto (versión 0.4; cada casilla tiene su
       leen, se muestran y se responden igual.
 - [x] Dado el visor abierto, cuando la persona arrastra una pantalla, entonces su posición persiste al recargar y al
       reabrir; cuando aparece una pantalla nueva, entonces queda junto a su flujo sin mover las acomodadas; y ningún
-      comando de `cb.py` modifica `.local/posiciones.json`.
+      comando de `cb.py` modifica `posiciones.json`, que es del equipo y se integra por merge entre ramas.
 - [x] Dada una sesión sin señal reciente con su `esperar` en curso, cuando otra ejecuta `puesta-al-dia`, entonces la
       primera responde el ping y sus comentarios quedan como ajenos vivos.
 - [x] Verificado en navegador sobre un producto con repo de contexto y al menos un repo de código.
@@ -337,9 +338,7 @@ Del componente, para pasar a `active`. Las casillas marcadas se cumplen en las p
   Guardan todo lo que había en pantalla, incluidos datos de una sesión local, y el repo de contexto lo clona más
   gente que el de código; pesan y crecen con cada comentario; dejarlas fuera de git es reversible, meterlas no. El
   comentario versionado lleva texto, HTML del elemento y commit, que alcanzan para reconocerlo.
-- **Las posiciones son por persona y no se versionan** (propuesta por defecto). El orden compartido ya existe en
-  `flujos[].orden`; versionar cada arrastre ensuciaría el repo de contexto y sería el archivo que más choca entre
-  ramas. Van en un archivo propio que solo escribe el visor, para que ordenar nunca compita con los agentes.
+- **Las posiciones son compartidas por el equipo y van versionadas** (decisión de la persona responsable, 2026-11-10: una sola fuente de verdad, la implementación más simple). Van en `posiciones.json` del hogar, junto a `mapa.json`, que solo escribe el visor, con las claves ordenadas y una entrada por línea para que git solo choque si dos ramas movieron la misma pantalla. «Vistas personales» quedan fuera.
 - **El ping decide la clasificación, nunca la acción.** Una sesión que no responde queda huérfana, pero nadie la
   retoma sola: una sesión viva sin `esperar` en curso no puede responder.
 - **Una sesión de contexto ocupa el papel de orquestador ante el contrato,** con un identificador `ctx-…`, en vez
@@ -388,7 +387,7 @@ Del hogar en contexto:
 | 14 | ¿Cómo se asocia un comentario sobre un prototipo a un trabajo en contexto, si ahí no hay orquestador ni backlog? | Lo toma una **sesión de contexto** (`ctx-…`) con el mismo canal, y se asocia a un `trabajo`: `<épica>/<feature>` o `validate:<oportunidad>/<idea>`, deducido de la carpeta del prototipo. Si nadie atiende, queda pendiente y el tablero lo muestra. Un PRD congelado no se toca sin la persona responsable (`contrato.md` §5.8). |
 | 15 | ¿Qué pasa con un producto cuyo contexto y código están en el mismo repo (`p60/` dentro del repo de código)? | Es un hogar en contexto: `p60/creative-board/`, con la app declarada con `repo: "."`. Una sola sesión, el orquestador, atiende sus apps y lo que va a contexto. La rama del tablero y la base de la app son el mismo checkout, así que una rama `tablero/…` sale de la principal y lleva solo cambios del tablero (`contrato.md` §2.1 y §12). |
 | 16 | ¿Qué hace `cb.py` si `contexto:` está declarado y el repo de contexto no está en esta máquina? | Código 4. No recurre al repo de código, a diferencia de `orquestar-pb`, que sigue en construcción directa: aquí seguir abriría un segundo tablero que después habría que juntar. |
-| 17 | ¿Las posiciones de las pantallas son por persona o compartidas? | Por persona, en `.local/posiciones.json`, sin versionar. Alternativa si se quiere una disposición común: el mismo archivo en el hogar, versionado; cuesta ruido en el repo de contexto y choques entre ramas. |
+| 17 | ¿Las posiciones de las pantallas son por persona o compartidas? | **Compartidas** y versionadas, en `posiciones.json` del hogar (decisión de la persona responsable, 2026-11-10). Las vistas personales son una idea futura. |
 | 18 | ¿Las copias de pantalla se versionan, ahora que el hogar puede estar en el repo de contexto? (antes #1, que sigue abierta) | No, por privacidad, peso y reversibilidad. Un comentario que cruza de máquina llega sin su copia. Alternativa: versionar solo el HTML de la copia, sin sus recursos. |
 | 19 | ¿`cb.py` debe impedir que se escriba el tablero en la rama principal del repo de contexto cuando trabajan varias personas? | No: muestra la rama y la convención la da la skill. Impedirlo exigiría saber cuántas personas trabajan, que no es un dato del tablero. |
 | 20 | ¿Quién commitea el hogar cuando quien trabaja es el orquestador de un repo de código? | Solo si su perfil lo autoriza («Commits en el context repo»), y solo `p60/creative-board/`. Si no, lo deja escrito y lo commitea la persona o la sesión de contexto. |
@@ -412,7 +411,7 @@ Que siguen de la versión anterior:
 | # | Pregunta | Decisión |
 |---|---|---|
 | 2 | ¿Los prototipos HTML se ven en el mismo lienzo? (riesgo 6 del PRD) | Sí, en el mismo lienzo, siempre que estén bien rotulados. Son `origen.tipo: prototipo`. |
-| 3 | ¿El builder puede acomodar las pantallas en el lienzo? | Sí: orden libre, siempre, sin congelar el tablero ni pausar agentes. Las posiciones van en un archivo que solo escribe el visor (`contrato.md` §10). Queda abierto si es por persona (#17). |
+| 3 | ¿El builder puede acomodar las pantallas en el lienzo? | Sí: orden libre, siempre, sin congelar el tablero ni pausar agentes. Las posiciones van en un archivo que solo escribe el visor (`contrato.md` §10), compartido por el equipo (#17). |
 | 6 | ¿Cuándo se considera muerta a otra sesión? | Sin señal de vida en 30 minutos (`--vida-min`) **y** sin respuesta a un ping. Nunca se retoma sola. |
 | 7 | ¿Dónde va el tablero si `backlog/` vive en otro repo que el código? | Ya no depende de eso: el tablero pertenece al producto. Con repo de contexto vive ahí; sin él, en el repo de código (`contrato.md` §2.1). |
 | 9 | ¿Un comentario `verificado` se puede reabrir? | No. Un comentario verificado es definitivo; lo nuevo va en un comentario nuevo. |
@@ -424,4 +423,4 @@ Que siguen de la versión anterior:
 | 0.1 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Spec inicial en `draft`, con el contrato de archivos y la interfaz entre piezas. Recoge el PRD Maestro de la épica y las seis decisiones de la prueba técnica. Sin `SKILL.md` ni código todavía. |
 | 0.2 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | `SKILL.md` para tres lectores (quien orquesta, quien construye una pantalla, quien recibe un comentario), `references/primer-uso.md` con los cinco pasos y el caso con trabajo en vuelo, `README.md` y ADR-004 (`proposed`). Registrada en `skills/_index.md`. Criterios cumplidos marcados; resueltas las preguntas 2 y 9 y confirmada la espera de `ya-no-aplica`. Sigue en `draft` hasta la prueba en un producto real. |
 | 0.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Rediseño del hogar: el tablero pertenece al producto. Con repo de contexto vive en `p60/creative-board/` y toma pantallas de varios orígenes (prototipos y apps de uno o más repos); sin él, sigue en el repo de código como modo de respaldo. Ruteo de comentarios por origen, sesión de contexto, ramas del repo de contexto, identificadores al azar, posiciones por persona y ping entre sesiones. Solo documentos: contrato, interfaz, skill, primer uso, ADR-004 y un plan de implementación temporal. Decisión de la persona responsable (2026-11-10). |
-| 0.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Implementación del hogar en contexto (BL-014) y del orden manual (BL-010): `scripts/cb_hogar.py`, orígenes, ruteo por origen, identificadores al azar, carriles por origen, `cb.py hogar`, `POST /api/posiciones` y arrastre en el lienzo. Desviaciones del contrato y de la interfaz anotadas en `references/`. Se borra el plan temporal. |
+| 0.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Implementación del hogar en contexto (BL-014) y del orden manual (BL-010): `scripts/cb_hogar.py`, orígenes, ruteo por origen, identificadores al azar, carriles por origen, `cb.py hogar`, `POST /api/posiciones` y arrastre en el lienzo. Dos decisiones de la persona responsable: las posiciones son compartidas (`posiciones.json` en el hogar, versionado, una entrada por línea) y el comentario hecho en un carril deja un indicador en la tarjeta de la base. Desviaciones del contrato y de la interfaz anotadas en `references/`. Se borra el plan temporal. |

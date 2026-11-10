@@ -345,6 +345,40 @@ class TestRamas(Base):
         self.assertEqual([h for h in d["hallazgos"] if h["clase"] == "formato"], [], err)
         self.assertEqual(len(list((self.p.hogar / "comentarios").glob("CB-*.json"))), 2)
 
+    def mover(self, rama, claves):
+        """Como el visor: claves ordenadas, una entrada por línea."""
+        git(self.p.ctx, "checkout", "-q", rama)
+        ruta = self.p.hogar / "posiciones.json"
+        actual = {k: (v["x"], v["y"]) for k, v in json.loads(ruta.read_text())["pantallas"].items()} if ruta.exists() else {}
+        actual.update(claves)
+        ent = ",\n".join('    "%s": {"x": %d, "y": %d}' % (k, v[0], v[1]) for k, v in sorted(actual.items()))
+        ruta.write_text('{\n  "version": 1,\n  "pantallas": {\n%s\n  }\n}\n' % ent, encoding="utf-8")
+        git(self.p.ctx, "add", "p60/creative-board")
+        git(self.p.ctx, "commit", "-q", "-m", "orden " + rama)
+        git(self.p.ctx, "checkout", "-q", "main")
+
+    def test_posiciones_de_dos_ramas_solo_chocan_si_mueven_la_misma_pantalla(self):
+        git(self.p.ctx, "branch", "aux", "main")
+        self.mover("aux", {"inicio@movil": (0, 0), "p1@movil": (0, 0), "p2@movil": (0, 0), "p3@movil": (0, 0), "panel-inicio@movil": (0, 0)})
+        git(self.p.ctx, "merge", "-q", "--no-edit", "aux")                   # el archivo ya existe en la rama principal
+        for r in ("tablero/ana", "tablero/luis"):
+            git(self.p.ctx, "branch", r, "main")
+        self.mover("tablero/ana", {"inicio@movil": (1, 1)})
+        self.mover("tablero/luis", {"panel-inicio@movil": (2, 2)})
+        git(self.p.ctx, "merge", "-q", "--no-edit", "tablero/ana")
+        git(self.p.ctx, "merge", "-q", "--no-edit", "tablero/luis")       # distintas pantallas: sin conflicto
+        self.assertEqual(sorted(json.loads((self.p.hogar / "posiciones.json").read_text())["pantallas"]), ["inicio@movil", "p1@movil", "p2@movil", "p3@movil", "panel-inicio@movil"])
+        self.assertEqual([h for h in cbj(self.p.ctx, "chequeo", "--sin-rutas")[1]["hallazgos"] if h["clase"] == "formato"], [])
+        git(self.p.ctx, "branch", "otra", "tablero/luis")
+        self.mover("otra", {"inicio@movil": (5, 5)})
+        self.mover("tablero/ana", {"inicio@movil": (7, 7)})
+        git(self.p.ctx, "merge", "-q", "--no-edit", "tablero/ana")
+        r = subprocess.run(["git", "-C", str(self.p.ctx), "merge", "--no-edit", "otra"], capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0, "la misma pantalla movida en dos ramas es un conflicto real")
+        cod, d, _ = cbj(self.p.ctx, "chequeo", "--sin-rutas")
+        self.assertTrue(any(h["clase"] == "formato" and h["donde"] == "posiciones.json" for h in d["hallazgos"]))
+        git(self.p.ctx, "merge", "--abort")
+
     def test_marcas_de_conflicto_son_formato(self):
         self.p.comentario("CB-aaaa-bbbb", "inicio")
         ruta = self.p.hogar / "comentarios" / "CB-aaaa-bbbb.json"
