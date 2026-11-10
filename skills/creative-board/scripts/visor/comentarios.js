@@ -370,8 +370,11 @@
       url = p.url || (ficha && ficha.cbUrl) || null;
     }
     var intentaCopia = conPantalla && !!ficha && !!ficha.iframe;
+    // Si se comentó sobre la pantalla de un carril, el comentario lleva su carril y su rama (contrato.md §5.1).
+    var idCarril = ficha && ficha.carril && ficha.carril.rol !== 'integrada' ? ficha.carril.id : null;
+    var delCarril = idCarril ? ((S.estado.carriles && S.estado.carriles.carriles) || []).filter(function (k) { return k.id === idCarril; })[0] : null;
     var cuerpo = { texto: p.texto, camino: p.camino, ancla: p.ancla,
-                   contexto: { url: url, vista: vista, con_copia: intentaCopia } };
+                   contexto: { url: url, vista: vista, con_copia: intentaCopia, carril: idCarril, rama: delCarril ? delCarril.rama : undefined } };
     return api('/api/comentarios', cuerpo).then(function (r) {
       if (!r.ok) return { ok: false, mensaje: (r.datos && r.datos.error) || 'no se pudo guardar' };
       var c = r.datos;

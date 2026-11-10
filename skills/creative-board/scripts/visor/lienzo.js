@@ -1,7 +1,9 @@
 /* Creative Board: página del lienzo. JavaScript sin paso de compilación y sin dependencias.
 
    Qué hace:
-   - Pide `/api/estado` y dibuja las pantallas del mapa como un lienzo que se mueve y se acerca.
+   - Pide `/api/estado` y dibuja las pantallas del mapa como un lienzo que se mueve y se acerca. Cada flujo es
+     una banda; cada pantalla, una pareja de tamaños bajo un rótulo; las conexiones van por corredores y nunca
+     pasan sobre una pantalla (ver «distribución» y «trazado de las conexiones»). No se guardan posiciones.
    - Cada pantalla (<id>@<tamano>) es un iframe con el tamaño real que dice el mapa, servido por el intermediario
      (interfaz.md §3), que carga al entrar en la vista y no se descarga al salir.
    - Dibuja las conexiones entre pantallas y se actualiza solo con `/api/eventos`.
@@ -11,6 +13,7 @@
    - `S` es el estado de la página; `S.tarjetas` guarda una ficha por pantalla con su iframe y su elemento.
    - `alMensaje[...]` es la tabla de mensajes que llegan de las pantallas.
    - `alEstado` es la lista de funciones que se llaman cada vez que llega un estado nuevo del servidor.
+   - `alLayout` es la lista de funciones(lay, estado) que agregan bandas bajo las de la base con `CB.agregarBanda`.
    - `window.CB` expone lo necesario a otros archivos de `visor/`. */
 (function () {
   'use strict';
@@ -22,11 +25,28 @@
   }
 
   // ---- constantes del diseño del lienzo (unidades del mundo = píxeles CSS de las pantallas) ------------------
-  var HUECO_X = 200;          // entre columnas
-  var HUECO_Y = 320;          // entre filas de tamaños; incluye el espacio de las cabeceras
-  var TITULO_Y = 560;         // arriba de la primera fila de un flujo: título y cabeceras
-  var SEP_BANDAS = 460;       // entre flujos
-  var ANCHO_MAX_BANDA = 9000; // una banda más ancha que esto continúa en otra fila
+  // Cada flujo es una banda horizontal: a la izquierda su nombre, a la derecha una fila de pantallas. Una pantalla
+  // con varios tamaños es una pareja (el más ancho primero) bajo un solo rótulo. Debajo de cada fila hay un
+  // corredor: por ahí viajan las conexiones, que salen y entran por el borde inferior de las pantallas y cambian
+  // de fila por los huecos entre pantallas o por los márgenes. Así ninguna línea pasa por encima de una pantalla.
+  var LS_MAX = 9;             // hasta cuánto crecen rótulos y títulos al alejar (tamaño constante en pantalla)
+  var LE_MAX = 8;             // ídem para las etiquetas y el grosor de las conexiones
+  var LP_MAX = 4;             // ídem para los pines de comentarios, que no deben tapar la pantalla al alejar
+  var HUECO_PAR = 140;        // entre los tamaños de una misma pantalla
+  var HUECO_G = 700;          // entre pantallas: también es el hueco por donde cruzan las conexiones
+  var PASO_V = 60;            // entre dos conexiones que suben o bajan por el mismo hueco
+  var CAP_HUECO = 7;          // cuántas caben en un hueco; las demás van por un margen
+  var MARGEN = 130;           // aire a los lados de una fila
+  var CAB_H = 540;            // sobre cada fila: rótulo de la pantalla y cabecera de cada tamaño
+  var ANCHO_TITULO = 1400;    // columna del nombre del flujo
+  var PAD_BANDA = 120;        // aire dentro de la banda, arriba y abajo
+  var PAD_CORREDOR = 90;      // aire del corredor, antes de la primera línea y después de la última
+  var MEDIA_ETIQUETA = 20 * LE_MAX / 2 + 12;   // media altura que ocupa una línea con etiqueta
+  var MEDIA_LINEA = 30;       // media altura que ocupa una línea sin etiqueta
+  var SEP_BANDAS = 150;       // entre flujos
+  var ANCHO_MAX_BANDA = 14000; // una fila más ancha que esto continúa en otra, dentro de la misma banda
+  var RADIO = 46;             // esquinas redondeadas de las conexiones
+  var ZOOM_LEJOS = 0.25;      // por debajo de esto, las cabeceras muestran solo lo esencial
   var ZOOM_MIN = 0.02, ZOOM_MAX = 3;
   var ESPERA_SIN_RESPUESTA = 15000;
 
@@ -64,8 +84,9 @@
   var alEstado = [];              // otras piezas agregan funciones aquí
   var alMensaje = {};             // mensajes de las pantallas: tipo → función(ficha, mensaje)
   var alCabecera = [];            // funciones(ficha, cabecera) que se llaman cada vez que se pinta una cabecera
-  var alLayout = [];              // funciones(lay, estado) que agregan tarjetas y bandas al layout (carriles.js)
-  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, alCabecera: alCabecera, alLayout: alLayout, h: h, $: $, refrescar: refrescar };
+  var alLayout = [];              // funciones(lay, estado) que agregan bandas al layout con `CB.agregarBanda` (carriles.js)
+  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, alCabecera: alCabecera, alLayout: alLayout, h: h, $: $, refrescar: refrescar,
+                agregarBanda: agregarBanda };
 
   var escenario = $('escenario'), mundo = $('mundo');
 
@@ -79,9 +100,11 @@
   function refrescar() {
     if (S.refrescando) { S.pendiente = true; return; }
     S.refrescando = true;
-    fetch('/api/estado', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (estado) {
-      aplicarEstado(estado);
-    }).catch(function () { /* el indicador de conexión ya avisa */ }).then(function () {
+    fetch('/api/estado', { cache: 'no-store' }).then(function (r) { return r.json(); }).catch(function () {
+      return null;                                               // sin servidor: el indicador de conexión ya avisa
+    }).then(function (estado) {
+      if (estado) aplicarEstado(estado);
+    }).catch(function (e) { console.error('Creative Board: no se pudo dibujar el lienzo', e); }).then(function () {
       S.refrescando = false;
       if (S.pendiente) { S.pendiente = false; refrescar(); }
     });
@@ -132,53 +155,203 @@
     return salida;
   }
 
+  // Filas de una banda a partir de sus columnas ({p, clave(t), carril}). Cada columna es un grupo: la pantalla en
+  // todos sus tamaños, el más ancho primero, alineados arriba. Si la fila se pasa de ancho, sigue en otra.
+  function armarFilas(columnas, T) {
+    var filas = [], fila = null;
+    columnas.forEach(function (col) {
+      var ts = col.p.tamanos.filter(function (t) { return T[t]; })
+        .sort(function (a, b) { return T[b].ancho - T[a].ancho || T[b].alto - T[a].alto; });
+      if (!ts.length) return;
+      var g = { p: col.p, col: col, x: 0, w: 0, cards: [] };
+      ts.forEach(function (t, i) {
+        var clave = col.clave(t), alto = T[t].alto, ficha = S.tarjetas.get(clave);
+        if (S.completas.has(clave) && ficha && ficha.alto) alto = Math.max(alto, ficha.alto);
+        g.cards.push({ key: clave, t: t, dx: g.w + (i ? HUECO_PAR : 0), w: T[t].ancho, h: alto });
+        g.w += (i ? HUECO_PAR : 0) + T[t].ancho;
+      });
+      if (!fila || (fila.grupos.length && fila.ancho + HUECO_G + g.w > ANCHO_MAX_BANDA)) {
+        fila = { grupos: [], ancho: 0, alto: 0, corredor: [], altoCorredor: 0 };
+        filas.push(fila);
+      }
+      g.x = fila.grupos.length ? fila.ancho + HUECO_G : 0;
+      fila.ancho = g.x + g.w;
+      fila.alto = Math.max.apply(null, [fila.alto].concat(g.cards.map(function (c) { return c.h; })));
+      fila.grupos.push(g);
+    });
+    return filas;
+  }
+
+  // Pone una banda debajo de lo que ya hay en `lay`: fija la posición de sus filas, sus tarjetas y sus corredores.
+  // `def`: {nombre, n, clase, controles, filas} o {…, columnas} (entonces arma las filas). Devuelve la banda.
+  function agregarBanda(lay, def) {
+    var filas = def.filas || armarFilas(def.columnas, S.estado.mapa.tamanos);
+    if (!filas.length) return null;
+    var banda = { nombre: def.nombre, n: def.n, clase: def.clase || '', controles: def.controles || null, y: lay.y, alto: 0, filas: filas };
+    var y = lay.y + PAD_BANDA;
+    filas.forEach(function (f) {
+      f.y = y + CAB_H;
+      f.grupos.forEach(function (g) {
+        g.cards.forEach(function (c, i) {
+          lay.cards.push({ key: c.key, p: g.p, t: c.t, x: lay.x0 + g.x + c.dx, y: f.y, w: c.w, h: c.h, carril: g.col.carril || null,
+                           principal: i === 0, anchoGrupo: g.w });
+        });
+      });
+      f.yCorredor = f.y + f.alto;
+      y = f.yCorredor + (f.altoCorredor || PAD_CORREDOR);
+      lay.anchoFilas = Math.max(lay.anchoFilas, f.ancho + (f.margenDer || 0));
+    });
+    banda.alto = y + PAD_BANDA - banda.y;
+    lay.bandas.push(banda);
+    lay.y = banda.y + banda.alto + SEP_BANDAS;
+    lay.alto = lay.y - SEP_BANDAS;
+    lay.ancho = lay.x0 + lay.anchoFilas + MARGEN;
+    return banda;
+  }
+
   function calcularLayout(estado) {
-    var T = estado.mapa.tamanos, ordenT = Object.keys(T);
+    var T = estado.mapa.tamanos;
     var flujos = estado.mapa.flujos.map(function (f) { return { id: f.id, nombre: f.nombre, orden: f.orden }; });
     var ids = flujos.map(function (f) { return f.id; });
     flujos.push({ id: null, nombre: 'Sin flujo', orden: [] });
-    var cards = [], bandas = [], y = 0, ancho = 0;
-
+    var defs = [], todas = [];
     flujos.forEach(function (f) {
       var ps = pantallasDelFlujo(estado.pantallas, f, ids);
       if (!ps.length) return;
-      // columnas (una por estado); si la banda se pasa de ancho, sigue en otra fila
-      var trozos = [], actual = [], w = 0;
-      ps.forEach(function (p) {
-        var cw = Math.max.apply(null, p.tamanos.map(function (t) { return T[t].ancho; }));
-        if (actual.length && w + HUECO_X + cw > ANCHO_MAX_BANDA) { trozos.push(actual); actual = []; w = 0; }
-        w += (actual.length ? HUECO_X : 0) + cw;
-        actual.push({ p: p, cw: cw });
-      });
-      trozos.push(actual);
-
-      var banda = { nombre: f.nombre, n: ps.length, y: y, ancho: 0 };
-      var cy = y + TITULO_Y;
-      trozos.forEach(function (trozo) {
-        var xs = [], x = 0;
-        trozo.forEach(function (c) { xs.push(x); x += c.cw + HUECO_X; });
-        banda.ancho = Math.max(banda.ancho, x - HUECO_X);
-        ordenT.filter(function (t) { return trozo.some(function (c) { return c.p.tamanos.indexOf(t) >= 0; }); })
-          .forEach(function (t) {
-            var filaAlto = 0;
-            trozo.forEach(function (c, i) {
-              if (c.p.tamanos.indexOf(t) < 0) return;
-              var clave = c.p.id + '@' + t, alto = T[t].alto;
-              var ficha = S.tarjetas.get(clave);
-              if (S.completas.has(clave) && ficha && ficha.alto) alto = Math.max(alto, ficha.alto);
-              cards.push({ key: clave, p: c.p, t: t, x: xs[i], y: cy, w: T[t].ancho, h: alto });
-              filaAlto = Math.max(filaAlto, alto);
-            });
-            cy += filaAlto + HUECO_Y;
-          });
-      });
-      bandas.push(banda);
-      ancho = Math.max(ancho, banda.ancho);
-      y = cy - HUECO_Y + SEP_BANDAS;
+      var filas = armarFilas(ps.map(function (p) { return { p: p, clave: function (t) { return p.id + '@' + t; } }; }), T);
+      defs.push({ nombre: f.nombre, n: ps.length, filas: filas });
+      filas.forEach(function (fl) { todas.push(fl); });
     });
-    var lay = { cards: cards, bandas: bandas, ancho: ancho, alto: Math.max(0, y - SEP_BANDAS) };
-    alLayout.forEach(function (f) { f(lay, estado); });       // carriles: tarjetas con `carril` y sus bandas
+    var rutas = planificarRutas(todas, estado);                // decide corredores, huecos y pistas antes de fijar alturas
+    var lay = { cards: [], bandas: [], rutas: rutas, y: 0, x0: ANCHO_TITULO + MARGEN + rutas.margenIzq, anchoFilas: 0, ancho: 0, alto: 0 };
+    defs.forEach(function (d) { agregarBanda(lay, d); });
+    resolverRutas(lay, todas);
+    alLayout.forEach(function (f) { f(lay, estado); });       // carriles: sus bandas, debajo de las de la base
     return lay;
+  }
+
+  // ---- trazado de las conexiones -----------------------------------------------------------------------------------
+  // Una conexión va de la pantalla A a la B así: baja de A a su corredor, corre en horizontal, cruza las filas que
+  // haga falta por un hueco entre pantallas (o por un margen) y sube a B desde el corredor de B. Cada tramo
+  // horizontal ocupa una pista propia del corredor; la etiqueta va en el primero, junto al origen.
+  function anchoEtiqueta(texto) { return Math.min(190, 30 + 6.8 * String(texto).length) * LE_MAX; }
+
+  function planificarRutas(filas, estado) {
+    var donde = new Map();
+    filas.forEach(function (f, r) {
+      f.huecos = [{ tipo: 'izq', n: 0 }];
+      f.grupos.forEach(function (g, i) {
+        g.puertos = [];
+        if (!donde.has(g.p.id)) donde.set(g.p.id, { r: r, g: g });
+        if (i < f.grupos.length - 1) f.huecos.push({ tipo: 'medio', x: g.x + g.w + HUECO_G / 2, n: 0 });
+      });
+      f.huecos.push({ tipo: 'der', n: 0 });
+    });
+    function centro(g) { return g.x + g.cards[0].w / 2; }
+    function xHueco(f, hc, i) {
+      if (hc.tipo === 'izq') return -(MARGEN + i * PASO_V);
+      if (hc.tipo === 'der') return f.ancho + MARGEN + i * PASO_V;
+      return hc.x;
+    }
+    var rutas = [];
+    estado.pantallas.forEach(function (p) {
+      if (p.retirada) return;                                    // las conexiones hacia retiradas no se dibujan
+      p.conexiones.forEach(function (con) {
+        var A = donde.get(p.id), B = donde.get(con.hacia);
+        if (!A || !B || con.hacia === p.id) return;
+        var r = { con: con, p: p, dest: B.g.p, A: A, B: B, cruces: [], corredores: [A.r] };
+        var x = centro(A.g), xt = centro(B.g), paso = B.r > A.r ? 1 : -1;
+        for (var k = A.r; k !== B.r; k += paso) {               // al bajar se cruza la fila siguiente; al subir, la propia
+          var f = filas[paso > 0 ? k + 1 : k], mejor = null, costo = Infinity;
+          f.huecos.forEach(function (hc) {
+            if (hc.tipo === 'medio' && hc.n >= CAP_HUECO) return;
+            var hx = xHueco(f, hc, hc.n), c = Math.abs(x - hx) + Math.abs(hx - xt);
+            if (c < costo) { costo = c; mejor = hc; }
+          });
+          var cruce = { fila: f, hueco: mejor, i: mejor.n++ };
+          r.cruces.push(cruce);
+          x = xHueco(f, mejor, cruce.i);
+          r.corredores.push(k + paso);
+        }
+        rutas.push(r);
+      });
+    });
+    var margenIzq = 0;
+    filas.forEach(function (f) {
+      margenIzq = Math.max(margenIzq, f.huecos[0].n * PASO_V);
+      f.margenDer = f.huecos[f.huecos.length - 1].n ? MARGEN + f.huecos[f.huecos.length - 1].n * PASO_V : 0;
+    });
+    rutas.forEach(function (r) {
+      r.cruces.forEach(function (c) {
+        c.x = c.hueco.tipo === 'medio' ? c.hueco.x + (c.i - (c.hueco.n - 1) / 2) * PASO_V : xHueco(c.fila, c.hueco, c.i);
+      });
+      // Puertos: en el borde inferior del tamaño principal. Se ordenan para que las líneas de una misma pantalla
+      // no se crucen entre sí: primero las que salen hacia la izquierda (la más corta, más a la izquierda).
+      var xa = centro(r.A.g), xb = centro(r.B.g);
+      r.A.g.puertos.push({ r: r, extremo: 'a', d: (r.cruces.length ? r.cruces[0].x : xb) - xa });
+      r.B.g.puertos.push({ r: r, extremo: 'b', d: (r.cruces.length ? r.cruces[r.cruces.length - 1].x : xa) - xb });
+    });
+    filas.forEach(function (f) {
+      f.grupos.forEach(function (g) {
+        var ps = g.puertos, n = ps.length, w = g.cards[0].w;
+        ps.sort(function (u, v) {
+          if ((u.d < 0) !== (v.d < 0)) return u.d < 0 ? -1 : 1;
+          return u.d < 0 ? Math.abs(u.d) - Math.abs(v.d) : Math.abs(v.d) - Math.abs(u.d);
+        });
+        var paso = Math.min(170, w / (n + 1));
+        ps.forEach(function (pt, i) { pt.r['x' + pt.extremo.toUpperCase()] = g.x + w / 2 + (i - (n - 1) / 2) * paso; });
+      });
+    });
+    // Tramos horizontales y sus pistas: en cada corredor, primero los cortos; cada uno en la primera pista libre.
+    rutas.forEach(function (r) {
+      var xs = [r.xA].concat(r.cruces.map(function (c) { return c.x; }), [r.xB]);
+      r.tramos = r.corredores.map(function (c, i) {
+        var a = Math.min(xs[i], xs[i + 1]), b = Math.max(xs[i], xs[i + 1]), t = { r: r, x1: xs[i], x2: xs[i + 1], a: a - 45, b: b + 45, etiqueta: i === 0 };
+        if (t.etiqueta) {                                        // junto al origen; si el tramo es corto, centrada en él
+          var we = anchoEtiqueta(textoEtiqueta(r)), largo = b - a, dir = xs[1] >= xs[0] ? 1 : -1;
+          r.xEtiqueta = largo > we + 160 ? xs[0] + dir * (80 + we / 2) : (a + b) / 2;
+          t.a = Math.min(t.a, r.xEtiqueta - we / 2 - 25); t.b = Math.max(t.b, r.xEtiqueta + we / 2 + 25);
+        }
+        filas[c].corredor.push(t);
+        return t;
+      });
+    });
+    filas.forEach(function (f) {
+      var pistas = [];
+      f.corredor.sort(function (u, v) { return (u.b - u.a) - (v.b - v.a); }).forEach(function (t) {
+        var k = 0;
+        while (pistas[k] && pistas[k].some(function (o) { return t.a < o.b && o.a < t.b; })) k++;
+        (pistas[k] = pistas[k] || []).push(t);
+        t.pista = k;
+      });
+      var y = PAD_CORREDOR, antes = 0;
+      f.yPistas = pistas.map(function (pista) {
+        var media = pista.some(function (t) { return t.etiqueta; }) ? MEDIA_ETIQUETA : MEDIA_LINEA;
+        y += antes + media; antes = media;
+        return y;
+      });
+      f.altoCorredor = pistas.length ? y + antes + PAD_CORREDOR : PAD_CORREDOR;
+    });
+    rutas.margenIzq = margenIzq;
+    return rutas;
+  }
+
+  function textoEtiqueta(r) { return (r.con.desde && r.con.desde.texto) || r.con.id; }
+
+  // Con las filas ya ubicadas, los puntos de cada conexión en coordenadas del mundo.
+  function resolverRutas(lay, filas) {
+    var x0 = lay.x0;
+    lay.rutas.forEach(function (r) {
+      var fa = filas[r.A.r], fb = filas[r.B.r];
+      var pts = [{ x: x0 + r.xA, y: fa.y + r.A.g.cards[0].h }];
+      r.tramos.forEach(function (t, i) {
+        var f = filas[r.corredores[i]], y = f.yCorredor + f.yPistas[t.pista];
+        pts.push({ x: x0 + t.x1, y: y }, { x: x0 + t.x2, y: y });
+        if (i === 0) r.etiqueta = { x: x0 + r.xEtiqueta, y: y };
+      });
+      pts.push({ x: x0 + r.xB, y: fb.y + r.B.g.cards[0].h });
+      r.pts = pts.filter(function (p, i) { return !i || Math.abs(p.x - pts[i - 1].x) > 0.5 || Math.abs(p.y - pts[i - 1].y) > 0.5; });
+    });
   }
 
   // ---- tarjetas ------------------------------------------------------------------------------------------------
@@ -219,30 +392,56 @@
     var ficha = { key: c.key, p: c.p, t: c.t, carril: c.carril || null, visible: false, iframe: null, origen: null, estadoCarga: 'espera',
                   preparado: false, alto: null, titulo: null, paso: null, sig: null, espera: null };
     ficha.cabecera = h('div', { clase: 'cabecera' });
+    ficha.rotulo = h('div', { clase: 'rotulo' });
     ficha.marco = h('div', { clase: 'marco' });
     ficha.cubierta = h('div', { clase: 'cubierta' }, h('div'));
-    ficha.el = h('div', { clase: 'tarjeta', 'data-clave': c.key }, ficha.marco, ficha.cubierta, ficha.cabecera);
+    ficha.el = h('div', { clase: 'tarjeta', 'data-clave': c.key }, ficha.marco, ficha.cubierta, ficha.cabecera, ficha.rotulo);
     ficha.el.addEventListener('dblclick', function (e) {
-      if (!e.target.closest('.cabecera')) activar(ficha);
+      if (!e.target.closest('.cabecera, .rotulo')) activar(ficha);
     });
     return ficha;
+  }
+
+  var NOMBRE_TAMANO = { movil: 'móvil' };
+
+  // Qué clase de pantalla es, para que no se confunda con una pantalla viva de la app: null si es una viva.
+  function claseDePantalla(ficha) {
+    var p = ficha.p, s = ficha.carril && ficha.carril.rol !== 'integrada' ? ficha.carril.servidor : null;
+    if (!p.estado.reproducible) return { clase: 'no-reproducible', texto: 'No reproducible', ayuda: 'No se puede llegar a este estado con los pasos admitidos: no hay pantalla viva' };
+    if (s && s.estado === 'en-construccion') return { clase: 'en-construccion', texto: 'En construcción', ayuda: 'Este carril no puede correr aislado: no hay pantalla viva' };
+    if (p.origen.tipo === 'prototipo') return { clase: 'prototipo', texto: 'Prototipo', ayuda: 'Archivo HTML de prototipo (' + p.origen.valor + '): todavía no es una pantalla de la app' };
+    return null;
+  }
+
+  // Rótulo de la pantalla, una vez por pareja (va sobre el tamaño principal): nombre, estado y qué clase de pantalla es.
+  function pintarRotulo(ficha) {
+    var p = ficha.p, r = ficha.rotulo, clase = claseDePantalla(ficha);
+    ['prototipo', 'no-reproducible', 'en-construccion'].forEach(function (k) { ficha.el.classList.toggle(k, !!clase && clase.clase === k); });
+    r.textContent = '';
+    r.hidden = !ficha.principal;
+    if (!ficha.principal) return;
+    r.appendChild(h('span', { clase: 'nombre', texto: p.nombre, title: p.id }));
+    if (clase) r.appendChild(h('span', { clase: 'insignia clase ' + clase.clase, texto: clase.texto, title: clase.ayuda }));
+    if (p.estado.nombre !== 'normal') r.appendChild(h('span', { clase: 'insignia estado', texto: p.estado.nombre, title: 'Estado de la pantalla' + (p.estado.nota ? ': ' + p.estado.nota : '') }));
+    if (ficha.carril) r.appendChild(h('span', { clase: 'insignia carril ' + ficha.carril.rol, texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'rama ' + ficha.carril.id,
+      title: ficha.carril.rol === 'integrada' ? 'Como está hoy en la rama principal' : 'Como la deja este carril' }));
+    if (S.estado.novedades && S.estado.novedades.cambiadas.indexOf(p.id) >= 0) {
+      r.appendChild(h('span', { clase: 'insignia cambio', texto: 'cambió', title: 'Su código cambió desde tu última visita' }));
+    }
+    if (p.item) r.appendChild(h('span', { clase: 'insignia item', texto: p.item, title: 'Ítem del backlog' }));
+    r.appendChild(h('span', { clase: 'id', texto: p.id }));
   }
 
   function pintarCabecera(ficha) {
     var p = ficha.p, tam = S.estado.mapa.tamanos[ficha.t];
     var c = ficha.cabecera;
+    pintarRotulo(ficha);
     c.textContent = '';
-    c.appendChild(h('span', { clase: 'nombre', texto: p.nombre }));
-    c.appendChild(h('span', { clase: 'id', texto: ficha.key + ' · ' + tam.ancho + '×' + tam.alto }));
-    if (p.estado.nombre !== 'normal') c.appendChild(h('span', { clase: 'insignia', texto: p.estado.nombre }));
-    if (ficha.carril) c.appendChild(h('span', { clase: 'insignia carril', texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'carril ' + ficha.carril.id }));
-    if (p.item) c.appendChild(h('span', { clase: 'insignia item', texto: p.item }));
+    c.appendChild(h('span', { clase: 'tam', texto: NOMBRE_TAMANO[ficha.t] || ficha.t, title: ficha.key }));
+    c.appendChild(h('span', { clase: 'medida', texto: tam.ancho + '×' + tam.alto }));
     if (S.nuevas.has(ficha.key)) {
       c.appendChild(h('span', { clase: 'insignia nueva', texto: 'nueva', title: 'Clic para quitar la marca',
         onclick: function () { S.nuevas.delete(ficha.key); pintarCabecera(ficha); ficha.el.classList.remove('nueva'); } }));
-    }
-    if (S.estado.novedades && S.estado.novedades.cambiadas.indexOf(p.id) >= 0) {
-      c.appendChild(h('span', { clase: 'insignia cambio', texto: 'cambió', title: 'Su código cambió desde tu última visita' }));
     }
     if (ficha.paso) {
       c.appendChild(h('span', { clase: 'insignia paso', texto: 'no se pudo reproducir el estado: paso ' + ficha.paso }));
@@ -265,13 +464,13 @@
     var cub = ficha.cubierta, cont = cub.firstChild, p = ficha.p;
     var titulo = null, detalle = null, error = false;
     if (!p.estado.reproducible) {
-      titulo = 'no reproducible'; detalle = p.estado.nota || '';
+      titulo = 'No reproducible'; detalle = p.estado.nota || '';
     } else if (ficha.estadoCarga === 'lista') {
       cub.hidden = true; return;
     } else if (!ficha.iframe) {
       var s = servidorDe(ficha);
       if (ficha.carril && ficha.carril.rol !== 'integrada' && s.estado === 'apagado') { titulo = 'carril apagado'; detalle = s.aviso || 'ábrelo en la cabecera de su banda'; }
-      else if (s.estado === 'en-construccion') { titulo = 'en construcción'; detalle = s.error || 'este carril no puede correr aislado'; }
+      else if (s.estado === 'en-construccion') { titulo = 'En construcción'; detalle = s.error || 'este carril no puede correr aislado'; }
       else if (p.origen.tipo === 'prototipo' || s.estado === 'vivo') { titulo = 'pendiente'; detalle = 'se carga al entrar en la vista'; }
       else if (s.estado === 'levantando') { titulo = 'levantando la app…'; detalle = 'puerto ' + s.puerto; }
       else if (s.estado === 'error') { titulo = 'la app no responde'; detalle = (s.error || '').slice(-300); error = true; }
@@ -325,7 +524,9 @@
   }
 
   function ubicar(ficha, c) {
-    ficha.w = c.w; ficha.h = c.h;
+    ficha.w = c.w; ficha.h = c.h; ficha.principal = !!c.principal;
+    ficha.rotulo.style.setProperty('--ancho-grupo', ((c.anchoGrupo || c.w) + HUECO_G - 90) + 'px');   // puede asomarse al hueco
+    ficha.el.classList.toggle('angosta', c.w < 700);
     var s = ficha.el.style;
     s.left = c.x + 'px'; s.top = c.y + 'px'; s.width = c.w + 'px'; s.height = c.h + 'px';
     if (ficha.iframe) { ficha.iframe.style.width = c.w + 'px'; ficha.iframe.style.height = c.h + 'px'; }
@@ -370,84 +571,56 @@
     var capa = $('capa-bandas');
     capa.textContent = '';
     lay.bandas.forEach(function (b) {
-      var t = h('div', { clase: 'banda-titulo', texto: b.nombre }, h('small', { texto: b.n + (b.n === 1 ? ' pantalla' : ' pantallas') }));
-      t.style.left = '0px'; t.style.top = (b.y + TITULO_Y - 330) + 'px';
-      t.style.transform = 'translateY(-100%) scale(var(--ls))';
-      capa.appendChild(t);
-      var l = h('div', { clase: 'banda-linea' });
-      l.style.left = '0px'; l.style.top = (b.y + TITULO_Y - 320) + 'px'; l.style.width = b.ancho + 'px';
-      capa.appendChild(l);
+      var banda = h('div', { clase: 'banda ' + b.clase });
+      banda.style.cssText = 'left:0;top:' + b.y + 'px;width:' + lay.ancho + 'px;height:' + b.alto + 'px';
+      var cab = h('div', { clase: 'banda-cabecera' },
+        h('div', { clase: 'banda-titulo', texto: b.nombre }),
+        h('div', { clase: 'banda-cuenta', texto: b.n + (b.n === 1 ? ' pantalla' : ' pantallas') }),
+        b.controles);
+      cab.style.setProperty('--ancho-titulo', ANCHO_TITULO + 'px');
+      banda.appendChild(cab);
+      var regla = h('div', { clase: 'banda-regla' });
+      regla.style.left = ANCHO_TITULO + 'px';
+      banda.appendChild(regla);
+      capa.appendChild(banda);
     });
   }
 
   // ---- conexiones ---------------------------------------------------------------------------------------------------
-  function lado(a, b) {
-    // Por dónde sale una conexión de `a` hacia `b`: de lado si no se solapan en horizontal, si no, por arriba o abajo.
-    if (b.x >= a.x + a.w) return 'derecha';
-    if (b.x + b.w <= a.x) return 'izquierda';
-    return (b.y + b.h / 2) >= (a.y + a.h / 2) ? 'abajo' : 'arriba';
+  // Línea quebrada con las esquinas redondeadas por los puntos que dejó `resolverRutas`.
+  function trazo(pts) {
+    var d = 'M' + pts[0].x + ',' + pts[0].y;
+    for (var i = 1; i < pts.length - 1; i++) {
+      var a = pts[i - 1], p = pts[i], b = pts[i + 1];
+      var la = Math.hypot(p.x - a.x, p.y - a.y), lb = Math.hypot(b.x - p.x, b.y - p.y);
+      var r = Math.min(RADIO, la / 2, lb / 2);
+      if (r < 1) { d += ' L' + p.x + ',' + p.y; continue; }
+      d += ' L' + (p.x + (a.x - p.x) * r / la) + ',' + (p.y + (a.y - p.y) * r / la) +
+           ' Q' + p.x + ',' + p.y + ' ' + (p.x + (b.x - p.x) * r / lb) + ',' + (p.y + (b.y - p.y) * r / lb);
+    }
+    var u = pts[pts.length - 1];
+    return d + ' L' + u.x + ',' + u.y;
   }
-  var OPUESTO = { derecha: 'izquierda', izquierda: 'derecha', abajo: 'arriba', arriba: 'abajo' };
+
+  var NOMBRE_TIPO = { navegacion: 'navegación', 'cambio-estado': 'cambio de estado', error: 'error' };
 
   function dibujarConexiones(lay) {
     var lineas = $('capa-lineas'), etiquetas = $('capa-etiquetas');
     lineas.textContent = ''; etiquetas.textContent = '';
-    var rects = new Map(lay.cards.map(function (c) { return [c.key, c]; }));
-    var porId = new Map(S.estado.pantallas.map(function (p) { return [p.id, p]; }));
-    var lista = [];
-    S.estado.pantallas.forEach(function (p) {
-      if (p.retirada) return;                                    // las conexiones hacia retiradas no se dibujan
-      p.conexiones.forEach(function (con) {
-        var dest = porId.get(con.hacia);
-        if (!dest || dest.retirada || dest.id === p.id) return;
-        p.tamanos.forEach(function (t) {
-          var a = rects.get(p.id + '@' + t);
-          var b = rects.get(dest.id + '@' + (dest.tamanos.indexOf(t) >= 0 ? t : dest.tamanos[0]));
-          if (a && b) lista.push({ a: a, b: b, con: con, p: p, dest: dest, ladoA: lado(a, b), ladoB: OPUESTO[lado(a, b)] });
-        });
-      });
-    });
-    // Varias conexiones por el mismo lado de una tarjeta se reparten a lo largo de él.
-    var ranuras = new Map();
-    function anotar(clave, item, extremo) {
-      if (!ranuras.has(clave)) ranuras.set(clave, []);
-      ranuras.get(clave).push({ item: item, extremo: extremo });
-    }
-    lista.forEach(function (it) {
-      anotar(it.a.key + '|' + it.ladoA, it, 'a');
-      anotar(it.b.key + '|' + it.ladoB, it, 'b');
-    });
-    ranuras.forEach(function (grupo) {
-      grupo.sort(function (u, v) {
-        var cu = u.extremo === 'a' ? u.item.b : u.item.a, cv = v.extremo === 'a' ? v.item.b : v.item.a;
-        return (cu.x + cu.y) - (cv.x + cv.y);
-      });
-      grupo.forEach(function (g, i) { g.item['ranura' + g.extremo.toUpperCase()] = (i + 1) / (grupo.length + 1); });
-    });
-
-    function punto(c, ladoC, r) {
-      if (ladoC === 'derecha') return { x: c.x + c.w, y: c.y + c.h * r };
-      if (ladoC === 'izquierda') return { x: c.x, y: c.y + c.h * r };
-      if (ladoC === 'abajo') return { x: c.x + c.w * r, y: c.y + c.h };
-      return { x: c.x + c.w * r, y: c.y };
-    }
-    lista.forEach(function (it) {
-      var A = punto(it.a, it.ladoA, it.ranuraA), B = punto(it.b, it.ladoB, it.ranuraB);
-      var k = Math.max(160, Math.hypot(B.x - A.x, B.y - A.y) * 0.35);
-      var dir = { derecha: [1, 0], izquierda: [-1, 0], abajo: [0, 1], arriba: [0, -1] };
-      var c1 = { x: A.x + dir[it.ladoA][0] * k, y: A.y + dir[it.ladoA][1] * k };
-      var c2 = { x: B.x + dir[it.ladoB][0] * k, y: B.y + dir[it.ladoB][1] * k };
-      var tipo = it.con.tipo;
-      var path = svg('path', { d: 'M' + A.x + ',' + A.y + ' C' + c1.x + ',' + c1.y + ' ' + c2.x + ',' + c2.y + ' ' + B.x + ',' + B.y,
-        class: tipo, 'marker-end': 'url(#flecha-' + tipo + ')' });
+    (lay.rutas || []).forEach(function (r) {
+      if (!r.pts || r.pts.length < 2) return;
+      var tipo = r.con.tipo;
+      var path = svg('path', { d: trazo(r.pts), class: tipo, 'marker-start': 'url(#origen-' + tipo + ')', 'marker-end': 'url(#flecha-' + tipo + ')' });
       var titulo = svg('title');
-      titulo.textContent = it.p.id + '#' + it.con.id + ' → ' + it.dest.id + ' (' + tipo + ')' + (it.con.nota ? ' · ' + it.con.nota : '');
+      titulo.textContent = r.p.id + '#' + r.con.id + ' → ' + r.dest.id + ' (' + tipo + ')' + (r.con.nota ? ' · ' + r.con.nota : '');
       path.appendChild(titulo);
       lineas.appendChild(path);
-      var mx = (A.x + 3 * c1.x + 3 * c2.x + B.x) / 8, my = (A.y + 3 * c1.y + 3 * c2.y + B.y) / 8;
-      var et = h('div', { clase: 'etiqueta-conexion ' + tipo, texto: (it.con.desde && it.con.desde.texto) || it.con.id,
-        title: titulo.textContent });
-      et.style.left = mx + 'px'; et.style.top = my + 'px';
+      var et = h('div', { clase: 'etiqueta-conexion ' + tipo, title: titulo.textContent },
+        h('i', { clase: 'signo', 'aria-label': NOMBRE_TIPO[tipo] || tipo }), h('span', { texto: textoEtiqueta(r) }));
+      et.style.left = r.etiqueta.x + 'px'; et.style.top = r.etiqueta.y + 'px';
+      // Al pasar por la etiqueta, su línea se destaca y las demás se apagan: se ve de dónde sale y a dónde llega.
+      et.addEventListener('pointerenter', function () { mundo.classList.add('enfocando'); path.classList.add('foco'); et.classList.add('foco'); });
+      et.addEventListener('pointerleave', function () { mundo.classList.remove('enfocando'); path.classList.remove('foco'); et.classList.remove('foco'); });
       etiquetas.appendChild(et);
     });
   }
@@ -456,8 +629,10 @@
   function aplicarVista(guardar) {
     var v = S.vista;
     mundo.style.transform = 'translate(' + v.x + 'px,' + v.y + 'px) scale(' + v.z + ')';
-    mundo.style.setProperty('--ls', Math.min(1 / v.z, 6));
-    mundo.classList.toggle('lejos', v.z < 0.12);
+    mundo.style.setProperty('--ls', Math.min(1 / v.z, LS_MAX));
+    mundo.style.setProperty('--le', Math.min(1 / v.z, LE_MAX));
+    mundo.style.setProperty('--lp', Math.min(1 / v.z, LP_MAX));
+    mundo.classList.toggle('lejos', v.z < ZOOM_LEJOS);
     $('btn-zoom').textContent = Math.round(v.z * 100) + ' %';
     if (guardar !== false && S.vistaFijada) {
       clearTimeout(S.guardaVista);
@@ -478,9 +653,9 @@
   function ajustar() {
     if (!S.layout || !S.layout.cards.length) { S.vista = { x: 40, y: 80, z: 0.5 }; return aplicarVista(); }
     var c = centroEscenario(), lay = S.layout;
-    var z = Math.min((c.w - 80) / lay.ancho, (c.h - 140) / lay.alto, 1);
+    var z = Math.min((c.w - 48) / lay.ancho, (c.h - 96) / lay.alto, 1);    // abajo queda la leyenda
     z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-    S.vista = { z: z, x: (c.w - lay.ancho * z) / 2, y: Math.max(60, (c.h - lay.alto * z) / 2) };
+    S.vista = { z: z, x: (c.w - lay.ancho * z) / 2, y: Math.max(24, (c.h - 48 - lay.alto * z) / 2) };
     aplicarVista();
   }
 

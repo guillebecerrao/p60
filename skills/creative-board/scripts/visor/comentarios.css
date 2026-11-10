@@ -13,25 +13,25 @@
   border-radius: 999px; padding: 5px 16px; font-size: 12px; box-shadow: 0 4px 18px #0008; pointer-events: none; }
 #cb-ayuda[hidden], #cb-panel[hidden], #cb-compositor[hidden], #cb-modal[hidden], #cb-toast[hidden] { display: none; }
 
-/* Pines sobre cada pantalla: dentro del marco, tamaño constante en pantalla (--ls). */
+/* Pines sobre cada pantalla: dentro del marco, tamaño constante en pantalla (--lp, con tope: al alejar no tapan la pantalla). */
 .cb-pines { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
 .cb-pin { position: absolute; pointer-events: auto; width: 22px; height: 22px; border-radius: 50% 50% 50% 4px; padding: 0; border: 2px solid #fff;
   background: var(--acento); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 2px 8px #0009;
-  transform-origin: 0 100%; transform: translate(-2px, -100%) scale(var(--ls)); cursor: pointer; }
+  transform-origin: 0 100%; transform: translate(-2px, -100%) scale(var(--lp)); cursor: pointer; }
 .cb-pin.cambio { background: var(--aviso); color: #231a00; }
 .cb-pin.perdida { background: #70707c; border-style: dashed; }
 .cb-pin.resuelto { background: var(--ok); color: #05260f; }
 .cb-pin.borrador { background: #fff; color: var(--acento); border-color: var(--acento); border-style: dashed; }
 .cb-pin.sel { outline: 3px solid var(--navegacion); }
-.cb-caja { position: absolute; border: calc(2px * var(--ls)) dashed var(--acento); background: #ff3d7f14; border-radius: 3px; pointer-events: none; }
+.cb-caja { position: absolute; border: calc(2px * var(--lp)) dashed var(--acento); background: #ff3d7f14; border-radius: 3px; pointer-events: none; }
 .cb-caja.cambio { border-color: var(--aviso); background: #ffb02014; }
 .cb-caja.resuelto { border-color: var(--ok); background: #4ade8014; }
 .cb-caja.borrador { border-color: var(--acento); }
 .cb-caja.nuevo { border-style: solid; background: #ff3d7f26; }
-.cb-borde { position: absolute; left: 50%; transform: translateX(-50%) scale(var(--ls)); background: var(--acento); color: #fff; font-size: 11px;
+.cb-borde { position: absolute; left: 50%; transform: translateX(-50%) scale(var(--lp)); background: var(--acento); color: #fff; font-size: 11px;
   padding: 2px 10px; border-radius: 999px; white-space: nowrap; }
-.cb-borde.abajo { bottom: calc(8px * var(--ls)); transform-origin: 50% 100%; }
-.cb-borde.arriba { top: calc(8px * var(--ls)); transform-origin: 50% 0; }
+.cb-borde.abajo { bottom: calc(8px * var(--lp)); transform-origin: 50% 100%; }
+.cb-borde.arriba { top: calc(8px * var(--lp)); transform-origin: 50% 0; }
 
 /* Paneles */
 #cb-panel { position: fixed; top: 44px; right: 0; bottom: 0; width: 380px; max-width: 100%; z-index: 25; background: var(--panel); border-left: 1px solid var(--linea);
@@ -78,7 +78,11 @@ textarea { resize: vertical; }
 .cb-hilo-i { border-left: 3px solid var(--linea); padding: 2px 8px; }
 .cb-hilo-i.rol-agente, .cb-hilo-i.rol-orquestador { border-left-color: var(--aviso); }
 .cb-hilo-i.rol-builder { border-left-color: var(--acento); }
-.cb-retirada { padding: 8px 10px; border: 1px dashed var(--linea); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+.cb-retirada { padding: 8px 10px; border: 1px dashed var(--inerte); border-radius: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* Mismo lenguaje que el lienzo para lo que no es una pantalla viva: borde de trazos y su rótulo. */
+.cb-retirada .cb-l1::before { content: "Retirada"; order: 2; padding: 0 7px; border-radius: 999px; font-size: 11px; line-height: 17px; font-weight: 650;
+  border: 1px dashed var(--inerte); color: var(--texto); }
+.cb-retirada .cb-l1 .cb-sub { order: 3; }
 
 /* Compositor: flota abajo y al centro */
 #cb-compositor { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 35; width: min(460px, calc(100% - 24px));
