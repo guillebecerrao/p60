@@ -180,11 +180,15 @@ class TestCrear(Base):
         self.validar(self.leer(c["id"]))
         self.assertEqual([x["id"] for x in cb_canal.envios(self.cb)[0]], [c["id"]])
 
-    def test_numeracion_correlativa_y_sin_pisar(self):
+    def test_identificadores_al_azar_y_sin_pisar(self):
+        # Cambió a propósito (contrato §1): ya no hay correlativo; el identificador es al azar y no se repite.
         ids = [self.nuevo(self.ANCLAS["lienzo"]())["id"] for _ in range(3)]
-        self.assertEqual(ids, ["CB-0001", "CB-0002", "CB-0003"])
-        os.remove(self.cb / "comentarios" / "CB-0002.json")
-        self.assertEqual(self.nuevo(self.ANCLAS["lienzo"]())["id"], "CB-0004")
+        for i in ids:
+            self.assertRegex(i, r"^CB-[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4}$")
+        self.assertEqual(len(set(ids)), 3)
+        os.remove(self.cb / "comentarios" / ("%s.json" % ids[1]))
+        nuevo = self.nuevo(self.ANCLAS["lienzo"]())["id"]
+        self.assertNotIn(nuevo, ids)
 
 
 class TestCopia(Base):
@@ -336,15 +340,17 @@ class TestRonda(Base):
                                                                     "conexion": "ir-a-pago"},
                                               {"tipo": "pantalla", "pantalla": "pago", "tamano": "movil"})]
         r = self.svc.enviar_ronda({"comentarios": ids[:2]})
-        self.assertEqual((r["id"], r["comentarios"]), ("R-001", ids[:2]))
+        rid = r["id"]
+        self.assertRegex(rid, r"^R-[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4}$")      # al azar (contrato §1)
+        self.assertEqual(r["comentarios"], ids[:2])
         for i in ids[:2]:
             c = self.leer(i)
-            self.assertEqual((c["estado"], c["ronda"]), ("enviado", "R-001"))
+            self.assertEqual((c["estado"], c["ronda"]), ("enviado", rid))
             self.assertEqual(c["historial"][-1]["rol"], "builder")
             self.validar(c)
         self.assertEqual(self.leer(ids[2])["estado"], "borrador", "el no confirmado sigue en borrador")
-        self.assertEqual(json.loads((self.cb / "rondas" / "R-001.json").read_text())["comentarios"], ids[:2])
-        self.assertEqual(self.svc.enviar_ronda({"comentarios": [ids[2]]})["id"], "R-002")
+        self.assertEqual(json.loads((self.cb / "rondas" / ("%s.json" % rid)).read_text())["comentarios"], ids[:2])
+        self.assertNotEqual(self.svc.enviar_ronda({"comentarios": [ids[2]]})["id"], rid)
 
     def test_ronda_sin_borradores_no_se_crea(self):
         c = self.nuevo()                                         # elemento: nace enviado, no es borrador
@@ -363,7 +369,8 @@ class TestRonda(Base):
                             "--json", "esperar", "--por", "orq-1", "--tiempo", "5"], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
         datos = json.loads(r.stdout)
-        self.assertEqual((datos["rondas"][0]["id"], [x["id"] for x in datos["rondas"][0]["comentarios"]]), ("R-001", ids))
+        self.assertEqual((datos["rondas"][0]["id"], [x["id"] for x in datos["rondas"][0]["comentarios"]]), (datos["rondas"][0]["id"], ids))
+        self.assertRegex(datos["rondas"][0]["id"], r"^R-[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4}$")
 
 
 class TestRetiradas(Base):
@@ -377,6 +384,11 @@ class TestRetiradas(Base):
         p["retirada"] = {"fecha": cb_canal.iso(), "commit": COMMIT, "motivo": "duplicada", "comentario": a["id"],
                          "copia": None}
         escribir(self.cb / "pantallas" / "reservar.json", p)
+        # El orden lo da `creado` (contrato §1), no el identificador, que ahora es al azar: se fijan segundos distintos.
+        for n, x in enumerate((a, b, con)):
+            d = self.leer(x["id"])
+            d["creado"] = "2026-11-11T14:00:0%dZ" % n
+            escribir(self.cb / "comentarios" / ("%s.json" % x["id"]), d)
         out = self.svc.retiradas()
         self.assertEqual(len(out), 1)
         self.assertEqual((out[0]["id"], out[0]["copia"], out[0]["comentarios"]),
@@ -418,7 +430,7 @@ class TestCandado(Base):
         liberar.set()
         t.join()
         t2.join(5)
-        self.assertEqual(resultado["c"]["id"], "CB-0001")
+        self.assertRegex(resultado["c"]["id"], r"^CB-[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4}$")
         self.assertFalse((self.cb / ".local" / "candado").exists(), "el candado se libera")
 
     def test_escrituras_simultaneas_no_repiten_ids_ni_corrompen(self):

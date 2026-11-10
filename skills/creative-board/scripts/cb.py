@@ -47,6 +47,8 @@ from pathlib import Path
 
 VERSION_FORMATO = 1
 AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import cb_hogar as H  # noqa: E402
 DIR_VISOR = AQUI / "visor"
 
 PUERTO_LIENZO = 4500          # interfaz.md §3: lienzo desde 4500, intermediarios desde 4510, apps desde 4530
@@ -65,8 +67,8 @@ ANALITICA_POR_DEFECTO = [
 ]
 
 ID_RE = re.compile(r"^[a-z0-9-]{1,60}$")
-CB_RE = re.compile(r"^CB-\d{4,}$")
-RONDA_RE = re.compile(r"^R-\d{3,}$")
+CB_RE = H.ID_CB
+RONDA_RE = H.ID_R
 BL_RE = re.compile(r"^BL-\d{3,}$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 FECHA_RE = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
@@ -255,108 +257,50 @@ def glob_a_regex(patron):
 # ============================================================================================================
 
 class Contexto:
-    """Dónde está el tablero: checkout principal del repo, carpeta `creative-board/` y perfil (interfaz.md §1)."""
+    """Dónde está el tablero (interfaz.md §1). Envuelve un `Hogar` y conserva `repo`, `dir`, `perfil` y `local`,
+    que son los del repo desde el que se invoca el comando."""
 
-    def __init__(self, repo, dir_cb, perfil):
+    def __init__(self, repo, dir_cb, perfil, hogar=None):
         self.repo = Path(repo)
         self.dir = Path(dir_cb)
         self.perfil = Path(perfil)
+        self.hogar = hogar if hogar is not None else H.Hogar(dir_cb, repo, perfil)
 
     @property
     def local(self):
         return self.dir / ".local"
 
+    @property
+    def en_contexto(self):
+        return self.hogar.modo == "contexto"
 
-def checkout_principal(base):
-    """El primero de `git worktree list --porcelain`, visto desde `base`. None si no es un repo."""
-    salida = git("worktree", "list", "--porcelain", cwd=base)
-    if salida:
-        for linea in salida.splitlines():
-            if linea.startswith("worktree "):
-                return Path(linea[len("worktree "):])
-    return None
+
+checkout_principal = H.checkout_principal
 
 
 def resolver_contexto(args):
-    cwd = Path.cwd()
-    dir_pedido = Path(args.dir).expanduser().resolve() if args.dir else None
-    if args.repo:
-        repo = Path(args.repo).expanduser().resolve()
-    else:
-        candidatos = []
-        if dir_pedido is not None and dir_pedido.parent.is_dir():
-            candidatos.append(dir_pedido.parent)
-        candidatos.append(cwd)
-        repo = None
-        for c in candidatos:
-            repo = checkout_principal(c)
-            if repo:
-                break
-        if repo is None:
-            repo = dir_pedido.parent if dir_pedido is not None else cwd
-    dir_cb = dir_pedido or (repo / "creative-board")
-    perfil = Path(args.perfil).expanduser().resolve() if args.perfil else repo / "backlog" / "PERFIL.md"
-    return Contexto(repo, dir_cb, perfil)
+    """Resuelve el hogar con la regla de contrato.md §2.1 (la única) y carga sus orígenes."""
+    try:
+        hogar = H.resolver_hogar(Path.cwd(), args.dir, args.perfil, args.repo)
+        repo = hogar.repo_invocante or hogar.dir.parent
+        perfil = hogar.perfil_invocante or (repo / "backlog" / "PERFIL.md")
+        ctx = Contexto(repo, hogar.dir, perfil, hogar)
+        if hogar.modo == "contexto" and hogar.dir.is_dir():
+            with contextlib.suppress(OSError):
+                H.registrar_repo_local(hogar)
+            hogar.atiende = H.que_atiende(hogar, getattr(args, "origen", None))
+    except H.ErrorHogar as e:
+        raise CbError(e.codigo, e.mensaje)
+    return ctx
 
 
 def _valor_linea(valor):
-    """Valor de una línea `- **Clave:** valor` (contrato.md §9): el texto entre comillas invertidas, o el texto
-    hasta un paréntesis de apertura."""
-    tramos = re.findall(r"`([^`]*)`", valor)
-    return tramos, valor.split("(")[0].strip()
+    return H._valor_linea(valor)
 
 
 def leer_perfil(ruta):
-    """Lee la sección «Creative Board» de PERFIL.md y la «Rama principal» del mismo perfil."""
-    p = {"seccion": False, "activado": None, "motivo": None, "levantar": None, "carpeta": ".",
-         "listar_rutas": None, "espera": 60, "tope": 3, "rama": None,
-         "analitica": {"por_defecto": True, "extra": []}}
-    try:
-        lineas = Path(ruta).read_text(encoding="utf-8").splitlines()
-    except OSError:
-        return p
-    clave_re = re.compile(r"^\s*[-*]\s+\*\*([^*]+?):\*\*\s*(.*)$")
-    dentro = False
-    for linea in lineas:
-        if re.match(r"^##\s+Creative Board\s*$", linea):
-            dentro, p["seccion"] = True, True
-            continue
-        if dentro and linea.startswith("## "):
-            dentro = False
-        m = clave_re.match(linea)
-        if not m:
-            continue
-        clave, valor = m.group(1).strip().lower(), m.group(2)
-        tramos, texto = _valor_linea(valor)
-        if clave == "rama principal" and p["rama"] is None:       # está en otra sección del perfil
-            p["rama"] = (tramos[0] if tramos else texto) or None
-            continue
-        if not dentro:
-            continue
-        dato = tramos[0] if tramos else texto
-        if clave == "activado":
-            bajo = texto.lower()
-            p["activado"] = True if bajo in ("sí", "si", "yes", "true") else (False if bajo in ("no", "false") else None)
-            mm = re.search(r"\(([^)]*)\)", valor)
-            p["motivo"] = mm.group(1) if mm else None
-        elif clave == "levantar la app":
-            p["levantar"] = dato or None
-        elif clave == "carpeta de la app":
-            p["carpeta"] = dato or "."
-        elif clave == "listar rutas":
-            p["listar_rutas"] = dato or None
-        elif clave == "espera de arranque":
-            with contextlib.suppress(ValueError):
-                p["espera"] = max(1, int(re.search(r"\d+", dato).group(0)))
-        elif clave == "tope de servidores":
-            with contextlib.suppress(ValueError, AttributeError):
-                p["tope"] = max(1, int(re.search(r"\d+", dato).group(0)))
-        elif clave == "analítica a bloquear" or clave == "analitica a bloquear":
-            bajo = valor.lower()
-            ninguna = "ninguna" in bajo and not tramos
-            p["analitica"] = {"por_defecto": ("por defecto" in bajo) or (not tramos and not ninguna),
-                              "extra": tramos, "ninguna": ninguna}
-    return p
+    """Sección principal «Creative Board» de PERFIL.md y la «Rama principal» del mismo perfil."""
+    return H.seccion_principal(ruta)
 
 
 def patrones_analitica(perfil):
@@ -367,7 +311,11 @@ def patrones_analitica(perfil):
 
 
 def requerir_activado(perfil, ctx):
-    """Código 4 si Creative Board no está activado o falta un dato obligatorio del perfil (contrato.md §9)."""
+    """Código 4 si Creative Board no está activado o falta un dato obligatorio (contrato.md §9, «Qué significa
+    activado»). Con el hogar en contexto el tablero existe si existe el hogar con su `origenes.json`; el perfil solo
+    se exige cuando el comando corre desde un repo de código."""
+    if ctx.en_contexto and not ctx.perfil.is_file():
+        return
     if not perfil["seccion"]:
         raise CbError(4, "Creative Board no está activado: %s no tiene la sección «Creative Board»" % ctx.perfil.name)
     if perfil["activado"] is False:
@@ -383,6 +331,8 @@ def requerir_activado(perfil, ctx):
 def requerir_carpeta(ctx):
     if not ctx.dir.is_dir():
         raise CbError(4, "no existe la carpeta %s" % ctx.dir)
+    if ctx.hogar.bajo_p60 and not (ctx.dir / "origenes.json").is_file():
+        raise CbError(4, "falta origenes.json en %s (el primer uso lo crea la skill)" % ctx.dir)
     if not (ctx.dir / "mapa.json").is_file():
         raise CbError(4, "falta mapa.json en %s (el primer uso lo crea la skill)" % ctx.dir)
 
@@ -430,7 +380,7 @@ def _faltan(obj, campos, prefijo=""):
     return ["%s%s: falta el campo obligatorio" % (prefijo, c) for c in campos if c not in obj]
 
 
-def validar_mapa(m):
+def validar_mapa(m, en_contexto=False):
     if not isinstance(m, dict):
         return ["no es un objeto"]
     h = _faltan(m, ["version", "producto", "sincronizado", "tamanos", "flujos"])
@@ -441,9 +391,20 @@ def validar_mapa(m):
     if not _es_texto(m["producto"]):
         h.append("producto: texto no vacío")
     s = m["sincronizado"]
-    if s is not None:
+    if s is not None and en_contexto:
+        h.append("sincronizado: en un hogar en contexto debe ser null; se usa sincronizado_origenes")
+    elif s is not None:
         if not isinstance(s, dict) or not COMMIT_RE.match(str(s.get("commit", ""))) or not FECHA_RE.match(str(s.get("fecha", ""))):
             h.append("sincronizado: debe ser null o {commit de 40 caracteres, fecha ISO 8601 UTC}")
+    so = m.get("sincronizado_origenes")
+    if so is not None:
+        if not isinstance(so, dict):
+            h.append("sincronizado_origenes: debe ser un objeto origen → {commit, fecha}")
+        else:
+            for oid, d in so.items():
+                if not ID_RE.match(str(oid)) or not isinstance(d, dict) or not COMMIT_RE.match(str(d.get("commit", ""))) \
+                        or not FECHA_RE.match(str(d.get("fecha", ""))):
+                    h.append("sincronizado_origenes.%s: debe ser {commit de 40 caracteres, fecha ISO 8601 UTC}" % oid)
     t = m["tamanos"]
     if not isinstance(t, dict):
         h.append("tamanos: debe ser un objeto")
@@ -490,8 +451,9 @@ def _validar_paso(i, p):
     return ["%s: «accion» desconocida (url, almacenamiento, clic, esperar)" % donde]
 
 
-def validar_pantalla(p, stem, tamanos_mapa=None):
-    """Hallazgos de formato de `pantallas/<id>.json` (contrato.md §4)."""
+def validar_pantalla(p, stem, tamanos_mapa=None, origenes=None):
+    """Hallazgos de formato de `pantallas/<id>.json` (contrato.md §4). `origenes`: ids válidos (incluido
+    `contexto`); sin él no se valida `origen.de`, como en modo de respaldo."""
     if not isinstance(p, dict):
         return ["no es un objeto"]
     h = _faltan(p, ["version", "id", "nombre", "origen", "estado", "tamanos", "item", "conexiones", "retirada"])
@@ -512,6 +474,15 @@ def validar_pantalla(p, stem, tamanos_mapa=None):
         h.append("origen: necesita tipo (ruta|prototipo) y valor")
     elif o["tipo"] == "ruta" and (not o["valor"].startswith("/") or re.search(r"[?#]|://", o["valor"])):
         h.append("origen.valor: una ruta empieza con «/», sin dominio ni parámetros")
+    if origenes is not None and isinstance(o, dict):
+        de = o.get("de")
+        if de is not None:
+            if de not in origenes:
+                h.append("origen.de: «%s» no está en origenes.json" % de)
+        elif o.get("tipo") == "ruta" and len([i for i in origenes if i != "contexto"]) != 1:
+            h.append("origen.de: falta, y con más de una app (o ninguna) no se puede deducir")
+    if p.get("trabajo") is not None and not _es_texto(p["trabajo"]):
+        h.append("trabajo: debe ser texto o null")
     e = p["estado"]
     if not isinstance(e, dict):
         h.append("estado: debe ser un objeto")
@@ -584,8 +555,8 @@ TRANSICIONES = {
 }
 
 
-def validar_comentario(c, stem):
-    """Hallazgos de formato de `comentarios/CB-NNNN.json` (contrato.md §5), sin la legitimidad del historial."""
+def validar_comentario(c, stem, origenes=None):
+    """Hallazgos de formato de `comentarios/CB-ID.json` (contrato.md §5), sin la legitimidad del historial."""
     if not isinstance(c, dict):
         return ["no es un objeto"]
     h = _faltan(c, ["version", "id", "texto", "autor", "creado", "actualizado", "camino", "estado", "ancla",
@@ -593,7 +564,7 @@ def validar_comentario(c, stem):
     if h:
         return h
     if c["id"] != stem or not CB_RE.match(stem):
-        h.append("id: «%s» no coincide con el nombre del archivo «%s» (CB-NNNN)" % (c["id"], stem))
+        h.append("id: «%s» no coincide con el nombre del archivo «%s» (CB-xxxx-xxxx o CB-NNNN)" % (c["id"], stem))
     if not _es_texto(c["texto"]):
         h.append("texto: no puede estar vacío")
     for campo in ("creado", "actualizado"):
@@ -618,13 +589,19 @@ def validar_comentario(c, stem):
         h += _faltan(x, ["url", "rama", "commit", "sucio", "carril", "vista", "copia"], "contexto.")
         if "commit" in x and not COMMIT_RE.match(str(x["commit"])):
             h.append("contexto.commit: hash completo de 40 caracteres")
+    if origenes is not None and c.get("origen") is not None and c["origen"] not in origenes:
+        h.append("origen: «%s» no está en origenes.json" % c["origen"])
+    if c.get("trabajo") is not None and not _es_texto(c["trabajo"]):
+        h.append("trabajo: debe ser texto o null")
+    if isinstance(x, dict) and x.get("tablero_rama") is not None and not _es_texto(x["tablero_rama"]):
+        h.append("contexto.tablero_rama: debe ser texto")
     v = c["vigencia"]
     if not isinstance(v, dict) or v.get("marca") not in ("vigente", "cambio", "ancla-perdida", "por-revisar"):
         h.append("vigencia.marca: vigente, cambio, ancla-perdida o por-revisar")
     if c["tomado"] is not None and not (isinstance(c["tomado"], dict) and "por" in c["tomado"] and "fecha" in c["tomado"]):
         h.append("tomado: debe ser null o {por, fecha, agente}")
     if c["ronda"] is not None and not RONDA_RE.match(str(c["ronda"])):
-        h.append("ronda: debe ser null o R-NNN")
+        h.append("ronda: debe ser null o R-xxxx-xxxx (o R-NNN)")
     if c["item"] is not None and not BL_RE.match(str(c["item"])):
         h.append("item: debe ser null o BL-NNN")
     for campo, req in (("hilo", ["fecha", "rol", "por", "texto"]), ("historial", ["estado", "fecha", "rol", "por"])):
@@ -670,11 +647,48 @@ def validar_ronda(r, stem):
     if h:
         return h
     if r["id"] != stem or not RONDA_RE.match(stem):
-        h.append("id: «%s» no coincide con el nombre del archivo «%s» (R-NNN)" % (r["id"], stem))
+        h.append("id: «%s» no coincide con el nombre del archivo «%s» (R-xxxx-xxxx o R-NNN)" % (r["id"], stem))
     if not FECHA_RE.match(str(r["enviada"])):
         h.append("enviada: fecha ISO 8601 UTC con segundos y Z")
     if not isinstance(r["comentarios"], list) or not r["comentarios"] or not all(CB_RE.match(str(x)) for x in r["comentarios"]):
-        h.append("comentarios: lista de uno o más CB-NNNN")
+        h.append("comentarios: lista de uno o más CB-xxxx-xxxx")
+    return h
+
+
+def validar_origenes(o):
+    """Hallazgos de `origenes.json` (contrato.md §11)."""
+    if not isinstance(o, dict):
+        return ["no es un objeto"]
+    h = _faltan(o, ["version", "origenes"])
+    if h:
+        return h
+    if o["version"] != VERSION_FORMATO:
+        h.append("version: debe ser %d" % VERSION_FORMATO)
+    if o.get("tope_servidores") is not None and not (_es_entero(o["tope_servidores"]) and o["tope_servidores"] >= 1):
+        h.append("tope_servidores: entero mayor o igual a 1")
+    if not isinstance(o["origenes"], list):
+        return h + ["origenes: debe ser una lista"]
+    vistos = set()
+    for i, d in enumerate(o["origenes"]):
+        if not isinstance(d, dict):
+            h.append("origenes[%d]: debe ser un objeto" % i)
+            continue
+        ident = d.get("id")
+        if not isinstance(ident, str) or not ID_RE.match(ident):
+            h.append("origenes[%d].id: debe ser un id (kebab-case)" % i)
+        elif ident == "contexto":
+            h.append("origenes[%d].id: «contexto» está reservado (existe siempre, no se declara)" % i)
+        elif ident in vistos:
+            h.append("origenes[%d].id: «%s» está repetido" % (i, ident))
+        vistos.add(ident)
+        if not _es_texto(d.get("nombre")):
+            h.append("origenes[%d].nombre: texto no vacío" % i)
+        if d.get("tipo") != "app":
+            h.append("origenes[%d].tipo: hoy el único tipo es «app»" % i)
+        if not _es_texto(d.get("repo")):
+            h.append("origenes[%d].repo: ruta relativa a la raíz del repo de contexto" % i)
+        if d.get("perfil") is not None and not _es_texto(d["perfil"]):
+            h.append("origenes[%d].perfil: ruta relativa a repo, o ausente" % i)
     return h
 
 
@@ -714,20 +728,59 @@ def ruta_coincide(patron, valor):
     return len(a) == len(b)
 
 
-def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
-    """Valida los archivos y los contrasta con las rutas reales. Devuelve (hallazgos, rutas, pantallas, error_rutas)."""
+def _origen_de_worktree(hogar, worktree):
+    """El origen de tipo app cuyo repo contiene ese worktree (comparando `git worktree list`), o None."""
+    wt = Path(worktree).resolve()
+    principal = H.checkout_principal(wt)
+    if principal is None:
+        return None
+    for ident, o in H.cargar_origenes(hogar).items():
+        if o.tipo == "app" and o.repo is not None and o.repo.resolve() == principal.resolve():
+            return ident
+    return None
+
+
+def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False, origenes=None):
+    """Valida los archivos y los contrasta con las rutas reales. Devuelve (hallazgos, rutas, pantallas, error_rutas).
+
+    Con el hogar en contexto, `origenes` son los ids que la sesión atiende (o los de `--origen`): las rutas se
+    comparan por origen, cada uno contra la base de su repo. En modo de respaldo, como siempre."""
+    hogar = ctx.hogar
+    en_contexto = hogar.modo == "contexto"
     hallazgos = []
 
-    def anotar(clase, donde, detalle):
-        hallazgos.append({"clase": clase, "donde": donde, "detalle": detalle})
+    def anotar(clase, donde, detalle, origen=None):
+        h = {"clase": clase, "donde": donde, "detalle": detalle}
+        if origen is not None and en_contexto:
+            h["origen"] = origen
+        hallazgos.append(h)
+
+    ids_origen = None
+    if en_contexto:
+        try:
+            odatos = leer_json(ctx.dir / "origenes.json")
+            for d in validar_origenes(odatos):
+                anotar("formato", "origenes.json", d)
+        except FileNotFoundError:
+            anotar("formato", "origenes.json", "no existe")
+        except CbError as e:
+            anotar("formato", "origenes.json", e.mensaje)
+        if not hogar.bajo_p60:
+            anotar("formato", "origenes.json", "un hogar en el repo de código no lleva origenes.json: un producto que "
+                   "junta dos repos primero crea su repo de contexto")
+        todos = H.cargar_origenes(hogar)
+        ids_origen = set(todos)
+        for oid, o in todos.items():
+            if o.estado != "listo":
+                anotar("origen", oid, o.motivo or "no se pudo resolver en esta máquina")
 
     raiz_pant = Path(worktree).resolve() if worktree else ctx.repo
-    carpeta_pant = (raiz_pant / "creative-board" / "pantallas") if worktree else (ctx.dir / "pantallas")
+    carpeta_pant = (raiz_pant / "creative-board" / "pantallas") if (worktree and not en_contexto) else (ctx.dir / "pantallas")
 
     mapa = None
     try:
         mapa = leer_json(ctx.dir / "mapa.json")
-        for d in validar_mapa(mapa):
+        for d in validar_mapa(mapa, en_contexto):
             anotar("formato", "mapa.json", d)
     except FileNotFoundError:
         anotar("formato", "mapa.json", "no existe")
@@ -740,12 +793,19 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
         anotar("formato", e["donde"], e["detalle"])
     validas = {}
     for pid, p in pantallas.items():
-        det = validar_pantalla(p, pid, tamanos)
+        det = validar_pantalla(p, pid, tamanos, ids_origen)
         for d in det:
             anotar("formato", "pantallas/%s.json" % pid, d)
         if not det:
             validas[pid] = p
     vigentes = {pid: p for pid, p in validas.items() if p["retirada"] is None}
+
+    def repo_de(p):
+        """Dónde buscar el archivo de un prototipo: el repo de su origen (en respaldo, el worktree o el repo)."""
+        if not en_contexto:
+            return raiz_pant
+        o = H.cargar_origenes(hogar).get(H.origen_de_pantalla(p, hogar))
+        return o.repo if o is not None and o.estado == "listo" else None
 
     for pid, p in validas.items():
         if p["retirada"] is not None:
@@ -757,8 +817,10 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
             elif destino["retirada"] is not None:
                 anotar("conexion-rota", "%s#%s" % (pid, c["id"]), "apunta a «%s», que está retirada" % c["hacia"])
         o = p["origen"]
-        if o["tipo"] == "prototipo" and not (raiz_pant / o["valor"]).is_file():
-            anotar("prototipo-sin-archivo", pid, "no existe el archivo %s" % o["valor"])
+        if o["tipo"] == "prototipo":
+            raiz = repo_de(p)
+            if raiz is not None and not (raiz / o["valor"]).is_file():
+                anotar("prototipo-sin-archivo", pid, "no existe el archivo %s" % o["valor"], H.origen_de_pantalla(p, hogar))
 
     # Comentarios y rondas: viven en la carpeta viva (checkout principal), no en el worktree.
     comentarios, errores = leer_carpeta(ctx.dir / "comentarios")
@@ -768,7 +830,7 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
     for e in errores:
         anotar("formato", e["donde"], e["detalle"])
     for cid, c in comentarios.items():
-        det = validar_comentario(c, cid)
+        det = validar_comentario(c, cid, ids_origen)
         for d in det:
             anotar("formato", "comentarios/%s.json" % cid, d)
         if det:
@@ -790,7 +852,9 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
                     anotar("ronda-incompleta", rid, "nombra a %s, que no existe" % cid)
 
     rutas, error_rutas = [], None
-    if not sin_rutas:
+    if sin_rutas:
+        return hallazgos, 0, len(vigentes), None
+    if not en_contexto:
         carpeta_app = raiz_pant / perfil["carpeta"]
         try:
             rutas = listar_rutas(perfil, carpeta_app)
@@ -803,7 +867,51 @@ def hacer_chequeo(ctx, perfil, worktree=None, sin_rutas=False):
             for pid, p in vigentes.items():
                 if p["origen"]["tipo"] == "ruta" and not any(ruta_coincide(r, p["origen"]["valor"]) for r in rutas):
                     anotar("pantalla-sin-ruta", pid, "la ruta %s ya no existe; candidata a retirarse" % p["origen"]["valor"])
-    return hallazgos, len(rutas), len(vigentes), error_rutas
+        return hallazgos, len(rutas), len(vigentes), error_rutas
+
+    # Hogar en contexto: rutas por origen, cada uno contra la base de su repo (y, con --worktree, contra ese worktree).
+    todos = H.cargar_origenes(hogar)
+    elegidos = [i for i in (origenes if origenes is not None else list(todos)) if i is not None and i != "contexto"]
+    del_worktree = _origen_de_worktree(hogar, worktree) if worktree else None
+    if worktree:
+        if del_worktree is None:
+            raise CbError(4, "el worktree %s no es de ningún origen de tipo app de origenes.json" % worktree)
+        elegidos = [del_worktree] if del_worktree in elegidos else []
+        if not elegidos:
+            raise CbError(4, "esta sesión no atiende el origen «%s» del worktree" % del_worktree)
+    n_rutas = 0
+    for oid in elegidos:
+        o = todos.get(oid)
+        if o is None or o.estado != "listo" or not o.datos or not o.datos.get("listar_rutas"):
+            continue                                  # ya se informó como `origen`
+        propias = {pid: p for pid, p in vigentes.items() if p["origen"]["tipo"] == "ruta" and H.origen_de_pantalla(p, hogar) == oid}
+        try:
+            base = listar_rutas(o.datos, o.repo / o.datos["carpeta"])
+            en_wt = listar_rutas(o.datos, Path(worktree).resolve() / o.datos["carpeta"]) if worktree else None
+        except CbError as e:
+            error_rutas = error_rutas or e
+            continue
+        revisar = en_wt if en_wt is not None else base
+        n_rutas += len(revisar)
+        for ruta in revisar:
+            if not any(ruta_coincide(ruta, p["origen"]["valor"]) for p in propias.values()):
+                anotar("ruta-sin-pantalla", ruta, "ninguna pantalla vigente de «%s» la tiene como origen" % oid, oid)
+        existentes = list(base) + list(en_wt or [])
+        sin_base = [pid for pid, p in propias.items() if not any(ruta_coincide(r, p["origen"]["valor"]) for r in existentes)]
+        if sin_base and _CARRILES is not None:      # una pantalla cuyo código aún no se integra no es un hallazgo
+            for w in _CARRILES.listar_worktrees(o.repo):
+                if Path(w["worktree"]).resolve() in (o.repo.resolve(), Path(worktree).resolve() if worktree else None):
+                    continue
+                try:
+                    existentes += listar_rutas(o.datos, Path(w["worktree"]) / o.datos["carpeta"])
+                except CbError:
+                    continue
+        for pid in sin_base:
+            p = propias[pid]
+            if not any(ruta_coincide(r, p["origen"]["valor"]) for r in existentes):
+                anotar("pantalla-sin-ruta", pid, "la ruta %s no existe en la base ni en ningún worktree de «%s»; candidata a retirarse"
+                       % (p["origen"]["valor"], oid), oid)
+    return hallazgos, n_rutas, len(vigentes), error_rutas
 
 
 # ============================================================================================================
@@ -1712,19 +1820,39 @@ def cmd_cerrar(args, ctx, perfil):
     return 0
 
 
+AVISOS = ("copia-ausente", "origen")
+
+
 def cmd_chequeo(args, ctx, perfil):
     requerir_activado(perfil, ctx)
     requerir_carpeta(ctx)
     if args.worktree and not Path(args.worktree).is_dir():
         raise CbError(4, "no existe el worktree %s" % args.worktree)
-    hallazgos, n_rutas, n_pantallas, error_rutas = hacer_chequeo(ctx, perfil, args.worktree, args.sin_rutas)
-    graves = [h for h in hallazgos if h["clase"] != "copia-ausente"]      # los avisos no cambian el código
+    origenes = ctx.hogar.atiende if ctx.en_contexto else None
+    hallazgos, n_rutas, n_pantallas, error_rutas = hacer_chequeo(ctx, perfil, args.worktree, args.sin_rutas, origenes)
+    graves = [h for h in hallazgos if h["clase"] not in AVISOS]      # los avisos no cambian el código
     lineas = ["%s · %s · %s" % (h["clase"], h["donde"], h["detalle"]) for h in hallazgos]
     resumen = "chequeo · %d hallazgo%s · %d rutas · %d pantallas" % (len(hallazgos), "" if len(hallazgos) == 1 else "s", n_rutas, n_pantallas)
     salida(args, resumen, {"hallazgos": hallazgos, "rutas": n_rutas, "pantallas": n_pantallas}, lineas)
     if error_rutas:
         raise error_rutas
     return 1 if graves else 0
+
+
+def _commit_de_origen(ctx, perfil, origen, commit):
+    """Commit a anotar: el pedido (resuelto en el repo del origen) o `HEAD` de la rama principal de ese repo."""
+    repo = origen.repo if origen is not None else ctx.repo
+    rama = None if origen is None or origen.id == "contexto" else (origen.datos or {}).get("rama")
+    if commit:
+        h = git("rev-parse", "--verify", "--quiet", commit + "^{commit}", cwd=repo)
+        if not h or not COMMIT_RE.match(h):
+            raise CbError(4, "el commit «%s» no existe" % commit)
+        return h
+    for ref in ([rama] if rama else []) + ["HEAD"]:
+        h = git("rev-parse", "--verify", "--quiet", ref + "^{commit}", cwd=repo)
+        if h and COMMIT_RE.match(h):
+            return h
+    raise CbError(4, "no se pudo leer el commit de la rama principal")
 
 
 def cmd_sincronizar(args, ctx, perfil):
@@ -1736,18 +1864,61 @@ def cmd_sincronizar(args, ctx, perfil):
         for h in formato:
             print("cb: formato · %s · %s" % (h["donde"], h["detalle"]), file=sys.stderr)
         raise CbError(3, "chequeo --sin-rutas encontró %d errores de formato; el mapa no se sincroniza" % len(formato))
-    if args.commit:
-        commit = git("rev-parse", "--verify", "--quiet", args.commit + "^{commit}", cwd=ctx.repo)
-        if not commit or not COMMIT_RE.match(commit):
-            raise CbError(4, "el commit «%s» no existe" % args.commit)
-    else:
-        commit = commit_principal(ctx, perfil)
+    if not ctx.en_contexto:
+        commit = _commit_de_origen(ctx, perfil, None, args.commit) if args.commit else commit_principal(ctx, perfil)
         if not commit:
             raise CbError(4, "no se pudo leer el commit de la rama principal")
+        mapa = leer_json(ctx.dir / "mapa.json")
+        mapa["sincronizado"] = {"commit": commit, "fecha": ahora()}
+        escribir_json(ctx.dir / "mapa.json", mapa)
+        salida(args, "sincronizado · %s · %s" % (commit[:7], mapa["sincronizado"]["fecha"]), {"sincronizado": mapa["sincronizado"]})
+        return 0
+    pedidos = [i for i in (args.origen or []) if i != "todos"]
+    candidatos = pedidos or [i for i in (ctx.hogar.atiende or []) if i is not None]
+    if len(candidatos) != 1:
+        raise CbError(2, "esta sesión atiende %s: di cuál sincronizar con --origen ID" %
+                      (", ".join(candidatos) if candidatos else "ningún origen"))
+    oid = candidatos[0]
+    origen = H.cargar_origenes(ctx.hogar).get(oid)
+    if origen is None:
+        raise CbError(4, "el origen «%s» no está en origenes.json" % oid)
+    if origen.estado != "listo":
+        raise CbError(4, "el origen «%s» no se puede resolver en esta máquina: %s" % (oid, origen.motivo))
+    commit = _commit_de_origen(ctx, perfil, origen, args.commit)
     mapa = leer_json(ctx.dir / "mapa.json")
-    mapa["sincronizado"] = {"commit": commit, "fecha": ahora()}
+    mapa.setdefault("sincronizado_origenes", {})[oid] = {"commit": commit, "fecha": ahora()}
     escribir_json(ctx.dir / "mapa.json", mapa)
-    salida(args, "sincronizado · %s · %s" % (commit[:7], mapa["sincronizado"]["fecha"]), {"sincronizado": mapa["sincronizado"]})
+    salida(args, "sincronizado · %s · %s · %s" % (oid, commit[:7], mapa["sincronizado_origenes"][oid]["fecha"]),
+           {"origen": oid, "sincronizado": mapa["sincronizado_origenes"][oid]})
+    return 0
+
+
+def cmd_hogar(args, ctx, perfil):
+    """Dice dónde vive el tablero, en qué rama y con qué orígenes. No escribe ni exige activación."""
+    h = ctx.hogar
+    if not h.dir.is_dir():
+        raise CbError(4, "el hogar debe estar en %s, que todavía no existe (lo crea el primer uso: references/primer-uso.md)" % h.dir)
+    origenes = H.cargar_origenes(h)
+    tablero = H.estado_tablero(h)
+    atiende = h.atiende
+    pantallas = h.pantallas_carpeta(Path.cwd() if not h.bajo_p60 else None)
+    if not h.bajo_p60:
+        raiz = H.raiz_checkout(Path.cwd())
+        pantallas = h.pantallas_carpeta(raiz or ctx.repo)
+    modo = h.modo
+    datos = {"hogar": str(h.dir), "modo": modo, "pantallas": str(pantallas), "tablero": tablero,
+             "atiende": ["producto" if i is None else i for i in atiende] if atiende is not None else None,
+             "origenes": [{k: v for k, v in o.como_dict().items()} for o in origenes.values()]}
+    cabecera = "hogar %s · %s" % (h.dir, "en contexto" if modo == "contexto" else "modo de respaldo")
+    if tablero:
+        cabecera += " · rama %s · %d archivo%s sin commitear" % (tablero["rama"] or "?", tablero["sucio"], "" if tablero["sucio"] == 1 else "s")
+    lineas = ["pantallas %s" % pantallas]
+    if modo == "contexto":
+        lineas.append("atiendes %s" % (" ".join(i for i in atiende if i) or "nada") if atiende is not None else "atiendes todo")
+    for o in origenes.values():
+        lineas.append("%s · %s · %s · %s · %s" % (o.id, o.tipo, o.repo or "—", o.rama or "—",
+                                                  "listo" if o.estado == "listo" else "sin-repo (%s)" % o.motivo))
+    salida(args, cabecera, datos, lineas)
     return 0
 
 
@@ -1755,11 +1926,16 @@ def cmd_sincronizar(args, ctx, perfil):
 
 def extraer_opciones_globales(argv):
     """`--dir`, `--perfil`, `--repo` y `--json` valen antes o después del subcomando (así también para el canal)."""
-    resto, globales, i = [], {"dir": None, "perfil": None, "repo": None, "json": False}, 0
+    resto, globales, i = [], {"dir": None, "perfil": None, "repo": None, "origen": None, "json": False}, 0
     while i < len(argv):
         a = argv[i]
         if a == "--json":
             globales["json"] = True
+        elif a == "--origen" and i + 1 < len(argv):
+            globales["origen"] = (globales["origen"] or []) + [argv[i + 1]]
+            i += 1
+        elif a.startswith("--origen="):
+            globales["origen"] = (globales["origen"] or []) + [a.partition("=")[2]]
         elif a in ("--dir", "--perfil", "--repo") and i + 1 < len(argv):
             globales[a[2:]] = argv[i + 1]
             i += 1
@@ -1787,7 +1963,7 @@ def montar_canal(sub):
 
 def construir_parser():
     p = argparse.ArgumentParser(prog="cb.py", description="Creative Board: tablero de pantallas y comentarios.",
-                                epilog="Opciones globales (antes o después del comando): --dir RUTA, --perfil RUTA, --json.")
+                                epilog="Opciones globales (antes o después del comando): --dir RUTA, --perfil RUTA, --repo RUTA, --origen ID, --json.")
     sub = p.add_subparsers(dest="comando", metavar="comando")
     a = sub.add_parser("abrir", help="levanta el visor o reutiliza el que corre")
     a.add_argument("--puerto", type=int)
@@ -1802,6 +1978,8 @@ def construir_parser():
     s = sub.add_parser("sincronizar", help="anota en el mapa el commit contra el que quedó al día")
     s.add_argument("--commit")
     s.set_defaults(func=cmd_sincronizar, necesita_perfil=True)
+    g = sub.add_parser("hogar", help="dice dónde vive el tablero, en qué rama y con qué orígenes")
+    g.set_defaults(func=cmd_hogar, necesita_perfil=True, sin_activar=True)
     v = sub.add_parser("_servir")                  # interno: el proceso del visor
     v.add_argument("--puerto", type=int, default=PUERTO_LIENZO)
     v.set_defaults(func=cmd_servir, necesita_perfil=True)

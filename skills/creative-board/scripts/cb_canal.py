@@ -26,17 +26,20 @@ import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cb_hogar as H  # noqa: E402
+
 VERSION_CONOCIDA = 1
 CANDADO_VENCE_S = 10
 LATIDO_CADA_S = 60
 PING_ESPERA_S = 10.0      # cuánto espera `puesta-al-dia` la respuesta a un ping (--ping-espera)
 PING_VENCE_S = 600        # un ping más viejo que esto es basura y se limpia
 NOMBRE_PING = re.compile(r"^ping-(.+)--(.+)\.json$")
-ID_CB = re.compile(r"^CB-\d{4,}$")
+ID_CB = H.ID_CB
 ID_ITEM = re.compile(r"^BL-\d{3,}$")
 ID_ORQ = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-NOMBRE_CB = re.compile(r"^CB-\d{4,}\.json$")
-NOMBRE_R = re.compile(r"^R-\d{3,}\.json$")
+NOMBRE_CB = H.ARCHIVO_CB
+NOMBRE_R = H.ARCHIVO_R
 ABIERTOS = ("borrador", "enviado", "en-trabajo", "reabierto")
 PROHIBIDOS = ("enviado", "reabierto", "verificado", "en-trabajo")
 
@@ -168,11 +171,34 @@ def validar_orq(por: str) -> str:
     return por
 
 
-def latido(cb: Path, por: str) -> None:
+def latido(cb: Path, por: str, atiende=...) -> None:
+    """Señal de vida (contrato §10). `atiende`: lista de orígenes (None dentro nombra «sin origen»); None = todos y no
+    se escribe; sin pasarlo, conserva lo que la sesión ya tenía anotado (así lo responde un ping sin perderlo)."""
     validar_orq(por)
     d = cb / ".local" / "orquestadores"
     d.mkdir(parents=True, exist_ok=True)
-    escribir_json(d / f"{por}.json", {"version": 1, "id": por, "latido": iso()})
+    if atiende is ...:
+        atiende = None
+        with contextlib.suppress(FileNotFoundError, Fallo):
+            atiende = leer_json(d / f"{por}.json").get("atiende")
+    datos = {"version": 1, "id": por, "latido": iso()}
+    if atiende is not None:
+        datos["atiende"] = list(atiende)
+    escribir_json(d / f"{por}.json", datos)
+
+
+def sesiones_vivas(cb: Path, vida_min: float = 30) -> list:
+    """[(id, atiende)] de las sesiones con señal de vida reciente. `atiende` None = todo."""
+    d = cb / ".local" / "orquestadores"
+    salida = []
+    if d.is_dir():
+        for f in sorted(d.glob("*.json")):
+            with contextlib.suppress(FileNotFoundError, Fallo, ValueError):
+                dato = leer_json(f)
+                vida = parse_iso(dato.get("latido"))
+                if vida and datetime.now(timezone.utc) - vida < timedelta(minutes=vida_min):
+                    salida.append((dato.get("id") or f.stem, dato.get("atiende")))
+    return salida
 
 
 # ───────────────────────── ping de vida ─────────────────────────
@@ -271,83 +297,69 @@ def git(repo: Path, *a: str, check: bool = True) -> str:
     return r.stdout
 
 
-def checkout_principal() -> Path:
-    r = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True)
-    if r.returncode != 0:
-        raise Fallo(4, "no estás en un repo git; usa --dir")
-    for linea in r.stdout.splitlines():
-        if linea.startswith("worktree "):
-            return Path(linea[len("worktree "):])
-    raise Fallo(4, "git worktree list no devolvió el checkout principal")
-
-
-# ───────────────────────── perfil (contrato §9) ─────────────────────────
-
-def seccion(texto: str, titulo: str):
-    """Líneas de la sección `## titulo` hasta el siguiente `## `; None si no existe."""
-    dentro, out, hallada = False, [], False
-    for l in texto.splitlines():
-        if l.startswith("## "):
-            if dentro:
-                break
-            dentro = l[3:].strip() == titulo
-            hallada = hallada or dentro
-            continue
-        if dentro:
-            out.append(l)
-    return out if hallada else None
-
-
-def datos_seccion(lineas) -> dict:
-    d = {}
-    for l in lineas:
-        m = re.match(r"^\s*[-*]\s+\*\*(.+?):\*\*\s*(.*)$", l)
-        if not m:
-            continue
-        clave, valor = m.group(1).strip(), m.group(2).strip()
-        tramos = re.findall(r"`([^`]*)`", valor)
-        d[clave] = tramos[0].strip() if tramos else valor.split("(")[0].strip()
-    return d
-
-
 def leer_perfil(ruta: Path):
-    """Devuelve (cb_datos, principal). Código 4 si Creative Board no está activado."""
-    try:
-        texto = ruta.read_text(encoding="utf-8")
-    except OSError:
+    """Devuelve (datos de la sección principal, rama principal). Código 4 si Creative Board no está activado."""
+    if not ruta.is_file():
         raise Fallo(4, f"no hay perfil en {ruta}: Creative Board no está activado")
-    sec = seccion(texto, "Creative Board")
-    if sec is None:
+    d = H.seccion_principal(ruta)
+    if not d["seccion"]:
         raise Fallo(4, "Creative Board no está activado: el perfil no tiene la sección «Creative Board»")
-    d = datos_seccion(sec)
-    act = d.get("Activado", "").lower()
-    if act in ("no",):
+    if d["activado"] is False:
         raise Fallo(4, "Creative Board no está activado (Activado: no)")
-    if act not in ("sí", "si"):
+    if d["activado"] is None:
         raise Fallo(4, "el perfil no dice «Activado: sí» en la sección «Creative Board»")
-    for k in ("Levantar la app", "Listar rutas"):
-        if not d.get(k):
-            raise Fallo(4, f"falta en el perfil, sección «Creative Board»: {k}")
-    rv = seccion(texto, "Repo y verificación") or []
-    principal = datos_seccion(rv).get("Rama principal") or "main"
-    return d, principal
+    for clave, nombre in (("levantar", "Levantar la app"), ("listar_rutas", "Listar rutas")):
+        if not d.get(clave):
+            raise Fallo(4, f"falta en el perfil, sección «Creative Board»: {nombre}")
+    return d, d.get("rama") or "main"
 
 
 class Ctx:
+    """Lo que un comando del canal necesita: el hogar, lo que esta sesión atiende y su perfil."""
+
     def __init__(self, args):
-        dir_ = getattr(args, "dir", None)
-        if dir_:
-            self.cb = Path(dir_).resolve()
-            self.repo = self.cb.parent
-        else:
-            self.repo = checkout_principal()
-            self.cb = self.repo / "creative-board"
-        perfil = getattr(args, "perfil", None)
-        ruta = Path(perfil) if perfil else self.repo / "backlog" / "PERFIL.md"
-        self.perfil, self.principal = leer_perfil(ruta)
-        if not self.cb.is_dir():
-            raise Fallo(4, f"no existe la carpeta {self.cb}")
+        try:
+            self.hogar = H.resolver_hogar(Path.cwd(), getattr(args, "dir", None), getattr(args, "perfil", None),
+                                          getattr(args, "repo", None))
+            self.contexto = self.hogar.modo == "contexto"
+            if self.contexto and self.hogar.perfil_invocante is not None and self.hogar.perfil_invocante.is_file():
+                self.perfil, self.principal = leer_perfil(self.hogar.perfil_invocante)
+            elif self.contexto:
+                self.perfil, self.principal = {}, "main"          # sesión de contexto: sin perfil
+            else:
+                self.perfil, self.principal = leer_perfil(self.hogar.perfil_invocante or Path("sin-perfil"))
+            self.cb = self.hogar.dir
+            if not self.cb.is_dir():
+                raise Fallo(4, f"no existe la carpeta {self.cb}")
+            if self.contexto:
+                with contextlib.suppress(OSError):
+                    H.registrar_repo_local(self.hogar)
+            self.atiende = H.que_atiende(self.hogar, getattr(args, "origen", None))
+        except H.ErrorHogar as e:
+            raise Fallo(e.codigo, e.mensaje)
+        self.repo = self.hogar.repo_invocante or self.cb.parent
         self.json = bool(getattr(args, "json", False))
+
+    def latido(self, por: str) -> None:
+        latido(self.cb, por, self.atiende)
+
+    def origen(self, c: dict, pants: dict):
+        return H.origen_de_comentario(c, pants, self.hogar)
+
+    def le_toca(self, c: dict, pants: dict) -> bool:
+        """True si el comentario es de un destino que esta sesión atiende (contrato §5.8)."""
+        return self.atiende is None or self.origen(c, pants) in self.atiende
+
+    def repo_de(self, origen_id):
+        """Checkout principal del repo de un origen, o None. En respaldo, el repo del perfil."""
+        if not self.contexto:
+            return self.repo
+        o = H.cargar_origenes(self.hogar).get(origen_id)
+        return o.repo if o is not None and o.estado == "listo" else None
+
+
+def nombre_destino(origen_id) -> str:
+    return origen_id if origen_id else "producto"
 
 
 def emitir(ctx: Ctx, texto: str, datos) -> None:
@@ -415,13 +427,17 @@ def espera_al_builder(c: dict) -> bool:
     return False
 
 
-def resumen(c: dict) -> dict:
+def resumen(c: dict, ctx: "Ctx | None" = None, pants: dict | None = None) -> dict:
     a = c.get("ancla") or {}
-    return {
+    r = {
         "id": c.get("id"), "camino": c.get("camino"), "estado": c.get("estado"),
         "ancla_tipo": a.get("tipo"), "pantalla": a.get("pantalla"), "tamano": a.get("tamano"),
         "carril": (c.get("contexto") or {}).get("carril"), "item": c.get("item"), "texto": c.get("texto"),
     }
+    if ctx is not None:
+        r["origen"] = ctx.origen(c, pants or {})
+        r["trabajo"] = c.get("trabajo")
+    return r
 
 
 def donde(r: dict) -> str:
@@ -432,33 +448,44 @@ def donde(r: dict) -> str:
     return f"{r['pantalla']}@{r['tamano']}" if r["tamano"] else r["pantalla"]
 
 
-def linea(c: dict) -> str:
-    r = resumen(c)
+def linea(c: dict, ctx: "Ctx | None" = None, pants: dict | None = None) -> str:
+    """Una línea por comentario. El origen se agrega solo con el hogar en contexto: en respaldo la salida no cambia."""
+    r = resumen(c, ctx, pants)
     r["_conexion"] = (c.get("ancla") or {}).get("conexion")
     t = " ".join((r["texto"] or "").split())
     t = t if len(t) <= 60 else t[:60].rstrip() + "…"
     carril = f"carril {r['carril']}" if r["carril"] else "base"
-    return f"{r['id']} · {r['camino']} · {r['ancla_tipo']} · {donde(r)} · {carril} · «{t}»"
+    medio = f" · {nombre_destino(r['origen'])}" if ctx is not None and ctx.contexto else ""
+    return f"{r['id']} · {r['camino']} · {r['ancla_tipo']} · {donde(r)}{medio} · {carril} · «{t}»"
 
 
-def envios(cb: Path, cache=None):
-    """(primer grupo: ahora y reabiertos, lista de rondas con sus comentarios pendientes)."""
+def envios(cb: Path, cache=None, filtro=None):
+    """(primer grupo: ahora y reabiertos, lista de rondas con sus comentarios pendientes).
+    `filtro(c)`: solo los comentarios que le tocan a la sesión; una ronda sin ninguno no aparece."""
     cs, rs = comentarios(cb, cache), rondas(cb, cache)
-    pend = [c for c in cs if es_pendiente(c, rs)]
+    pend = [c for c in cs if es_pendiente(c, rs) and (filtro is None or filtro(c))]
     ahora = [c for c in pend if c.get("estado") == "reabierto" or c.get("camino") != "ronda"]
     por_ronda = {}
     for c in pend:
         if c not in ahora:
             por_ronda.setdefault(c["ronda"], []).append(c)
     salida = []
-    for rid in sorted(por_ronda):
+    for rid in sorted(por_ronda, key=lambda r: (rs[r].get("enviada") or "", r)):
         orden = (rs[rid].get("comentarios") or [])
         lista = sorted(por_ronda[rid], key=lambda c: orden.index(c["id"]) if c["id"] in orden else 10**6)
         salida.append({"id": rid, "enviada": rs[rid].get("enviada"), "comentarios": lista})
     return ahora, salida
 
 
-def texto_envios(ahora, rondas_) -> str:
+def envios_de(ctx: "Ctx", cache=None):
+    """`envios` filtrado por lo que atiende esta sesión."""
+    if ctx.atiende is None:
+        return envios(ctx.cb, cache)
+    pants = pantallas(ctx.cb)
+    return envios(ctx.cb, cache, lambda c: ctx.le_toca(c, pants))
+
+
+def texto_envios(ahora, rondas_, lin=linea) -> str:
     n_ah = sum(1 for c in ahora if c.get("estado") != "reabierto")
     n_re = len(ahora) - n_ah
     partes = []
@@ -472,17 +499,23 @@ def texto_envios(ahora, rondas_) -> str:
         partes.append(f"{len(rondas_)} ronda" + ("s" if len(rondas_) > 1 else "") + f" ({det})")
     total = len(ahora) + len(rondas_)
     out = [f"{total} envío" + ("s" if total != 1 else "") + ": " + ", ".join(partes)]
-    out += [linea(c) for c in ahora]
+    out += [lin(c) for c in ahora]
     for r in rondas_:
         out.append(r["id"])
-        out += [linea(c) for c in r["comentarios"]]
+        out += [lin(c) for c in r["comentarios"]]
     return "\n".join(out)
 
 
-def json_envios(ahora, rondas_):
-    return {"ahora": [resumen(c) for c in ahora],
-            "rondas": [{"id": r["id"], "enviada": r["enviada"], "comentarios": [resumen(c) for c in r["comentarios"]]}
+def json_envios(ahora, rondas_, res=resumen):
+    return {"ahora": [res(c) for c in ahora],
+            "rondas": [{"id": r["id"], "enviada": r["enviada"], "comentarios": [res(c) for c in r["comentarios"]]}
                        for r in rondas_]}
+
+
+def formatos(ctx: "Ctx"):
+    """(función de línea, función de resumen) con el origen resuelto contra las pantallas del hogar."""
+    pants = pantallas(ctx.cb)
+    return (lambda c: linea(c, ctx, pants)), (lambda c: resumen(c, ctx, pants))
 
 
 # ───────────────────────── mutación con candado ─────────────────────────
@@ -524,12 +557,12 @@ def validar_item(item):
         raise Fallo(2, f"--item inválido: {item!r} (forma BL-NNN)")
 
 
-def expandir_commit(ctx: Ctx, h):
+def expandir_commit(ctx: Ctx, h, repo=None):
     if h is None:
         return None
     if re.fullmatch(r"[0-9a-f]{40}", h):
         return h
-    r = subprocess.run(["git", "-C", str(ctx.repo), "rev-parse", "--verify", "--quiet", f"{h}^{{commit}}"],
+    r = subprocess.run(["git", "-C", str(repo or ctx.repo), "rev-parse", "--verify", "--quiet", f"{h}^{{commit}}"],
                        capture_output=True, text=True)
     if r.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", r.stdout.strip()):
         raise Fallo(2, f"--commit no es un commit conocido: {h!r}")
@@ -541,14 +574,15 @@ def expandir_commit(ctx: Ctx, h):
 def cmd_esperar(args) -> int:
     ctx = Ctx(args)
     por = validar_orq(args.por)
-    latido(ctx.cb, por)
+    ctx.latido(por)
     t0 = ultimo = time.monotonic()
     cache = {}
     while True:
         atender_pings(ctx.cb, por)
-        ahora, rs = envios(ctx.cb, cache)
+        ahora, rs = envios_de(ctx, cache)
         if ahora or rs:
-            emitir(ctx, texto_envios(ahora, rs), json_envios(ahora, rs))
+            lin, res = formatos(ctx)
+            emitir(ctx, texto_envios(ahora, rs, lin), json_envios(ahora, rs, res))
             return 0
         trans = time.monotonic() - t0
         if args.tiempo is not None and trans >= args.tiempo:
@@ -556,31 +590,49 @@ def cmd_esperar(args) -> int:
         pausa = args.intervalo if args.tiempo is None else min(args.intervalo, max(0.0, args.tiempo - trans))
         time.sleep(pausa)
         if time.monotonic() - ultimo >= LATIDO_CADA_S:
-            latido(ctx.cb, por)
+            ctx.latido(por)
             ultimo = time.monotonic()
 
 
-def _grupos_extra(cb: Path):
-    cs = comentarios(cb)
+def _grupos_extra(cb: Path, filtro=None):
+    cs = [c for c in comentarios(cb) if filtro is None or filtro(c)]
     trab = [c for c in cs if c.get("estado") == "en-trabajo"]
     esp = [c for c in cs if espera_al_builder(c)]
     return trab, esp
 
 
+def otros_destinos(ctx: Ctx, vida_min: float = 30) -> list:
+    """Pendientes de entrega que esta sesión no atiende, por destino, y qué sesiones vivas los atienden."""
+    cs, rs, pants = comentarios(ctx.cb), rondas(ctx.cb), pantallas(ctx.cb)
+    cuenta = {}
+    for c in cs:
+        if es_pendiente(c, rs) and not ctx.le_toca(c, pants):
+            o = ctx.origen(c, pants)
+            cuenta[o] = cuenta.get(o, 0) + 1
+    vivas = sesiones_vivas(ctx.cb, vida_min)
+    salida = []
+    for o in sorted(cuenta, key=lambda x: (x is None, x or "")):
+        por_destino = sorted(i for i, at in vivas if at is None or o in at or (o == "contexto" and None in at))
+        salida.append({"origen": o, "pendientes": cuenta[o], "atendido_por": por_destino})
+    return salida
+
+
 def cmd_pendientes(args) -> int:
     ctx = Ctx(args)
     if args.por:
-        latido(ctx.cb, validar_orq(args.por))
-    ahora, rs = envios(ctx.cb)
+        ctx.latido(validar_orq(args.por))
+    ahora, rs = envios_de(ctx)
+    lin, res = formatos(ctx)
     if args.camino == "ahora":
         rs = []
     elif args.camino == "ronda":
         ahora = []
     hay = bool(ahora or rs)
-    texto = texto_envios(ahora, rs) if hay else "sin pendientes"
-    datos = json_envios(ahora, rs)
+    texto = texto_envios(ahora, rs, lin) if hay else "sin pendientes"
+    datos = json_envios(ahora, rs, res)
     if args.todos:
-        trab, esp = _grupos_extra(ctx.cb)
+        pants = pantallas(ctx.cb)
+        trab, esp = _grupos_extra(ctx.cb, None if ctx.atiende is None else (lambda c: ctx.le_toca(c, pants)))
         texto += "\n\nen trabajo:" if trab else "\n\nen trabajo: ninguno"
         for c in trab:
             t = c.get("tomado") or {}
@@ -589,8 +641,13 @@ def cmd_pendientes(args) -> int:
         texto += "\n\nesperan al builder:" if esp else "\n\nesperan al builder: ninguno"
         for c in esp:
             texto += f"\n{c['id']} · {c['estado']} · «{' '.join((c.get('texto') or '').split())[:60]}»"
-        datos["en_trabajo"] = [dict(resumen(c), tomado=c.get("tomado")) for c in trab]
-        datos["esperan_al_builder"] = [resumen(c) for c in esp]
+        datos["en_trabajo"] = [dict(res(c), tomado=c.get("tomado")) for c in trab]
+        datos["esperan_al_builder"] = [res(c) for c in esp]
+    if ctx.contexto and ctx.atiende is not None:
+        otros = otros_destinos(ctx)
+        datos["otros_destinos"] = otros
+        if otros:
+            texto += "\n\notros destinos: " + " · ".join(f"{o['origen'] or 'producto'} {o['pendientes']}" for o in otros)
     emitir(ctx, texto, datos)
     return 0
 
@@ -599,11 +656,12 @@ def cmd_ver(args) -> int:
     ctx = Ctx(args)
     cid = validar_cb(args.id)
     if args.por:
-        latido(ctx.cb, validar_orq(args.por))
+        ctx.latido(validar_orq(args.por))
     try:
         c = leer_json(ctx.cb / "comentarios" / f"{cid}.json")
     except FileNotFoundError:
-        raise Fallo(4, f"{cid} no existe")
+        rama = (H.estado_tablero(ctx.hogar) or {}).get("rama") if ctx.contexto else None
+        raise Fallo(4, f"{cid} no existe" + (f" en la rama {rama} del tablero" if rama else ""))
     a, cx = c.get("ancla") or {}, c.get("contexto") or {}
     pant = None
     if a.get("pantalla"):
@@ -611,10 +669,15 @@ def cmd_ver(args) -> int:
             pant = leer_json(ctx.cb / "pantallas" / f"{a['pantalla']}.json")
     copia = cx.get("copia")
     copia_abs = str((ctx.cb / copia).resolve()) if copia else None
+    copia_falta = ctx.contexto and bool(copia_abs) and not Path(copia_abs).exists()   # en respaldo, como siempre
+    origen = ctx.origen(c, {a["pantalla"]: pant} if pant else {})
+    repo_origen = ctx.repo_de(origen) if ctx.contexto else ctx.repo
     if ctx.json:
         d = dict(c)
-        d["copia_absoluta"] = copia_abs
+        d["copia_absoluta"] = None if copia_falta else copia_abs
         d["pantalla"] = pant
+        d["origen"] = origen
+        d["repo_origen"] = str(repo_origen) if repo_origen else None
         emitir(ctx, "", d)
         return 0
     L = [f"{cid} · {c.get('camino')} · {c.get('estado')} · autor {c.get('autor')} · {c.get('creado')}",
@@ -645,12 +708,17 @@ def cmd_ver(args) -> int:
                     L.append(f"  conexión: {json.dumps(cn, ensure_ascii=False)}")
     elif a.get("pantalla"):
         L.append(f"Pantalla {a['pantalla']}: no hay archivo en pantallas/")
+    if ctx.contexto:
+        L.append(f"Origen: {nombre_destino(origen)}" + (f" · repo {repo_origen}" if repo_origen else " · repo no resuelto en esta máquina")
+                 + (f" · trabajo {c.get('trabajo') or '—'}" if origen in ("contexto", None) else ""))
     L.append(f"Contexto: rama {cx.get('rama')} · commit {cx.get('commit')} · "
              + ("CON CAMBIOS SIN COMMITEAR (manda la copia)" if cx.get("sucio") else "sin cambios sin commitear")
              + f" · carril {cx.get('carril') or 'base'} · url {cx.get('url')}")
     if cx.get("vista"):
         L.append(f"  vista: {json.dumps(cx['vista'])}")
-    if copia_abs:
+    if copia_falta:
+        L.append("Copia: la copia se hizo en otra máquina")
+    elif copia_abs:
         L.append(f"Copia: {copia_abs}" + ("" if Path(copia_abs).exists() else " (el archivo no está)"))
     else:
         L.append("Copia: no hay" + (f" ({cx['copia_error']})" if cx.get("copia_error") else ""))
@@ -672,8 +740,9 @@ def cmd_tomar(args) -> int:
     ctx = Ctx(args)
     por = validar_orq(args.por)
     validar_item(args.item)
-    latido(ctx.cb, por)
+    ctx.latido(por)
     rs = rondas(ctx.cb)
+    pants = pantallas(ctx.cb)
     resultados, codigo = [], 0
     for cid in args.ids:
         validar_cb(cid)
@@ -681,6 +750,15 @@ def cmd_tomar(args) -> int:
     def aplicar_para(cid):
         def aplicar(c):
             t, e = c.get("tomado"), c.get("estado")
+            destino = ctx.origen(c, pants)
+            if not ctx.le_toca(c, pants):
+                quien = ("una sesión de contexto" if destino in ("contexto", None)
+                         else f"el orquestador del repo de {destino}")
+                raise Fallo(3, f"{cid} es de {nombre_destino(destino) if destino else 'contexto'}: lo toma {quien}")
+            if args.item and destino in ("contexto", None) and ctx.contexto:
+                raise Fallo(2, f"{cid} va a contexto: no tiene ítem de backlog; usa --trabajo")
+            if args.trabajo and not (ctx.contexto and destino in ("contexto", None)):
+                raise Fallo(2, f"{cid} va a una app: usa --item, no --trabajo")
             if t:
                 if e == "en-trabajo" and t.get("por") == por:
                     cambio = False
@@ -688,6 +766,8 @@ def cmd_tomar(args) -> int:
                         t["agente"], cambio = args.agente, True
                     if args.item and c.get("item") != args.item:
                         c["item"], cambio = args.item, True
+                    if args.trabajo and c.get("trabajo") != args.trabajo:
+                        c["trabajo"], cambio = args.trabajo, True
                     return "tomado" + ("" if cambio else " (sin cambios)"), cambio
                 if e == "en-trabajo" and args.retomar:
                     previo = t.get("por")
@@ -695,6 +775,8 @@ def cmd_tomar(args) -> int:
                     registrar_estado(c, "en-trabajo", "orquestador", por, f"retomado de {previo}")
                     if args.item:
                         c["item"] = args.item
+                    if args.trabajo:
+                        c["trabajo"] = args.trabajo
                     return f"tomado (retomado de {previo})", True
                 raise Fallo(3, f"{cid} ya lo tomó {t.get('por')} ({hace(t.get('fecha'))})")
             if e not in ("enviado", "reabierto"):
@@ -704,6 +786,8 @@ def cmd_tomar(args) -> int:
             c["tomado"] = {"por": por, "fecha": iso(), "agente": args.agente}
             if args.item:
                 c["item"] = args.item
+            if args.trabajo:
+                c["trabajo"] = args.trabajo
             registrar_estado(c, "en-trabajo", "orquestador", por)
             return "tomado", True
         return aplicar
@@ -744,8 +828,13 @@ def cmd_responder(args) -> int:
     if not por:
         raise Fallo(2, "falta --por")
     if args.rol == "orquestador":
-        latido(ctx.cb, validar_orq(por))
-    commit = expandir_commit(ctx, args.commit)
+        ctx.latido(validar_orq(por))
+    repo = None
+    if ctx.contexto and args.commit:
+        with contextlib.suppress(FileNotFoundError, Fallo):
+            c0 = leer_json(ctx.cb / "comentarios" / f"{cid}.json")
+            repo = ctx.repo_de(ctx.origen(c0, pantallas(ctx.cb)))
+    commit = expandir_commit(ctx, args.commit, repo)
 
     def aplicar(c):
         if args.estado and c.get("estado") != "en-trabajo":
@@ -772,7 +861,7 @@ def cmd_mover(args) -> int:
         raise Fallo(2, "falta --por")
     validar_item(args.item)
     if args.rol == "orquestador":
-        latido(ctx.cb, validar_orq(por))
+        ctx.latido(validar_orq(por))
     nota = (args.nota or "").strip()
     if est not in ("resuelto", "ya-no-aplica", "borrador", "en-trabajo", "enviado", "reabierto", "verificado"):
         raise Fallo(2, f"estado desconocido: {est!r}")
@@ -854,34 +943,44 @@ def parece_interfaz(f: str) -> bool:
     return p.suffix in EXT_UI or bool(DIR_UI & set(p.parts[:-1]))
 
 
-def estado_mapa(ctx: Ctx, pants: dict, hasta: str | None):
-    """Bloque 2: commits desde la última sincronización y pantallas afectadas."""
+def estado_mapa(ctx: Ctx, pants: dict, hasta: str | None, origen_id: str | None = None):
+    """Bloque 2: commits desde la última sincronización y pantallas afectadas. Con el hogar en contexto, por origen:
+    sus pantallas, su repo y `sincronizado_origenes[origen]`."""
     ruta = ctx.cb / "mapa.json"
     if not ruta.exists():
         return {"desde": None, "hasta": hasta, "commits": 0, "pantallas_afectadas": [], "archivos_sin_pantalla": [],
                 "pantallas_sin_archivos": [], "nota": "no hay mapa.json"}
     mapa = leer_json(ruta)
-    vivas = {i: p for i, p in pants.items() if not p.get("retirada")}
+    repo = ctx.repo_de(origen_id) if ctx.contexto else ctx.repo
+    if ctx.contexto:
+        propias = {i: p for i, p in pants.items() if H.origen_de_pantalla(p, ctx.hogar) == origen_id}
+        sinc = (mapa.get("sincronizado_origenes") or {}).get(origen_id)
+    else:
+        propias, sinc = pants, mapa.get("sincronizado")
+    vivas = {i: p for i, p in propias.items() if not p.get("retirada")}
     sin_arch = sorted(i for i, p in vivas.items() if not p.get("archivos"))
     r = {"desde": None, "hasta": hasta, "commits": 0, "pantallas_afectadas": [], "archivos_sin_pantalla": [],
          "pantallas_sin_archivos": sin_arch}
-    sinc = mapa.get("sincronizado")
+    if repo is None:
+        r["nota"] = f"el repo del origen «{origen_id}» no está en esta máquina: no se compara"
+        return r
     if not sinc or not sinc.get("commit"):
-        r["nota"] = "el mapa aún no se sincronizó: no se compara"
+        r["nota"] = "el mapa aún no se sincronizó: no se compara" if not ctx.contexto else \
+            f"el origen «{origen_id}» aún no se sincronizó: no se compara"
         return r
     r["desde"] = sinc["commit"]
     if not hasta:
         r["nota"] = "no se encontró la rama principal: no se compara"
         return r
-    salida = git(ctx.repo, "log", "--no-merges", "--format=%H%x1f%s", f"{sinc['commit']}..{hasta}", check=False)
-    if not salida and git(ctx.repo, "rev-parse", "--verify", "--quiet", f"{sinc['commit']}^{{commit}}", check=False) == "":
+    salida = git(repo, "log", "--no-merges", "--format=%H%x1f%s", f"{sinc['commit']}..{hasta}", check=False)
+    if not salida and git(repo, "rev-parse", "--verify", "--quiet", f"{sinc['commit']}^{{commit}}", check=False) == "":
         r["nota"] = "el commit sincronizado no existe en el repo: no se compara"
         return r
     commits = [l.split("\x1f", 1) for l in salida.splitlines() if l]
     r["commits"] = len(commits)
     todos, afect = set(), {}
     for h, asunto in commits:
-        fs = [f for f in git(ctx.repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", h,
+        fs = [f for f in git(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", h,
                              check=False).splitlines() if f]
         todos.update(fs)
         for i, p in vivas.items():
@@ -921,17 +1020,29 @@ def vigencia_nueva(c: dict, pants: dict, cambiados_desde, hasta):
     return "vigente" if marca != "por-revisar" else None
 
 
+def _commit_principal(repo: Path | None, rama: str | None) -> str | None:
+    if repo is None:
+        return None
+    for ref in ([rama] if rama else []) + ["HEAD"]:
+        h = git(repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).strip()
+        if h:
+            return h
+    return None
+
+
 def cmd_puesta_al_dia(args) -> int:
     ctx = Ctx(args)
     por = validar_orq(args.por)
-    latido(ctx.cb, por)
+    ctx.latido(por)
     cs, rs, pants = comentarios(ctx.cb), rondas(ctx.cb), pantallas(ctx.cb)
+    lin, res = formatos(ctx)
+    suyos = [c for c in cs if ctx.le_toca(c, pants)]
 
-    # 1. Sin atender
-    pend = [c for c in cs if es_pendiente(c, rs)]
+    # 1. Sin atender (de lo que esta sesión atiende)
+    pend = [c for c in suyos if es_pendiente(c, rs)]
     propios, vivos, huerf = [], [], []
     ajenos = []   # (comentario, orquestador, tiene señal reciente)
-    for c in cs:
+    for c in suyos:
         t = c.get("tomado")
         if c.get("estado") != "en-trabajo" or not t:
             continue
@@ -944,62 +1055,102 @@ def cmd_puesta_al_dia(args) -> int:
     respondieron = pinguear(ctx.cb, por, sin_senal, args.vida_min, args.ping_espera)
     for c, o, ok in ajenos:
         (vivos if ok or o in respondieron else huerf).append(c)
+    tablero = H.estado_tablero(ctx.hogar) if ctx.contexto else None
+    otros = otros_destinos(ctx, args.vida_min) if ctx.contexto and ctx.atiende is not None else []
 
-    # 2. Mapa contra código
-    ref = ctx.principal
-    hasta = git(ctx.repo, "rev-parse", "--verify", "--quiet", f"{ref}^{{commit}}", check=False).strip() or \
-        git(ctx.repo, "rev-parse", "--verify", "--quiet", "HEAD", check=False).strip() or None
-    mapa = estado_mapa(ctx, pants, hasta)
+    # 2. Mapa contra código: uno por origen que la sesión atiende
+    if ctx.contexto:
+        todos = H.cargar_origenes(ctx.hogar)
+        ids = [i for i in (ctx.atiende if ctx.atiende is not None else list(todos)) if i is not None]
+    else:
+        ids = [None]
+    mapas, hasta_de, ref = {}, {}, ctx.principal
+    for oid in ids:
+        if ctx.contexto:
+            o = H.cargar_origenes(ctx.hogar)[oid]
+            hasta_de[oid] = _commit_principal(o.repo, None if oid == "contexto" else o.rama)
+            ref = o.rama or "main"
+        else:
+            hasta_de[oid] = _commit_principal(ctx.repo, ctx.principal)
+        mapas[oid] = estado_mapa(ctx, pants, hasta_de[oid], oid)
 
     # 3. Vigencia
     memo = {}
 
-    def cambiados_desde(commit):
-        if not commit or not hasta:
-            return None
-        if commit not in memo:
-            ok = git(ctx.repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}", check=False)
-            memo[commit] = ([f for f in git(ctx.repo, "diff", "--name-only", commit, hasta, check=False).splitlines() if f]
-                            if ok else None)
-        return memo[commit]
+    def cambiados_para(oid):
+        hasta, repo = hasta_de.get(oid), (ctx.repo_de(oid) if ctx.contexto else ctx.repo)
+        if oid not in hasta_de and ctx.contexto:
+            o = H.cargar_origenes(ctx.hogar).get(oid)
+            hasta = _commit_principal(repo, None if oid == "contexto" else (o.rama if o else None))
+            hasta_de[oid] = hasta
+
+        def cambiados_desde(commit):
+            if not commit or not hasta or repo is None:
+                return None
+            if (oid, commit) not in memo:
+                ok = git(repo, "rev-parse", "--verify", "--quiet", f"{commit}^{{commit}}", check=False)
+                memo[(oid, commit)] = ([f for f in git(repo, "diff", "--name-only", commit, hasta, check=False).splitlines() if f]
+                                       if ok else None)
+            return memo[(oid, commit)]
+        return cambiados_desde, hasta
 
     cambios = []
     for c in cs:
         if c.get("estado") not in ABIERTOS and not espera_al_builder(c):
             continue
+        oid = ctx.origen(c, pants) if ctx.contexto else None
+        cambiados_desde, hasta = cambiados_para(oid)
         nueva = vigencia_nueva(c, pants, cambiados_desde, hasta)
         antes = (c.get("vigencia") or {}).get("marca")
         if nueva is None or nueva == antes:
             continue
 
-        def aplicar(fresco, nueva=nueva):
+        def aplicar(fresco, nueva=nueva, hasta=hasta):
             fresco["vigencia"] = {"marca": nueva, "revisado": iso(), "commit": hasta or (fresco.get("vigencia") or {}).get("commit")}
             return "ok", True
         mutar(ctx, c["id"], aplicar, tocar_actualizado=False)
         cambios.append({"id": c["id"], "antes": antes, "ahora": nueva})
 
-    datos = {"sin_atender": {"pendientes": [resumen(c) for c in pend], "propios": [resumen(c) for c in propios],
-                             "ajenos_vivos": [resumen(c) for c in vivos], "huerfanos": [resumen(c) for c in huerf]},
+    mapa = mapas[ids[0]] if ids else {"desde": None, "hasta": None, "commits": 0, "pantallas_afectadas": [],
+                                      "archivos_sin_pantalla": [], "pantallas_sin_archivos": []}
+    n_commits = sum(m["commits"] for m in mapas.values())
+    n_afect = sum(len(m["pantallas_afectadas"]) for m in mapas.values())
+    datos = {"sin_atender": {"pendientes": [res(c) for c in pend], "propios": [res(c) for c in propios],
+                             "ajenos_vivos": [res(c) for c in vivos], "huerfanos": [res(c) for c in huerf]},
              "mapa": mapa, "vigencia": cambios}
+    if ctx.contexto:
+        datos["tablero"] = tablero
+        datos["mapas"] = {oid: m for oid, m in mapas.items()}
+        datos["otros_destinos"] = otros
+        if len(ids) != 1:
+            del datos["mapa"]
     L = [f"puesta al día · sin atender: {len(pend)} pendientes, {len(propios)} propios, {len(vivos)} ajenos vivos, "
-         f"{len(huerf)} huérfanos · mapa: {mapa['commits']} commits, {len(mapa['pantallas_afectadas'])} pantallas afectadas"
+         f"{len(huerf)} huérfanos · mapa: {n_commits} commits, {n_afect} pantallas afectadas"
          f" · vigencia: {len(cambios)} cambiaron de marca",
          "", "1. Sin atender"]
+    if tablero:
+        L.append(f"  tablero: rama {tablero['rama']} · {tablero['sucio']} archivos sin commitear")
     for titulo, lista in (("pendientes de entrega (entrégalos)", pend), ("propios en trabajo (vuelve a entregarlos)", propios),
                           ("ajenos vivos (no los toques)", vivos), ("huérfanos (retómalos con tomar --retomar)", huerf)):
         L.append(f"  {titulo}:" + ("" if lista else " ninguno"))
-        L += [f"    {linea(c)}" for c in lista]
+        L += [f"    {lin(c)}" for c in lista]
+    for o in otros:
+        quien = ", ".join(o["atendido_por"]) if o["atendido_por"] else "nadie lo atiende"
+        L.append(f"  otros destinos: {nombre_destino(o['origen'])} {o['pendientes']} pendientes ({quien})")
     L += ["", "2. Mapa contra código"]
-    if mapa.get("nota"):
-        L.append(f"  {mapa['nota']}")
-    else:
-        L.append(f"  {mapa['commits']} commits en {ref} desde {mapa['desde'][:7]}")
-    for pa in mapa["pantallas_afectadas"]:
-        L.append(f"  {pa['id']}: " + "; ".join(f"{x['commit'][:7]} {x['asunto']}" for x in pa["commits"]))
-    if mapa["archivos_sin_pantalla"]:
-        L.append("  archivos de interfaz sin pantalla: " + ", ".join(mapa["archivos_sin_pantalla"]))
-    if mapa["pantallas_sin_archivos"]:
-        L.append("  pantallas sin `archivos` (no se pueden evaluar): " + ", ".join(mapa["pantallas_sin_archivos"]))
+    for oid, m in mapas.items():
+        pre = f"[{oid}] " if ctx.contexto else ""
+        if m.get("nota"):
+            L.append(f"  {pre}{m['nota']}")
+        else:
+            rama = (H.cargar_origenes(ctx.hogar)[oid].rama or "main") if ctx.contexto else ref
+            L.append(f"  {pre}{m['commits']} commits en {rama} desde {m['desde'][:7]}")
+        for pa in m["pantallas_afectadas"]:
+            L.append(f"  {pre}{pa['id']}: " + "; ".join(f"{x['commit'][:7]} {x['asunto']}" for x in pa["commits"]))
+        if m["archivos_sin_pantalla"]:
+            L.append(f"  {pre}archivos de interfaz sin pantalla: " + ", ".join(m["archivos_sin_pantalla"]))
+        if m["pantallas_sin_archivos"]:
+            L.append(f"  {pre}pantallas sin `archivos` (no se pueden evaluar): " + ", ".join(m["pantallas_sin_archivos"]))
     L += ["", "3. Vigencia"]
     L += [f"  {x['id']}: {x['antes']} → {x['ahora']}" for x in cambios] or ["  sin cambios de marca"]
     emitir(ctx, "\n".join(L), datos)
@@ -1025,6 +1176,8 @@ def _globales(p, sub: bool) -> None:
     d = argparse.SUPPRESS if sub else None
     p.add_argument("--dir", default=d, help="carpeta creative-board/ (por defecto, la del checkout principal)")
     p.add_argument("--perfil", default=d, help="perfil (por defecto, backlog/PERFIL.md del checkout principal)")
+    p.add_argument("--repo", default=d, help="repo de código desde el que se invoca (por defecto, el de la carpeta actual)")
+    p.add_argument("--origen", action="append", default=d, help="orígenes que atiende esta sesión (repetible)")
     p.add_argument("--json", action="store_true", default=argparse.SUPPRESS if sub else False,
                    help="salida como un objeto JSON")
 
@@ -1056,6 +1209,7 @@ def registrar(subcomandos) -> list:
     p.add_argument("--por", required=True)
     p.add_argument("--agente")
     p.add_argument("--item")
+    p.add_argument("--trabajo")
     p.add_argument("--retomar", action="store_true")
 
     p = nuevo("responder", "Deja una respuesta y, si corresponde, mueve el estado", cmd_responder)

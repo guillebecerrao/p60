@@ -31,10 +31,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cb_canal  # noqa: E402  (candado, escritura atómica y lectura compartidos con el canal)
+import cb_hogar as H  # noqa: E402
 
-CB_RE = re.compile(r"^CB-\d{4,}$")
-CB_ARCHIVO_RE = re.compile(r"^CB-\d{4,}\.json$")
-R_ARCHIVO_RE = re.compile(r"^R-\d{3,}\.json$")
+CB_RE = H.ID_CB
+CB_ARCHIVO_RE = H.ARCHIVO_CB
+R_ARCHIVO_RE = H.ARCHIVO_R
 ID_RE = re.compile(r"^[a-z0-9-]{1,60}$")
 BL_RE = re.compile(r"^BL-\d{3,}$")
 HASH_EXT_RE = re.compile(r"^[0-9a-f]{16}\.[a-z0-9]{1,8}$")
@@ -188,16 +189,6 @@ def _escribir_bytes(ruta: Path, datos: bytes) -> None:
             tmp.unlink()
 
 
-def _siguiente(carpeta: Path, patron, prefijo: str, ancho: int) -> int:
-    mayor = 0
-    with contextlib.suppress(OSError):
-        for n in os.listdir(carpeta):
-            if patron.match(n):
-                with contextlib.suppress(ValueError):
-                    mayor = max(mayor, int(n[len(prefijo):-5]))
-    return mayor + 1
-
-
 def _responsable(perfil_ruta: Path) -> str:
     """Persona «Responsable» del perfil (contrato §5.1, `autor`). Sin ella, «builder»."""
     try:
@@ -219,18 +210,30 @@ def _responsable(perfil_ruta: Path) -> str:
 class Comentarios:
     """Todo lo que escribe esta pieza. `commit_fn()` devuelve el commit actual de la rama principal."""
 
-    def __init__(self, cb: Path, repo: Path, perfil_ruta: Path, rama: str | None, commit_fn, emitir=None, carriles_fn=None):
+    def __init__(self, cb: Path, repo: Path, perfil_ruta: Path, rama: str | None, commit_fn, emitir=None,
+                 carriles_fn=None, hogar=None, origen_fn=None):
         self.cb = Path(cb)
         self.repo = Path(repo)
-        self.perfil_ruta = Path(perfil_ruta)
+        self.perfil_ruta = Path(perfil_ruta) if perfil_ruta else None
+        self.hogar = hogar                       # cb_hogar.Hogar; en contexto el comentario nace con su origen
+        self.origen_fn = origen_fn or (lambda oid: None)   # origen → (repo, rama, commit_fn) del checkout que lo muestra
         self.rama = rama
         self.commit_fn = commit_fn
         self.emitir = emitir or (lambda *a, **k: None)
         self.carriles_fn = carriles_fn or (lambda ident: None)   # id de carril → {pid: pantalla} de esa rama, o None
 
     # ---- lectura -------------------------------------------------------------------------------------
+    @property
+    def en_contexto(self) -> bool:
+        return self.hogar is not None and self.hogar.modo == "contexto"
+
     def autor(self) -> str:
-        return _responsable(self.perfil_ruta)
+        """Responsable del perfil; sin perfil y con el hogar en contexto, `user.name` de git del repo de contexto."""
+        if self.perfil_ruta is not None and self.perfil_ruta.is_file():
+            return _responsable(self.perfil_ruta)
+        if self.en_contexto and self.hogar.repo_contexto is not None:
+            return _git(self.hogar.repo_contexto, "config", "user.name") or "builder"
+        return "builder"
 
     def _ruta_c(self, cid: str) -> Path:
         if not isinstance(cid, str) or not CB_RE.match(cid):
@@ -268,21 +271,27 @@ class Comentarios:
         return cb_canal.comentarios(self.cb)
 
     # ---- contexto git (solo lectura) -----------------------------------------------------------------
-    def _contexto_git(self, rama=None) -> dict:
+    def _contexto_git(self, rama=None, origen=None) -> dict:
+        """Rama, commit y suciedad del checkout que mostraba la pantalla: el del repo **del origen** (contrato §5.1)."""
+        repo, rama_base, commit_fn = self.repo, self.rama, self.commit_fn
+        if self.en_contexto:
+            propio = self.origen_fn(origen if origen else "contexto")
+            if propio is not None:
+                repo, rama_base, commit_fn = propio
         commit = None
         if rama:
-            commit = _git(self.repo, "rev-parse", "--verify", "--quiet", rama + "^{commit}")
+            commit = _git(repo, "rev-parse", "--verify", "--quiet", rama + "^{commit}")
         if not commit:
-            commit = self.commit_fn()
-        nombre = rama or self.rama or _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD") or "main"
+            commit = commit_fn()
+        nombre = rama or rama_base or _git(repo, "rev-parse", "--abbrev-ref", "HEAD") or "main"
         try:
-            rel = self.cb.resolve().relative_to(self.repo.resolve()).as_posix()
+            rel = self.cb.resolve().relative_to(Path(repo).resolve()).as_posix()
         except ValueError:
             rel = None
         args = ["status", "--porcelain", "--", "."]
         if rel:
             args.append(":(exclude)" + rel)           # los propios comentarios no ensucian el árbol
-        estado = _git(self.repo, *args)
+        estado = _git(repo, *args)
         return {"rama": nombre, "commit": commit or ("0" * 40), "sucio": bool(estado)}
 
     # ---- escritura de un comentario, siempre con el candado -----------------------------------------
@@ -377,7 +386,14 @@ class Comentarios:
         rama = ctx_in.get("rama")
         if rama is not None and not (isinstance(rama, str) and re.match(r"^[\w./-]{1,200}$", rama)):
             raise Rechazo(400, "contexto.rama inválida")
-        git_ctx = self._contexto_git(rama)
+        origen, trabajo = None, None
+        if self.en_contexto:
+            pant = self.pantalla(ancla["pantalla"], carril) if ancla.get("pantalla") else None
+            origen = H.origen_de_comentario({"ancla": ancla}, {ancla["pantalla"]: pant} if pant else {}, self.hogar)
+            if origen in ("contexto", None):
+                trabajo = (pant or {}).get("trabajo") or (H.trabajo_de(pant["origen"]["valor"])
+                                                          if pant and pant["origen"]["tipo"] == "prototipo" else None)
+        git_ctx = self._contexto_git(rama, origen)
         espera_copia = bool(ctx_in.get("con_copia")) and camino == "ahora" and con_vista
         estado = "borrador" if (camino == "ronda" or espera_copia) else "enviado"
         autor = self.autor()
@@ -391,16 +407,21 @@ class Comentarios:
             "tomado": None, "ronda": None, "item": None, "hilo": [],
             "historial": [{"estado": estado, "fecha": ahora, "rol": "builder", "por": autor}],
         }
+        if self.en_contexto:                          # el comentario nace con su origen (contrato §5.1)
+            c["origen"] = origen
+            c["contexto"]["tablero_rama"] = H.rama_actual(self.hogar.dir)
+            if origen in ("contexto", None):
+                c["trabajo"] = trabajo
         carpeta = self.cb / "comentarios"
         try:
             with cb_canal.candado(self.cb):
                 carpeta.mkdir(parents=True, exist_ok=True)
-                n = _siguiente(carpeta, CB_ARCHIVO_RE, "CB-", 4)
-                while True:
-                    c["id"] = "CB-%04d" % n
+                for _ in range(50):                       # al azar; si el nombre existe, otro
+                    c["id"] = H.nuevo_id("CB")
                     if _escribir_exclusivo(carpeta / (c["id"] + ".json"), c):
                         break
-                    n += 1
+                else:
+                    raise Rechazo(409, "no se pudo crear un identificador libre")
         except cb_canal.Fallo as e:
             raise Rechazo(409, e.mensaje)
         return c
@@ -592,7 +613,7 @@ class Comentarios:
         `enviado` con su `R-NNN` y, AL FINAL, se escribe el archivo de la ronda: es la señal de envío."""
         ids = cuerpo.get("comentarios") if isinstance(cuerpo, dict) else None
         if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and CB_RE.match(i) for i in ids):
-            raise Rechazo(400, "comentarios: lista de CB-NNNN con al menos un borrador")
+            raise Rechazo(400, "comentarios: lista de CB-xxxx-xxxx con al menos un borrador")
         ids = list(dict.fromkeys(ids))
         por = self.autor()
         carpeta = self.cb / "rondas"
@@ -608,18 +629,16 @@ class Comentarios:
                     if c["estado"] != "borrador" or c["camino"] != "ronda":
                         raise Rechazo(409, "%s no es un borrador del camino ronda (está «%s»)" % (i, c["estado"]))
                 carpeta.mkdir(parents=True, exist_ok=True)
-                n = _siguiente(carpeta, R_ARCHIVO_RE, "R-", 3)
-                rid = "R-%03d" % n
+                rid = H.nuevo_id("R")
                 while (carpeta / (rid + ".json")).exists():
-                    n += 1
-                    rid = "R-%03d" % n
-                for i in sorted(ids, key=lambda k: actuales[k]["creado"] + k):
+                    rid = H.nuevo_id("R")
+                for i in sorted(ids, key=lambda k: actuales[k]["creado"]):   # estable: a igual segundo, el orden confirmado
                     c = actuales[i]
                     c["ronda"] = rid
                     self._registrar(c, "enviado", por)
                     c["actualizado"] = iso()
                     cb_canal.escribir_json(self._ruta_c(i), c)
-                orden = sorted(ids, key=lambda k: actuales[k]["creado"] + k)
+                orden = sorted(ids, key=lambda k: actuales[k]["creado"])   # estable: a igual segundo, el orden confirmado
                 ronda = {"version": 1, "id": rid, "enviada": iso(), "comentarios": orden}
                 _escribir_exclusivo(carpeta / (rid + ".json"), ronda)
         except cb_canal.Fallo as e:
@@ -652,7 +671,7 @@ class Comentarios:
     # ---- 7. archivos de copia (solo lectura) ------------------------------------------------------------
     def archivo_copia(self, nombre: str):
         """Ruta de `copias/CB-NNNN.html` o `copias/recursos/<hash>.<ext>`, o None. Solo esas dos formas."""
-        if re.match(r"^CB-\d{4,}\.html$", nombre):
+        if H.ARCHIVO_CB.match(nombre[:-5] + ".json") and nombre.endswith(".html"):
             ruta = self.cb / "copias" / nombre
         elif nombre.startswith("recursos/") and HASH_EXT_RE.match(nombre[len("recursos/"):]):
             ruta = self.cb / "copias" / nombre
@@ -678,8 +697,15 @@ def _servicio(h) -> Comentarios:
                 if k["id"] == ident:
                     return {p["id"]: p for p in k.get("pantallas_detalle", [])}
             return None
+        hogar = getattr(v.ctx, "hogar", None)
+
+        def origen_fn(oid):
+            o = H.cargar_origenes(hogar).get(oid) if hogar is not None else None
+            if o is None or o.repo is None or o.estado != "listo":
+                return None
+            return o.repo, (H.rama_actual(o.repo) if oid == "contexto" else o.rama), (lambda: v.commit_de(oid))
         s = v._comentarios = Comentarios(v.ctx.dir, v.ctx.repo, v.ctx.perfil, rama, v.commit_actual, v.emitir,
-                                         detalle_carril)
+                                         detalle_carril, hogar, origen_fn)
     return s
 
 
@@ -756,7 +782,7 @@ def _get_copia(h, m):
 
 def registrar(rutas_get: list, rutas_post: list) -> None:
     """Agrega las rutas de esta pieza a las tablas de `cb.py` (`RUTAS_GET`, `RUTAS_POST`)."""
-    c = r"(CB-\d{4,})"
+    c = r"(CB-(?:\d{4,}|[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4}))"
     rutas_post.extend([
         (re.compile(r"^/api/comentarios$"), _post_comentarios),
         (re.compile(r"^/api/comentarios/%s/copia$" % c), _post_copia),
@@ -767,5 +793,5 @@ def registrar(rutas_get: list, rutas_post: list) -> None:
     ])
     rutas_get.extend([
         (re.compile(r"^/api/retiradas$"), _get_retiradas),
-        (re.compile(r"^/copias/(CB-\d{4,}\.html|recursos/[0-9a-f]{16}\.[a-z0-9]{1,8})$"), _get_copia),
+        (re.compile(r"^/copias/(CB-(?:\d{4,}|[0-9a-hjkmnp-tv-z]{4}-[0-9a-hjkmnp-tv-z]{4})\.html|recursos/[0-9a-f]{16}\.[a-z0-9]{1,8})$"), _get_copia),
     ])

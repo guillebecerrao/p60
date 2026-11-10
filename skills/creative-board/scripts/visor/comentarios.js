@@ -46,7 +46,7 @@
   function esperaAlBuilder(c) { return c.estado === 'resuelto' || (c.estado === 'ya-no-aplica' && ultimoRol(c) !== 'builder'); }
   function esAbierto(c) { return ABIERTOS.indexOf(c.estado) >= 0; }
   function esCerrado(c) { return c.estado === 'verificado' || (c.estado === 'ya-no-aplica' && ultimoRol(c) === 'builder'); }
-  function numero(c) { return String(parseInt(c.id.slice(3), 10)); }
+  function numero(c) { return /^\d+$/.test(c.id.slice(3)) ? String(parseInt(c.id.slice(3), 10)) : c.id.slice(3); }
   function recorta(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
 
   function describirAncla(a) {
@@ -445,7 +445,7 @@
       if (C.filtro === 'espera') return esperaAlBuilder(c);
       if (C.filtro === 'cerrados') return esCerrado(c);
       return true;
-    }).sort(function (a, b) { return a.id < b.id ? 1 : -1; });
+    }).sort(function (a, b) { return a.creado < b.creado ? 1 : (a.creado > b.creado ? -1 : (a.id < b.id ? 1 : -1)); });
   }
 
   function avisoCarril(texto) {
@@ -588,7 +588,7 @@
   // ---------------------------------------------------------------------------------------------------------
   // Enviar ronda: revisión previa (contrato.md §6)
   // ---------------------------------------------------------------------------------------------------------
-  function borradoresDeRonda() { return comentarios().filter(function (c) { return c.estado === 'borrador' && c.camino === 'ronda'; }).sort(function (a, b) { return a.id < b.id ? -1 : 1; }); }
+  function borradoresDeRonda() { return comentarios().filter(function (c) { return c.estado === 'borrador' && c.camino === 'ronda'; }).sort(function (a, b) { return a.creado < b.creado ? -1 : (a.creado > b.creado ? 1 : (a.id < b.id ? -1 : 1)); }); }
 
   function cerrarRevision() { modalRonda.hidden = true; modalRonda.textContent = ''; }
 
