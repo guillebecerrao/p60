@@ -1,0 +1,214 @@
+/* Creative Board: script que el intermediario agrega a cada página HTML de la app (interfaz.md §3 y §4).
+
+   No necesita compilarse ni usa dependencias. El intermediario lo sirve en /__cb/pantalla.js con su
+   configuración delante:  window.__CB_CONFIG = { lienzo_origen, bloquear }.
+
+   Hace dos cosas:
+   1. Impide que la pantalla envíe datos a los destinos de analítica (reglas de `bloquear`).
+   2. Habla con el lienzo por postMessage. Solo acepta mensajes de su origen y solo le responde a él.
+        pantalla → lienzo   cb:lista { url, titulo, alto }      la página terminó de cargar
+                            cb:preparada { ok, paso_fallido }    terminó de aplicar los pasos del estado
+        lienzo → pantalla   cb:preparar { pasos }                aplica los pasos (contrato.md §4)
+
+   Los mensajes de comentarios (cb:modo, cb:elegido, cb:ubicar, cb:copiar) los agrega la pieza de comentarios
+   en `escuchar` y con el objeto `window.__cb`. */
+(function () {
+  'use strict';
+  if (window.__cb) return;
+  var cfg = window.__CB_CONFIG || {};
+  var cb = (window.__cb = { version: 1, bloqueadas: [], mensajes: {} });
+  var padre = window.parent !== window ? window.parent : null;
+  var origenLienzo = cfg.lienzo_origen;
+  var RUTA_BLOQUEADO = '/__cb/bloqueado';
+
+  function enviar(msg) { if (padre && origenLienzo) padre.postMessage(msg, origenLienzo); }
+
+  // ------------------------------------------------------------------------------------------------
+  // 1. Analítica bloqueada por defecto
+  //
+  // Corre antes que cualquier otro script de la página (el intermediario lo pone al inicio del <head>).
+  // Los destinos bloqueados se redirigen a /__cb/bloqueado, que responde vacío: la pantalla no se rompe
+  // y la petición nunca sale de esta máquina. Cubre fetch, XMLHttpRequest, sendBeacon y los atributos
+  // src/href creados desde JavaScript; las etiquetas que ya venían en el HTML las reescribe el intermediario.
+  // ------------------------------------------------------------------------------------------------
+  var reglas = (cfg.bloquear || []).map(function (r) {
+    return [r[0] ? new RegExp(r[0]) : null, r[1] ? new RegExp(r[1]) : null];
+  });
+
+  function bloqueada(url) {
+    if (!reglas.length || url == null) return false;
+    var u;
+    try { u = new URL(String(url), location.href); } catch (e) { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    if (u.pathname === RUTA_BLOQUEADO) return false;
+    var host = u.hostname.toLowerCase();
+    for (var i = 0; i < reglas.length; i++) {
+      if (reglas[i][0] && !reglas[i][0].test(host)) continue;
+      if (reglas[i][1] && !reglas[i][1].test(u.pathname)) continue;
+      return true;
+    }
+    return false;
+  }
+  var enviarBeacon = navigator.sendBeacon ? navigator.sendBeacon.bind(navigator) : null;
+  function registrar(url) {
+    var host = '';
+    try { host = new URL(String(url), location.href).hostname; } catch (e) {}
+    cb.bloqueadas.push(host || String(url).slice(0, 80));
+    if (enviarBeacon) { try { enviarBeacon(RUTA_BLOQUEADO + '?u=' + encodeURIComponent(host)); } catch (e) {} }
+  }
+  function revisar(url) {
+    if (bloqueada(url)) { registrar(url); return RUTA_BLOQUEADO; }
+    return url;
+  }
+
+  if (window.fetch) {
+    var fetchOriginal = window.fetch;
+    window.fetch = function (entrada, init) {
+      var url = typeof entrada === 'string' || entrada instanceof URL ? entrada : entrada && entrada.url;
+      if (bloqueada(url)) { registrar(url); return Promise.resolve(new Response('', { status: 200 })); }
+      return fetchOriginal.apply(this, arguments);
+    };
+  }
+  var abrirOriginal = XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open = function (metodo, url) {
+    var a = Array.prototype.slice.call(arguments);
+    a[1] = revisar(url);
+    return abrirOriginal.apply(this, a);
+  };
+  if (enviarBeacon) {
+    navigator.sendBeacon = function (url, datos) {
+      if (bloqueada(url)) { registrar(url); return true; }
+      return enviarBeacon(url, datos);
+    };
+  }
+  [[window.HTMLScriptElement, 'src'], [window.HTMLImageElement, 'src'], [window.HTMLIFrameElement, 'src'],
+   [window.HTMLLinkElement, 'href']].forEach(function (par) {
+    if (!par[0]) return;
+    var d = Object.getOwnPropertyDescriptor(par[0].prototype, par[1]);
+    if (!d || !d.set) return;
+    Object.defineProperty(par[0].prototype, par[1], {
+      configurable: true, enumerable: d.enumerable, get: d.get,
+      set: function (v) { d.set.call(this, revisar(v)); }
+    });
+  });
+  var setAttributeOriginal = Element.prototype.setAttribute;
+  Element.prototype.setAttribute = function (nombre, valor) {
+    if (nombre === 'src' || nombre === 'href') valor = revisar(valor);
+    return setAttributeOriginal.call(this, nombre, valor);
+  };
+
+  // ------------------------------------------------------------------------------------------------
+  // 2. Pasos del estado (contrato.md §4): almacenamiento → carga con la consulta → clic y esperar
+  //
+  // El lienzo carga la ruta con su `?consulta` ya puesta, así que normalmente la carga la hace él. Lo que no
+  // puede hacer es dejar valores en el almacenamiento del origen de la pantalla: lo hace este script y, si algo
+  // cambió, recarga una vez para que la app los lea al arrancar. Los pasos se guardan en sessionStorage de la
+  // pantalla para que una recarga (la recarga en caliente del servidor de desarrollo) vuelva a dejarla en su estado.
+  // ------------------------------------------------------------------------------------------------
+  // sessionStorage lo comparten todos los marcos del mismo origen dentro de una pestaña: cada pantalla guarda lo suyo
+  // bajo su propio nombre de marco (el lienzo pone `name="cb:<id>@<tamano>"` y `window.name` sobrevive a las recargas).
+  var SUFIJO = ':' + window.name;
+  var CLAVE_PASOS = '__cb_pasos' + SUFIJO, CLAVE_INTENTOS = '__cb_intentos' + SUFIJO, CLAVE_RUTA = '__cb_ruta' + SUFIJO;
+  var TOPE_MS = 5000;
+
+  function guardado(clave) { try { return JSON.parse(sessionStorage.getItem(clave)); } catch (e) { return null; } }
+  function guardar(clave, valor) { try { sessionStorage.setItem(clave, JSON.stringify(valor)); } catch (e) {} }
+  function olvidar() { try { [CLAVE_PASOS, CLAVE_INTENTOS, CLAVE_RUTA].forEach(function (k) { sessionStorage.removeItem(k); }); } catch (e) {} }
+  function dormir(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
+
+  function esperarElemento(selector, limite) {
+    var fin = Date.now() + limite;
+    return new Promise(function (ok) {
+      (function sondear() {
+        var el = null;
+        try { el = document.querySelector(selector); } catch (e) { return ok(null); }
+        if (el || Date.now() > fin) return ok(el);
+        setTimeout(sondear, 50);
+      })();
+    });
+  }
+
+  // Devuelve { ok, paso_fallido } o null si la página se está recargando y seguirá en la carga siguiente.
+  async function aplicarPasos(pasos) {
+    var i, p, fallo = null;
+    // 1. almacenamiento
+    var cambio = false;
+    for (i = 0; i < pasos.length; i++) {
+      p = pasos[i];
+      if (p.accion !== 'almacenamiento') continue;
+      try {
+        var almacen = p.donde === 'sesion' ? sessionStorage : localStorage;
+        if (almacen.getItem(p.clave) !== String(p.valor)) { almacen.setItem(p.clave, String(p.valor)); cambio = true; }
+      } catch (e) { if (fallo === null) fallo = i + 1; }
+    }
+    var intentos = guardado(CLAVE_INTENTOS) || 0;
+    if (cambio && intentos < 2) { guardar(CLAVE_INTENTOS, intentos + 1); location.reload(); return null; }
+    // 2. carga con la consulta
+    for (i = 0; i < pasos.length; i++) {
+      p = pasos[i];
+      if (p.accion !== 'url') continue;
+      if (location.search !== p.consulta) {
+        if (intentos < 2) { guardar(CLAVE_INTENTOS, intentos + 1); location.replace(location.pathname + p.consulta + location.hash); return null; }
+        if (fallo === null) fallo = i + 1;
+      }
+    }
+    // 3. clic y esperar, en el orden escrito
+    for (i = 0; i < pasos.length && fallo === null; i++) {
+      p = pasos[i];
+      if (p.accion === 'clic') {
+        var el = await esperarElemento(p.selector, 2000);
+        if (!el) { fallo = i + 1; break; }
+        el.click();
+      } else if (p.accion === 'esperar') {
+        if (p.selector) { if (!(await esperarElemento(p.selector, TOPE_MS))) fallo = i + 1; }
+        else await dormir(Math.max(0, Math.min(+p.ms || 0, TOPE_MS)));
+      }
+    }
+    try { sessionStorage.removeItem(CLAVE_INTENTOS); } catch (e) {}
+    return { ok: fallo === null, paso_fallido: fallo };
+  }
+
+  async function preparar(pasos) {
+    var r = await aplicarPasos(pasos);
+    if (r) enviar({ type: 'cb:preparada', ok: r.ok, paso_fallido: r.paso_fallido });
+  }
+
+  // ------------------------------------------------------------------------------------------------
+  // Mensajes con el lienzo
+  // ------------------------------------------------------------------------------------------------
+  cb.mensajes['cb:preparar'] = function (m) {
+    var pasos = Array.isArray(m.pasos) ? m.pasos : [];
+    if (!pasos.length) { olvidar(); return enviar({ type: 'cb:preparada', ok: true, paso_fallido: null }); }
+    guardar(CLAVE_PASOS, pasos);
+    guardar(CLAVE_RUTA, location.pathname);
+    preparar(pasos);
+  };
+
+  // Otras piezas agregan su manejador en `window.__cb.mensajes['cb:…']`.
+  window.addEventListener('message', function (e) {
+    if (!padre || e.source !== padre || e.origin !== origenLienzo) return;
+    var m = e.data;
+    if (!m || typeof m.type !== 'string') return;
+    var f = cb.mensajes[m.type];
+    if (f) f(m, e);
+  });
+
+  cb.enviar = enviar;
+
+  // Dentro del lienzo, la barra de desarrollo de Astro estorba y se oculta (solo en el marco, solo en pantalla).
+  if (padre) {
+    var estilo = document.createElement('style');
+    estilo.setAttribute('data-cb-ui', '');
+    estilo.textContent = 'astro-dev-toolbar{display:none!important}';
+    document.documentElement.appendChild(estilo);
+  }
+
+  function lista() {
+    enviar({ type: 'cb:lista', url: location.pathname + location.search, titulo: document.title,
+             alto: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) });
+    // Si el lienzo ya preparó esta pantalla antes (recarga en caliente), se deja otra vez en su estado.
+    var pasos = guardado(CLAVE_PASOS);
+    if (padre && pasos && guardado(CLAVE_RUTA) === location.pathname) preparar(pasos);
+  }
+  if (document.readyState === 'complete') lista(); else window.addEventListener('load', lista);
+})();
