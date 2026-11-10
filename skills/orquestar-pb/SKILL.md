@@ -1,13 +1,13 @@
 ---
 name: orquestar-pb
 description: Orquesta la entrega de software con agentes en paralelo desde un backlog en archivos — registra pedidos, prioriza, reparte ítems aprobados a worktrees, integra, prepara la revisión humana y lleva lo validado a producción.
-version: 2.1
+version: 2.2
 status: active
 scope: global
 triggers: ["orquestar-pb", "orquestar la entrega", "sigue con el backlog", "agrega al backlog", "trabaja el backlog con agentes", "qué me toca revisar", "arma un lote", "pasa esto a prod", "retoma la entrega"]
 requires_context: ["repo de código con git y worktrees", "python3 ≥ 3.9", "backlog/PERFIL.md (lo crea el primer uso)", "opcional: context repo P60 (contexto para construcción directa; requisito del ciclo completo)"]
 bibliography: "Kanban (Anderson) · Shape Up (Singer) · Accelerate (Forsgren, Humble, Kim)"
-last_sync: 2026-11-04
+last_sync: 2026-11-10
 ---
 
 # Orquestar PB
@@ -31,6 +31,7 @@ defecto de esta skill. Abajo, `backlog.py` es `python3 <carpeta de esta skill>/s
 | Integrar, preparar una revisión o pasar a producción | `references/entrega.md` |
 | Presentar lotes, pedir decisiones, reportar estado | `references/comunicacion.md` |
 | Elegir el modo; trabajar en ciclo completo con el context repo | `references/ciclo-completo.md` |
+| Comentarios de Creative Board (solo si el perfil lo activa) | `references/creative-board.md` |
 | Crear un ítem, perfil, revisión, decisiones o retorno | `templates/` |
 
 ## When to Use
@@ -72,9 +73,10 @@ de sesión (`references/ciclo-completo.md` §1).
    declara `contexto:` y la ruta no existe, avisa una vez: todo irá en construcción directa sin contexto.
 5. Reconcilia con la realidad: `backlog.py chequeo`, `git worktree list`, PRs abiertos y últimas ejecuciones de CI.
    El estado escrito es una hipótesis hasta que lo contrastas.
-6. **Los agentes mueren con la sesión.** Un ítem `en-curso` sin agente vivo se relanza con un encargo nuevo que incluya
+6. **Creative Board** (solo si `PERFIL.md` tiene la sección con `Activado: sí`; sin sección se ofrece una vez; con `no`, nada): `puesta-al-dia` y deja `esperar` en segundo plano, según `references/creative-board.md` §1, §3 y §4.
+7. **Los agentes mueren con la sesión.** Un ítem `en-curso` sin agente vivo se relanza con un encargo nuevo que incluya
    rama, commits, PR y último informe.
-7. Reporta en ≤ 8 líneas: carriles activos, qué espera a la persona responsable y qué arranca ahora. Arranca la vuelta.
+8. Reporta en ≤ 8 líneas: carriles activos, qué espera a la persona responsable y qué arranca ahora. Arranca la vuelta.
 
 ### Vuelta de trabajo
 
@@ -83,7 +85,7 @@ cuando termine un carril o un pipeline. En este orden, porque lo más cercano a 
 
 1. **Medir** capacidad: máquina, CI, agentes vivos y atención humana (criterios §3).
 2. **Destrabar** lo más cercano a producción: CI rojo, integración, entorno de revisión, deploy, resultados vencidos.
-3. **Revisar** lo que entregaron los carriles y cerrar los agentes que terminaron.
+3. **Revisar** lo que entregaron los carriles y cerrar los agentes que terminaron. Con Creative Board activo, corre `pendientes` y devuelve el estado de los comentarios (`references/creative-board.md` §4 y §7).
 4. **Empezar** solo si hay capacidad, un ítem `aprobado` y espacio en Validar.
 5. **Reponer:** si Listo tiene menos de 2 × carriles, propón una sesión de refinamiento de ~15 min (qué ítem y 3
    preguntas concretas), como máximo una vez al día.
@@ -95,6 +97,7 @@ Si no hay nada para la persona responsable, la vuelta es silenciosa.
 
 - **Modo:** con cada pedido, infiere si es construcción directa o ciclo completo; si cambia, anúncialo en una línea
   («Modo: ciclo completo, porque…») y carga `references/ciclo-completo.md` cuando corresponda.
+- **Creative Board activo:** los comentarios del tablero son otra entrada de pedidos; los ruteas por el camino `ahora` o `ronda` (`references/creative-board.md` §5 y §6).
 - **Registra todo en el mismo turno** en que lo oyes (`backlog.py nuevo`, `retrabajo`); antes de crear, busca
   duplicados. Cada ítem declara su **vía** (`evidencia | mantenimiento | urgencia | apuesta`). Tabla de entradas y
   vías: `references/estados.md`.

@@ -1,10 +1,10 @@
 ---
 component: orquestar-pb
 type: skill
-version: 2.1
+version: 2.2
 status: active
 agent_role: architect
-last_sync: 2026-11-04
+last_sync: 2026-11-10
 depends_on: [SKILL-format, ADR-002, redactar-prd, disenar-experimento, decision-ship, bibliotecario-evidencia]
 ---
 
@@ -34,6 +34,8 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
   - Todo ítem nace en `borrador` (regla 4); `aprobado` y `validado` los mueve la persona responsable.
   - Si el proyecto tiene su propia skill de orquestación con otro nombre, esa manda. Si se llama `orquestar-pb`, se
     retira y lo propio del proyecto pasa a `backlog/PERFIL.md`.
+  - **Creative Board es opcional.** Solo con la sección «Creative Board» del perfil y `Activado: sí` se cargan `references/creative-board.md` y los comandos de `creative-board/scripts/cb_canal.py`; sin la sección, o con `no`, la skill se comporta igual que en 2.1. Se ofrece una sola vez y la respuesta queda anotada en el perfil.
+  - Un comentario de Creative Board es el único canal hacia los agentes: el orquestador lo toma (uno solo por comentario), lo entrega y devuelve el estado; nunca marca `enviado`, `reabierto` ni `verificado`.
   - En construcción directa no aplican las obligaciones de `references/ciclo-completo.md` §2 a §5.
 
 ## Criterios de aceptación
@@ -49,6 +51,11 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 - [x] `templates/item.md` con `via`, `acepta`, `trazabilidad.evidencia`, `trazabilidad.spec`, `resultado.experimento`.
 - [x] Registrada en `skills/_index.md` como transversal de Build.
 - [x] Prueba en frío con un agente sin contexto en ambos modos (2026-11-02). Corregido lo que encontró: `campo()` con valor vacío y comentario, `--origen` a `trazabilidad.origen`, chequeo de evidencia sin respaldo, camino sin remoto ni CI, dónde vive `backlog/` (rutas absolutas en el encargo), cierre del lote al mergear, analyze-gate en ciclo completo, cita del Iteration PRD como `<epica>/<feature>#<NN>`, «sin traza» solo para evidencia o sin vía.
+- [x] `references/creative-board.md`: activación única, comandos, puesta al día, espera en segundo plano, camino `ahora`
+      (textual, sin priorizar, ítem corrido de ajustes, ajuste mayor vuelve a la ronda) y camino `ronda` (retrabajo,
+      agrupación para aprobación, borrador a refinamiento); `SKILL.md` solo suma una fila y tres líneas.
+- [x] `templates/perfil.md` con la sección «Creative Board» del contrato (`creative-board/references/contrato.md` §9).
+- [x] Sin la sección, o con `Activado: no`, el flujo de 2.1 no cambia.
 
 ## Decisiones (ADR inline)
 - **Carpeta `scripts/`** (no está en el estándar original de skills): `backlog.py` es el único lugar que genera el
@@ -61,6 +68,10 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 - **Modos `direct` y `full-cycle`, inferidos por pedido** (no «construcción» y «P60» fijados en el perfil): usar la
   skill ya es usar P60, y una misma sesión alterna entre trabajo con y sin ciclo de vida. Decisión de Guillermo,
   2026-11-04, que agrega que en construcción directa el contexto igual informa el diseño y la implementación.
+- **Lo operativo de Creative Board va a una referencia, no a `SKILL.md`** (decisión de BL-005): el estándar pide un
+  `SKILL.md` lean y la mayoría de los proyectos no lo activan. El costo es una indirección en cada arranque con la
+  sección activa. Los comandos viven en la skill `creative-board` (`scripts/cb_canal.py`); aquí solo se decide cuándo
+  invocarlos.
 - **`validado` conserva su nombre** aunque en P60 `validated` llega tras el experimento: renombrarlo a `aceptado`
   rompería los backlogs existentes. La diferencia se explica en `references/estados.md` §1. *Revisar* en la próxima
   versión mayor.
@@ -72,3 +83,4 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 | 1.1 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | `mover` valida saltos de estado, registra quién mueve los estados de la persona responsable y llena `asignacion`. |
 | 2.0 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Renombrada a `orquestar-pb`. Modos `direct` y `full-cycle` inferidos por pedido; `modo:` sale del perfil; `references/p60.md` → `references/ciclo-completo.md`. |
 | 2.1 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Ciclo completo: la instrumentación y el prototipo vienen del Handoff; el experimento no se exige (ADR-003). |
+| 2.2 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Canal de Creative Board: `references/creative-board.md`, sección «Creative Board» en `templates/perfil.md` y tres líneas en `SKILL.md`. Opcional: sin la sección del perfil nada cambia. |
