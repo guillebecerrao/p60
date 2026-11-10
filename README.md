@@ -136,7 +136,7 @@ Todo queda en una carpeta `p60/` autocontenida y compartible por git; afuera sol
 | `p60 update` | Actualiza el framework sin pisar lo que editaste |
 | `p60 doctor` | Revisa prerequisitos, versión y guardarraíles |
 | `p60 skills` · `p60 agents` | Qué sabe hacer el agente y sus perfiles expertos |
-| `p60 skills add <skill>` | Instala una skill global en tus skills de usuario (p. ej. `orquestar-pb`, para construir con agentes en el repo de código) |
+| `p60 skills add <skill>` | Instala una skill global en tus skills de usuario: `orquestar-pb`, para construir con agentes en el repo de código, y `creative-board` (en prueba), para ver las pantallas de tu producto en un tablero local y comentar sobre ellas |
 | `p60 self-update` | Actualiza el comando en tu computador |
 
 ### Preguntas frecuentes

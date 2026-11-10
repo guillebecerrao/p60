@@ -2,6 +2,18 @@
 
 Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `install.sh` instala el último release y `p60 update` lleva cada producto a la versión del CLI instalado.
 
+## Sin publicar
+
+Cambios integrados que todavía no tienen versión ni tag. No llegan con `install.sh` ni con `p60 self-update`.
+
+- **Skill nueva `creative-board`** (Build, `scope: global`, en `draft`): un tablero local en el navegador donde ves las pantallas reales de tu producto como flujos conectados y dejas comentarios anclados a lo que ves. Los comentarios llegan a los agentes a través de `orquestar-pb`, por dos caminos: `ahora` para un ajuste acotado y `ronda` para lo grande. Cada comentario guarda el elemento, una copia de la pantalla y el commit. El tablero también muestra las pantallas de cada rama en construcción. Todo el estado vive en `creative-board/` del repo de código. Sin dependencias: Python 3 de la biblioteca estándar. Es una apuesta: falta probarla en un producto real antes de publicarla.
+- **Opcional y con primer uso para productos en marcha:** `orquestar-pb` (2.2) la ofrece una sola vez y anota la respuesta en `backlog/PERFIL.md`; sin esa sección no cambia nada. El primer uso reconoce cómo se levanta la app, arma el primer mapa, lo enlaza con el backlog y pone al día las ramas abiertas sin rehacerlas. El mapa puede partir solo con las pantallas del trabajo en curso.
+- **El mapa se mantiene al terminar:** quien crea o cambia una pantalla actualiza su archivo en `creative-board/pantallas/`; `cb.py chequeo` compara el mapa con las rutas reales y avisa de lo que falta.
+- **ADR-004** (propuesto): estado en archivos en el repo de código, pantallas vivas a través de un intermediario local, el orquestador como único canal hacia los agentes y skill global con sus scripts dentro.
+- `.gitignore` del repo ignora `__pycache__/`.
+
+**Para probarla desde un clon:** `tools/p60 skills add orquestar-pb` y `tools/p60 skills add creative-board`. El CLI no cambió: ya instala cualquier skill global con su carpeta completa.
+
 ## v2.4.1 — 2026-11-04
 
 - README y `etapas.json` (1.3): segunda línea bajo el tagline, «Descubre, diseña y construye tu producto, y deja que tu estrategia madure con él.» (es/pt/en; clave `subtitulo`). Suma la estrategia emergente, una de las ideas centrales del framework.
