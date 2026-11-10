@@ -1632,7 +1632,8 @@ class Visor:
             with contextlib.suppress(OSError):
                 st = os.stat(d / nombre)
                 resultado[(tipo, tipo)] = (st.st_mtime_ns, st.st_size)
-        for tipo, carpeta in (("pantalla", "pantallas"), ("comentario", "comentarios"), ("ronda", "rondas")):
+        for tipo, carpeta in (("pantalla", "pantallas"), ("comentario", "comentarios"), ("ronda", "rondas"),
+                              ("aprobacion", ".local/aprobaciones")):
             with contextlib.suppress(OSError):
                 with os.scandir(d / carpeta) as it:
                     for e in it:
@@ -1869,6 +1870,7 @@ class Visor:
             "perfiles": {o.id: {k: o.datos[k] for k in ("levantar", "carpeta", "listar_rutas", "espera", "puerto", "analitica")}
                          for o in self.origenes.values() if o.datos},
             "destinos": self.destinos(list(comentarios.values()), list(rondas.values()), pantallas) if self.en_contexto else [],
+            "aprobaciones": cb_aprobaciones.para_estado(d) if cb_aprobaciones else [],
         }
         return datos
 
@@ -1999,6 +2001,11 @@ except ImportError:
     pass
 if _CARRILES:
     _CARRILES.registrar_rutas(RUTAS_GET, RUTAS_POST)
+try:                                    # aprobación de un carril (interfaz.md §3): solicitud por el canal, sin git
+    import cb_aprobaciones
+    cb_aprobaciones.registrar_rutas(RUTAS_GET, RUTAS_POST)
+except ImportError:
+    cb_aprobaciones = None
 ESTATICOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
 # `pantalla.js` es del intermediario (lleva su configuración delante): no se sirve como archivo estático.

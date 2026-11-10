@@ -532,7 +532,7 @@ borrador → enviado → en-trabajo → resuelto → verificado
 | `en-trabajo` | Un orquestador lo tomó y lo entregó a un agente o lo asoció a un ítem. | **orquestador**, con `cb.py tomar`, desde `enviado` o `reabierto`. |
 | `resuelto` | El cambio está hecho y espera la mirada del builder. | **agente** u **orquestador**, desde `en-trabajo`, con una respuesta en el hilo obligatoria. |
 | `ya-no-aplica` | El comentario no corresponde a lo que hay. | **agente** u **orquestador**, desde `en-trabajo`, con el motivo en el hilo («ya no aplica porque…»). **builder**, para descartar un `borrador` o para confirmar el de un agente. |
-| `reabierto` | El builder no quedó conforme o lo reformuló. Vuelve a entregarse. | **builder**, desde `resuelto` o `ya-no-aplica`, con texto en el hilo. Vacía `tomado`. |
+| `reabierto` | El builder no quedó conforme, lo reformuló o contestó a lo que se le preguntó. Vuelve a entregarse. | **builder**, desde `resuelto` o `ya-no-aplica`, con texto en el hilo (al «Reabrir» o al «Responder», que aquí es lo mismo). Vacía `tomado`. |
 | `verificado` | El builder comprobó el resultado. Terminal. | **Solo builder**, desde `resuelto`. |
 
 Reglas:
@@ -543,6 +543,21 @@ Reglas:
 - **Solo el builder marca `verificado`, `reabierto` y `enviado`.** Esas transiciones existen únicamente en la
   interfaz del visor; `cb.py` no tiene comando que las haga y `cb.py chequeo` denuncia cualquier registro del
   `historial` que las atribuya a otro rol.
+- **Responder (BL-020).** El builder contesta en el hilo, desde el visor, mientras el comentario no esté cerrado: el
+  agente suele preguntar («¿quieres quitar también el otro?») y la persona necesita dónde contestar. La respuesta es una
+  entrada del `hilo` con `rol: builder` y su efecto sobre el estado es el más simple que respeta las invariantes
+  (solo el builder deja `enviado`, `reabierto` y `verificado`):
+
+  | El comentario está… | Al responder el builder |
+  |---|---|
+  | `borrador` | Se rechaza (409): se edita o se envía. |
+  | `enviado` o `reabierto`, sin tomar | Se agrega al hilo, sin cambio de estado. Llega al orquestador junto con el comentario, con su hilo. |
+  | `en-trabajo` | Se agrega al hilo, sin cambio de estado. Queda **sin entregar** hasta que `esperar` se la entrega, una sola vez, a quien lo tiene tomado (§5.6, `tomado.hilo_visto`). |
+  | `resuelto`, o `ya-no-aplica` sin confirmar | Pasa a `reabierto` con la respuesta como motivo y vacía `tomado`: es la transición `reabierto` de siempre, que ya se entrega al orquestador. |
+  | `verificado`, o `ya-no-aplica` confirmado | Se rechaza (409): terminal. Lo nuevo va en un comentario nuevo. |
+
+  Un agente o un orquestador sigue respondiendo con `cb.py responder` sin `--estado`; el hilo muestra a todos en orden,
+  cada entrada con su `rol`.
 - Toda transición fuera de esta tabla se rechaza. No hay forma de forzarla.
 - **Abiertos:** `borrador`, `enviado`, `en-trabajo`, `reabierto`. **Esperan al builder:** `resuelto`, y `ya-no-aplica`
   cuando el último registro del `historial` no es del builder. **Cerrados:** `verificado`, y `ya-no-aplica` cuando el
@@ -589,6 +604,7 @@ escrito en el archivo para que una segunda sesión lo vea.
 | `por` | sí | texto | Identificador de quien lo tomó (el `--por` de `cb.py`): `orq-<AAAAMMDD>-<4 hex>` para un orquestador, `ctx-<AAAAMMDD>-<4 hex>` para una sesión de contexto. |
 | `fecha` | sí | fecha | Cuándo lo tomó. |
 | `agente` | sí | texto o `null` | Agente al que se lo entregó. `null` mientras no lo entrega. |
+| `hilo_visto` | no | entero | Cuántas entradas del `hilo` ya vio quien lo tomó. Lo escribe `tomar` (largo del hilo al tomar) y `esperar` (largo que tenía el hilo al leerlo, tras imprimir). Las entradas `builder` del `hilo` desde esa posición, con el comentario `en-trabajo`, son **respuestas sin entregar** (§5.4, «Responder»). Sin el campo (tomado antes de que existiera) no hay respuestas por entregar; el visor lo inicializa en la primera respuesta. |
 
 ### 5.7 Ejemplo
 
@@ -1018,6 +1034,42 @@ Carriles en modo de respaldo (`base` y `bases.app` dicen lo mismo):
 }
 ```
 
+### 8.1 Aprobar un carril: `.local/aprobaciones/AP-ID.json`
+
+La persona builder ve el cambio de un agente en su carril y quiere quedarse con esa versión: **aprobar** el carril. El
+tablero **no ejecuta git**. Aprobar es una **solicitud** que viaja por el mismo canal que los comentarios; la recibe el
+orquestador del origen de ese carril (la misma regla de §5.8), integra la rama según el «Modo» de entrega de su perfil y
+responde por el canal. **Aprobar integra la rama a la principal, en local. No despliega ni hace push:** producción sigue
+siendo una autorización aparte.
+
+Un archivo por solicitud, JSON, escritura atómica, identificador al azar (`AP-` más ocho caracteres, §1) y con el
+candado. Vive en `.local/` y no se versiona: habla de una rama de esta máquina y su worktree. Nada se borra.
+
+| Campo | Oblig. | Tipo | Significado |
+|---|---|---|---|
+| `version`, `id` | sí | | `1` y el nombre del archivo. |
+| `estado` | sí | `pedida` \| `tomada` \| `hecha` \| `rechazada` \| `retirada` | Ver abajo. |
+| `origen`, `carril` | sí | | A qué carril se refiere (§8: el par). Fija a quién le llega. |
+| `item`, `titulo`, `rama`, `base`, `commit`, `worktree`, `sucio` | sí | | Lo que el orquestador necesita para integrar: el ítem, la rama, la rama principal del origen, el `HEAD` del carril al pedir, el worktree (ruta absoluta: vive en `.local/`) y si tenía cambios sin commitear. |
+| `resumen` | sí | objeto | `{agrega, cambia, comentarios_abiertos, comentarios}`: lo que la persona vio al confirmar. Lo calcula el servidor del visor, no el navegador. |
+| `autor`, `pedida`, `actualizado` | sí | | Quién y cuándo. |
+| `tomada` | sí | `{por, fecha}` o `null` | Qué sesión la tomó. |
+| `cierre` | sí | `{fecha, por, nota, commit}` o `null` | Cómo terminó: `nota` obligatoria si fue `rechazada`; `commit` opcional, donde quedó integrada. |
+| `historial` | sí | lista | `{estado, fecha, por}` y `nota` si aplica. Nunca se reescribe. |
+
+| Transición | La hace | Cómo |
+|---|---|---|
+| → `pedida` | **builder** | Botón «Aprobar» de la cabecera del carril, tras una confirmación que resume qué pantallas agrega o cambia la rama y cuántos comentarios abiertos tiene. Una sola `pedida` o `tomada` por carril. |
+| `pedida` → `tomada` | **orquestador** | `cb.py tomar-aprobacion`. Una sola vez: la segunda sesión recibe código 3. |
+| `tomada` → `hecha` | **orquestador** que la tomó | `cb.py resolver-aprobacion --estado hecha` después de integrar la rama. |
+| `tomada` → `rechazada` | **orquestador** que la tomó | `--estado rechazada --nota «motivo»`: la persona lo lee en el carril y puede pedirla de nuevo. |
+| `pedida` → `retirada` | **builder** | «Retirar», mientras nadie la haya tomado. |
+
+`esperar` y `pendientes` entregan las `pedida` de lo que la sesión atiende, como un tipo propio (`aprobaciones`),
+distinguible de un comentario. Mientras está `pedida` o `tomada`, el carril dice «aprobado, esperando al
+orquestador» o «aprobado, integrando…». Al integrarse la rama el worktree desaparece y el carril deja de derivarse
+(§8, «Al integrarse la rama»): los comentarios abiertos pasan a la base como siempre.
+
 ## 9. Sección «Creative Board» de `backlog/PERFIL.md`
 
 Cómo se levanta y se recorre **la app de un repo de código** vive en el perfil de orquestación de ese repo, en una
@@ -1116,6 +1168,7 @@ igual: se pierde el resumen de novedades y hay que volver a levantar el visor. (
 | `visita.json` | La última visita del builder y la posición del lienzo. | Servidor del visor. |
 | `visor.json` | El visor que está corriendo, para reutilizarlo. | `cb.py abrir`. |
 | `carriles.json` | Bases, carriles y sus servidores (§8). | Servidor del visor. |
+| `aprobaciones/AP-ID.json` | Solicitudes de aprobar un carril (§8.1). | Servidor del visor (pedir, retirar) y `cb.py` (tomar, resolver). |
 | `origenes.json` | Dónde está en esta máquina el repo de cada origen, cuando no está donde dice el hogar (§11). | `cb.py`, solo. |
 | `orquestadores/<id>.json` | Señal de vida de cada sesión que atiende comentarios. | `cb.py`, en cada comando con `--por`. |
 | `pings/ping-<destino>--<emisor>.json` | Pregunta «¿sigues viva?» de una sesión a otra. | `cb.py puesta-al-dia`; lo borra `cb.py esperar`. |

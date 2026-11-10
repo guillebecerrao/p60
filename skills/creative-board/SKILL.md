@@ -149,6 +149,8 @@ Formato completo y ejemplos: `references/contrato.md` §4.
      La persona builder lo confirma o lo reabre reformulado.
    - Es ambiguo, o admite dos lecturas → pregunta en el hilo, sin `--estado`, y avisa a quien te lo entregó:
      `CB responder CB-ID "¿te refieres a A o a B?" --rol agente --por <tu nombre>`.
+   - Si preguntaste y la persona contesta, el orquestador te pasa su respuesta con el hilo completo: sigue desde ahí y
+     cierra con `responder … --estado resuelto` como siempre.
    - Resulta mayor de lo que parecía (más de una pantalla, un flujo, datos, alcance), o es de otro repo → detente y
      avisa a quien te lo entregó, que lo devuelve a la ronda.
 5. **Si el cambio tocó una pantalla,** actualiza su archivo (sección anterior). Si el comentario pedía eliminarla,

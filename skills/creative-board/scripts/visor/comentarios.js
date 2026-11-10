@@ -35,6 +35,7 @@
     barridoPedido: {},      // ids ya enviados a /api/vigencia/retiradas
     posteando: {},          // vigencias en vuelo
     esperasCopia: {},       // id de comentario → función que recibe cb:copia-lista
+    respuestas: {},         // id de comentario → lo que se está escribiendo en su caja de respuesta (sobrevive al repintado)
   };
 
   // ---------------------------------------------------------------------------------------------------------
@@ -570,10 +571,44 @@
     panel.appendChild(caja);
   }
 
-  function filaHilo(r) {
-    return h('div', { clase: 'cb-hilo-i rol-' + r.rol },
-      h('div', { clase: 'cb-l1' }, h('b', { texto: r.por }), h('span', { clase: 'cb-sub', texto: r.rol + ' · ' + String(r.fecha).slice(11, 16) })),
-      h('div', { texto: r.texto }));
+  // `entrega`: 'sin-entregar' | 'entregada' | null. Solo con el comentario en trabajo: dice si la respuesta de la persona
+  // ya le llegó al orquestador (contrato.md §5.6, `tomado.hilo_visto`).
+  function filaHilo(r, entrega) {
+    var l1 = h('div', { clase: 'cb-l1' }, h('b', { texto: r.por }), h('span', { clase: 'cb-sub', texto: (r.rol === 'builder' ? 'tú' : r.rol) + ' · ' + String(r.fecha).slice(11, 16) }));
+    if (entrega) l1.appendChild(h('span', { clase: 'cb-entrega ' + entrega, texto: entrega === 'entregada' ? 'entregada al agente' : 'aún sin entregar',
+      title: entrega === 'entregada' ? 'El orquestador ya la recibió' : 'El orquestador la recibe en cuanto vuelva a esperar envíos' }));
+    return h('div', { clase: 'cb-hilo-i rol-' + r.rol }, l1, h('div', { texto: r.texto }));
+  }
+
+  function entregaDe(c, i) {
+    var visto = c.estado === 'en-trabajo' && c.tomado ? c.tomado.hilo_visto : null;
+    if (typeof visto !== 'number' || c.hilo[i].rol !== 'builder') return null;
+    return i >= visto ? 'sin-entregar' : 'entregada';
+  }
+
+  // Caja de respuesta de la persona (contrato.md §5.4, «Responder»): mientras el comentario no esté cerrado. En un comentario
+  // que espera al builder, responder lo reabre; en uno en trabajo, la respuesta le llega al agente por el orquestador.
+  function cajaRespuesta(c) {
+    if (c.estado === 'borrador' || esCerrado(c)) return null;
+    var reabre = esperaAlBuilder(c);
+    var ta = aislarTeclas(h('textarea', { rows: '3', placeholder: reabre ? 'Contesta o cuéntale qué falta…' : 'Responde en el hilo…' }));
+    ta.value = C.respuestas[c.id] || '';
+    ta.addEventListener('input', function () { C.respuestas[c.id] = ta.value; });
+    var boton = h('button', { clase: 'cb-primario', texto: reabre ? 'Reabrir con tu respuesta' : 'Responder' });
+    function enviar() {
+      if (!ta.value.trim()) return;
+      boton.disabled = true; ta.blur();
+      api('/api/comentarios/' + c.id + '/accion', { accion: 'responder', texto: ta.value }).then(function (r) {
+        if (r.ok) delete C.respuestas[c.id]; else aviso(r.datos.error || 'no se pudo responder', 'error');
+        boton.disabled = false;
+        CB.refrescar();
+      });
+    }
+    boton.onclick = enviar;
+    ta.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') enviar(); });
+    var nota = reabre ? 'Al responder, el comentario se reabre y vuelve al agente.'
+      : (c.estado === 'en-trabajo' ? 'El orquestador se la entrega al agente que lo atiende.' : 'Se entrega junto con el comentario cuando el orquestador lo tome.');
+    return h('div', { clase: 'cb-respuesta' }, ta, h('div', { clase: 'cb-fila' }, boton, h('span', { clase: 'cb-sub', texto: nota })));
   }
 
   function pintarDetalle() {
@@ -609,11 +644,7 @@
       var caja = h('div', { clase: 'cb-fila' });
       if (c.estado === 'resuelto') caja.appendChild(h('button', { clase: 'cb-primario', texto: '✓ Verificar', title: 'Comprobé el resultado: cierra el comentario', onclick: function () { api('/api/comentarios/' + c.id + '/accion', { accion: 'verificar' }).then(function (r) { if (!r.ok) aviso(r.datos.error, 'error'); CB.refrescar(); }); } }));
       else caja.appendChild(h('button', { clase: 'cb-primario', texto: 'Confirmar que no aplica', onclick: function () { api('/api/comentarios/' + c.id + '/accion', { accion: 'confirmar-no-aplica' }).then(CB.refrescar); } }));
-      var motivo = h('textarea', { rows: '3', placeholder: 'Qué falta o cómo lo quieres distinto…', hidden: '' });
-      var enviarReabrir = h('button', { clase: 'cb-primario', texto: 'Reabrir', hidden: '', onclick: function () {
-        api('/api/comentarios/' + c.id + '/accion', { accion: 'reabrir', texto: motivo.value }).then(function (r) { if (!r.ok) aviso(r.datos.error, 'error'); CB.refrescar(); }); } });
-      caja.appendChild(h('button', { texto: 'Reabrir…', onclick: function () { motivo.hidden = false; enviarReabrir.hidden = false; motivo.focus(); } }));
-      cuerpo.appendChild(caja); cuerpo.appendChild(motivo); cuerpo.appendChild(enviarReabrir);
+      cuerpo.appendChild(caja);
     } else if (c.estado === 'enviado' || c.estado === 'reabierto' || c.estado === 'en-trabajo') {
       cuerpo.appendChild(h('p', { clase: 'cb-vacio', texto: c.estado === 'en-trabajo' ? 'En manos del orquestador' + (c.tomado ? ' (' + c.tomado.por + ')' : '') + '.' : 'Enviado: espera a que el orquestador lo tome.' }));
     }
@@ -624,7 +655,10 @@
     if (c.ancla.pantalla) links.appendChild(h('button', { texto: 'Ir a la pantalla', onclick: function () { irAComentario(c); } }));
     cuerpo.appendChild(links);
     cuerpo.appendChild(h('div', { clase: 'cb-l3', texto: 'rama ' + ctx.rama + ' · ' + ctx.commit.slice(0, 7) + (ctx.sucio ? ' · con cambios sin commitear' : '') + (ctx.url ? ' · ' + ctx.url : '') }));
-    if (c.hilo.length) { cuerpo.appendChild(h('h4', { texto: 'Hilo' })); c.hilo.forEach(function (r) { cuerpo.appendChild(filaHilo(r)); }); }
+    var caja_r = cajaRespuesta(c);
+    if (c.hilo.length || caja_r) cuerpo.appendChild(h('h4', { texto: 'Hilo' }));
+    c.hilo.forEach(function (r, i) { cuerpo.appendChild(filaHilo(r, entregaDe(c, i))); });
+    if (caja_r) cuerpo.appendChild(caja_r);
     panel.appendChild(cuerpo);
   }
 

@@ -675,7 +675,8 @@ class TestRegistrar(Base):
         ap.add_argument("--json", action="store_true")
         sub = ap.add_subparsers(dest="cmd")
         nombres = cb_canal.registrar(sub)
-        self.assertEqual(set(nombres), {"esperar", "pendientes", "ver", "tomar", "responder", "mover", "puesta-al-dia"})
+        self.assertEqual(set(nombres), {"esperar", "pendientes", "ver", "tomar", "responder", "mover", "puesta-al-dia",
+                                     "aprobaciones", "tomar-aprobacion", "resolver-aprobacion"})
         self.comentario(1)
         a = ap.parse_args(["--dir", str(self.cb), "--perfil", str(self.perfil), "--json", "pendientes"])
         buf = io.StringIO()
