@@ -1,7 +1,7 @@
 ---
 component: orquestar-pb
 type: skill
-version: 2.2
+version: 2.3
 status: active
 agent_role: architect
 last_sync: 2026-11-10
@@ -35,6 +35,10 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
   - Si el proyecto tiene su propia skill de orquestación con otro nombre, esa manda. Si se llama `orquestar-pb`, se
     retira y lo propio del proyecto pasa a `backlog/PERFIL.md`.
   - **Creative Board es opcional.** Solo con la sección «Creative Board» del perfil y `Activado: sí` se cargan `references/creative-board.md` y los comandos de `creative-board/scripts/cb_canal.py`; sin la sección, o con `no`, la skill se comporta igual que en 2.1. Se ofrece una sola vez y la respuesta queda anotada en el perfil.
+  - **El tablero de Creative Board es del producto.** Con `contexto:` en el perfil vive en el repo de contexto y este
+    orquestador atiende solo los comentarios de las apps que su perfil declara (clave `Origen`); con `contexto: .`,
+    también los que van a contexto. Del repo de contexto escribe solo `p60/creative-board/`, y commitea ahí solo si el
+    perfil lo autoriza. La regla de hogar está en `creative-board/references/contrato.md` §2.1.
   - Un comentario de Creative Board es el único canal hacia los agentes: el orquestador lo toma (uno solo por comentario), lo entrega y devuelve el estado; nunca marca `enviado`, `reabierto` ni `verificado`.
   - En construcción directa no aplican las obligaciones de `references/ciclo-completo.md` §2 a §5.
 
@@ -84,3 +88,4 @@ end-to-end (persona sola o tríada): la misma persona o tríada aprueba el alcan
 | 2.0 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Renombrada a `orquestar-pb`. Modos `direct` y `full-cycle` inferidos por pedido; `modo:` sale del perfil; `references/p60.md` → `references/ciclo-completo.md`. |
 | 2.1 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Ciclo completo: la instrumentación y el prototipo vienen del Handoff; el experimento no se exige (ADR-003). |
 | 2.2 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Canal de Creative Board: `references/creative-board.md`, sección «Creative Board» en `templates/perfil.md` y tres líneas en `SKILL.md`. Opcional: sin la sección del perfil nada cambia. |
+| 2.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | `references/creative-board.md` §9: el tablero pertenece al producto y, con `contexto:`, vive en el repo de contexto; el orquestador atiende solo los orígenes de su perfil. Solo documentos: el código llega con el plan de `creative-board`. Queda pendiente para esa implementación la clave `Origen` en `templates/perfil.md`. |

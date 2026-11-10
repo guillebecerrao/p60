@@ -18,6 +18,7 @@ y devuelves el estado. Formatos y estados: `creative-board/references/contrato.m
 6. Camino `ronda`
 7. Devolver el estado
 8. Trampas
+9. Con el tablero en el repo de contexto
 
 ## 1. Activación (se ofrece una sola vez)
 
@@ -38,8 +39,9 @@ y devuelves el estado. Formatos y estados: `creative-board/references/contrato.m
 
 `CB` es `python3 <carpeta de skills>/creative-board/scripts/cb.py`; si esa carpeta solo trae `cb_canal.py`, usa ese
 archivo: los comandos y los códigos de salida son los mismos. Si ninguno existe, Creative Board no está instalado:
-trátalo como no activado y dilo una vez. Si `backlog/` vive en otro repo que el código, agrega `--perfil <ruta>` y
-`--dir <creative-board/ del repo de código>`.
+trátalo como no activado y dilo una vez. `CB` encuentra el tablero solo, con la regla de hogar
+(`creative-board/references/contrato.md` §2.1): no le pases rutas. Si `backlog/` vive en otro repo que el código,
+agrega `--perfil <ruta>`. Si el perfil declara `contexto:`, lee además §9.
 
 Tu identificador de sesión es `orq-<AAAAMMDD>-<4 hex>` (por ejemplo `orq-20261111-a3f2`); elígelo al iniciar y úsalo en
 todos tus comandos con `--por`. Funcionan con el visor cerrado.
@@ -114,7 +116,8 @@ reescribas y no pidas aprobación: entrégalos textuales, con su ancla.
 **El encargo** lleva: el texto del comentario **copiado tal cual**, su ancla (la salida de `CB ver CB-ID`, o la ruta
 al archivo del comentario), cómo cerrar el comentario (`CB responder CB-ID "qué hiciste" --rol agente --por <su
 nombre> --estado resuelto --commit <hash>`, o `--estado ya-no-aplica` con el motivo si el comentario ya no corresponde
-a lo que hay; que no adivine) y, si cambia una pantalla, que mantenga `creative-board/pantallas/` al día. Si el
+a lo que hay; que no adivine) y, si cambia una pantalla, que deje al día su archivo en el tablero (skill
+`creative-board`, «Si construyes o cambias una pantalla»). Si el
 comentario trae una copia, cita su ruta absoluta.
 
 **Lo anotas en un ítem corrido de ajustes del día**, no en un ítem por comentario:
@@ -171,3 +174,33 @@ presentación de la ronda (qué hiciste con cada grupo y qué espera su aprobaci
   secretos, datos de producción) ni para un cambio de alcance. → Eso va a la persona responsable por el chat.
 - **Retomar un comentario de una sesión viva.** → Solo los huérfanos que señala `puesta-al-dia`.
 - **Seguir adelante con un `ancla-perdida` sin avisar.** El agente debe poder responder `ya-no-aplica`.
+
+## 9. Con el tablero en el repo de contexto
+
+Si el perfil declara `contexto:`, el tablero no vive en este repo: es del producto y vive en `p60/creative-board/` del
+repo de contexto, donde junta prototipos y pantallas de todas las apps. Tu trabajo es el mismo, con estas diferencias.
+
+- **Ubícate al iniciar.** `CB hogar` dice dónde está el tablero, en qué rama del repo de contexto y qué orígenes
+  atiendes: los que declara tu perfil en la clave `Origen` de su sección «Creative Board». Al activar (§1), escribe
+  esa clave con el identificador que la app tiene en `origenes.json` del tablero; si el tablero todavía no existe, lo
+  crea el primer uso de la skill `creative-board`.
+- **Recibes solo los comentarios de tus apps.** `esperar`, `pendientes` y `puesta-al-dia` ya filtran. Los comentarios
+  sobre prototipos, sobre el lienzo o sobre un flujo van a contexto y los atiende una sesión en el repo de contexto;
+  los de la app de otro repo, su orquestador. No intentes tomarlos: `tomar` responde con código 3.
+- **Cuenta lo que espera en otros destinos.** `pendientes` y `puesta-al-dia` dicen cuántos comentarios esperan en
+  cada destino y si alguna sesión los atiende. Si nadie atiende uno, dilo en tu reporte: la persona responsable puede
+  creer que ya llegaron.
+- **Con `contexto: .`** (el contexto vive en este mismo repo) atiendes también lo que va a contexto. Esos comentarios
+  no llevan ítem del backlog: se asocian a la feature con `tomar … --trabajo <épica>/<feature>` y se atienden como
+  dice la skill `creative-board`, «Si trabajas en el repo de contexto». Las guardas del ciclo completo siguen
+  valiendo: un PRD congelado no se modifica por un comentario.
+- **Las pantallas se escriben en el tablero, no en el worktree.** El encargo no cambia (§5): el agente pregunta la
+  carpeta con `CB hogar`. Antes de integrar su rama, `CB chequeo --worktree <ruta>` compara las rutas de esa rama
+  con las pantallas declaradas.
+- **Sincroniza tu origen:** `CB sincronizar --origen <id>` (sin `--origen` si atiendes uno solo).
+- **Commits.** El tablero está en otro repo. Commiteas ahí solo si tu perfil lo autoriza («Commits en el context
+  repo») y solo la carpeta del tablero: `git add p60/creative-board`. Si no, deja escrito y dilo en tu reporte. No
+  cambies la rama del repo de contexto: si `puesta-al-dia` muestra una rama del tablero que no esperabas, pregunta
+  antes de escribir.
+- **Los ítems son los de tu backlog.** Un `BL-NNN` en un comentario o en una pantalla de tu app se lee en tu
+  `backlog/`; otro repo puede tener el mismo número.
