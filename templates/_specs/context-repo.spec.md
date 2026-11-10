@@ -1,10 +1,10 @@
 ---
 component: context-repo
 type: template
-version: 2.6
+version: 2.7
 status: draft
 agent_role: architect
-last_sync: 2026-11-04
+last_sync: 2026-11-10
 depends_on: [constitution, artifacts, bibliotecario-evidencia, p60-cli]
 ---
 
@@ -56,4 +56,5 @@ Definir la estructura canónica y los archivos semilla del context repo de un pr
 | 2.3 | 2026-10-19 | Claude Opus 5.5 (Product-Builder) | CLAUDE.md semilla: dónde vive el código cuando comparte repo (`src/`, `site/`), fuera de los guardarraíles, y cómo registrar un spike previo a la Etapa 0. |
 | 2.4 | 2026-11-02 | Claude Opus 5.5 (Product-Builder) | Resolver del `CLAUDE.md` (es/en/pt): el estado operativo de Build va en `backlog/` del repo de código, no en `p60/` (ADR-002). |
 | 2.5 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Resolver del `CLAUDE.md`: la skill de Build se llama `orquestar-pb`. |
+| 2.7 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | `p60/creative-board/` en el árbol del README y en el resolver del `CLAUDE.md` (es/en/pt), como zona libre que escribe Creative Board (BL-014). |
 | 2.6 | 2026-11-04 | Claude Opus 5.5 (Product-Builder) | Handoff completo (ADR-003): `prototipo/` junto al PRD de feature; experimentos diseñados en Handoff y leídos tras Build (README, CLAUDE.md y pipeline en es/en/pt). |

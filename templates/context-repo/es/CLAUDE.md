@@ -39,6 +39,7 @@ El **sistema operativo de producto** de [PRODUCTO]: discovery, specs, evidencia 
 | Un supuesto y su test | `p60/validate/oportunidades/[opp]/[idea]/` (mapa + PRD-brief) | `p60/handoff-delivery/` (ahí llega lo ya validado) |
 | Una spec de desarrollo | `p60/handoff-delivery/epicas/[epica]/features/[feature]/` | `p60/validate/` (eso es nivel brief) |
 | Estado operativo de Build (backlog, lotes, revisiones de entrega) | `backlog/` en la raíz del repo de código (lo lleva `orquestar-pb`) | `p60/` (aquí solo vive el contexto) |
+| El tablero de pantallas y sus comentarios (Creative Board) | `p60/creative-board/` (zona libre; lo escribe Creative Board, no se edita a mano salvo `origenes.json` y `mapa.json`) | las carpetas de las fases: es la conversación sobre las pantallas, no su especificación |
 | Lo que no sabes dónde va | `p60/contexto/evidencia/_inbox/` y se resuelve al procesarlo | inventar una carpeta nueva |
 
 ## Reglas locales

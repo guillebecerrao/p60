@@ -228,7 +228,100 @@
     defs.forEach(function (d) { agregarBanda(lay, d); });
     resolverRutas(lay, todas);
     alLayout.forEach(function (f) { f(lay, estado); });       // carriles: sus bandas, debajo de las de la base
+    aplicarPosiciones(lay, estado);                            // orden manual de la persona (contrato.md §10)
     return lay;
+  }
+
+  // ---- orden manual (contrato.md §10) ---------------------------------------------------------------------------------
+  // Las posiciones son por persona (`.local/posiciones.json`, solo las escribe el visor). Una pantalla con entrada se
+  // dibuja ahí; una sin entrada la ubica el lienzo: junto a su flujo si ese flujo ya tiene pantallas acomodadas, o en el
+  // orden automático, debajo de todo lo acomodado. Una pantalla nueva nunca mueve una acomodada.
+  var GAP_NUEVA = 260;        // entre una pantalla nueva y la que la precede en su flujo
+  function posClave(c) { return c.p.id + '@' + c.t; }
+  function choca(a, b, margen) {
+    return a.x < b.x + b.w + margen && b.x < a.x + a.w + margen && a.y < b.y + b.h + margen && b.y < a.y + a.h + margen;
+  }
+
+  function aplicarPosiciones(lay, estado) {
+    var pos = (estado.posiciones && estado.posiciones.pantallas) || {};
+    lay.manual = false; lay.minx = 0; lay.miny = 0;
+    lay.cards.forEach(function (c) { c.ax = c.x; c.ay = c.y; c.acomodada = false; c.libre = false; });
+    var base = lay.cards.filter(function (c) { return !c.carril; }), baseClaves = {};
+    base.forEach(function (c) { baseClaves[posClave(c)] = c; });
+    var hayBase = base.some(function (c) { return pos[posClave(c)]; });
+    var solas = lay.cards.filter(function (c) {                  // solo existen en un carril: también se acomodan
+      return c.carril && c.carril.rol !== 'integrada' && !baseClaves[posClave(c)] && pos[posClave(c)];
+    });
+    if (!hayBase && !solas.length) return;                        // nadie acomodó nada (o son claves de otra rama)
+    var delta = {};
+    base.forEach(function (c) {
+      var q = pos[posClave(c)];
+      if (q) { delta[posClave(c)] = { dx: q.x - c.ax, dy: q.y - c.ay }; c.x = q.x; c.y = q.y; c.acomodada = true; }
+    });
+    solas.forEach(function (c) { var q = pos[posClave(c)]; c.x = q.x; c.y = q.y; c.acomodada = true; });
+    if (hayBase) {
+      lay.manual = true;
+      var ids = estado.mapa.flujos.map(function (f) { return f.id; });
+      var porFlujo = {}, colocadas = base.filter(function (c) { return c.acomodada; }), sueltos = [];
+      base.forEach(function (c) { var f = c.p.flujo && ids.indexOf(c.p.flujo) >= 0 ? c.p.flujo : ''; (porFlujo[f] = porFlujo[f] || []).push(c); });
+      Object.keys(porFlujo).forEach(function (f) {
+        var cs = porFlujo[f], primera = -1;
+        cs.forEach(function (c, i) { if (primera < 0 && c.acomodada) primera = i; });
+        if (primera < 0) { sueltos.push(cs); return; }            // flujo sin nada acomodado: orden automático, más abajo
+        function poner(c, x, y) {
+          while (colocadas.some(function (o) { return o !== c && choca({ x: x, y: y, w: c.w, h: c.h }, o, 120); })) x += c.w + GAP_NUEVA;
+          c.x = x; c.y = y; c.libre = true; colocadas.push(c);
+        }
+        for (var i = primera - 1; i >= 0; i--) poner(cs[i], cs[i + 1].x - cs[i].w - GAP_NUEVA, cs[i + 1].y);        // antes de la primera acomodada
+        for (var j = primera + 1; j < cs.length; j++) {
+          if (cs[j].acomodada) continue;
+          var pr = cs[j - 1];
+          poner(cs[j], pr.x + pr.w + (pr.p.id === cs[j].p.id ? HUECO_PAR : GAP_NUEVA), pr.y);                         // a la derecha de la que la precede
+        }
+      });
+      if (sueltos.length) {
+        var abajo = Math.max.apply(null, colocadas.map(function (c) { return c.y + c.h; }));
+        var arriba = Math.min.apply(null, [].concat.apply([], sueltos).map(function (c) { return c.ay; }));
+        var dy = abajo + CAB_H + 200 - arriba;
+        sueltos.forEach(function (cs) { cs.forEach(function (c) { c.y = c.ay + dy; c.libre = true; }); });
+      }
+      lay.bandas = lay.bandas.filter(function (b) { return /carril/.test(b.clase || ''); });   // las bandas de flujo no tienen sentido
+    }
+    // Carriles: la versión de una pantalla en un carril sigue a la de la base; el resto queda bajo todo lo de la base.
+    var carril = lay.cards.filter(function (c) { return c.carril && !c.acomodada; });
+    carril.forEach(function (c) { var d = delta[posClave(c)]; if (d) { c.x += d.dx; c.y += d.dy; } });
+    if (hayBase && carril.length) {
+      var baseAbajo = Math.max.apply(null, base.map(function (c) { return c.y + c.h; }));
+      var tope = Math.min.apply(null, carril.map(function (c) { return c.y; })) - CAB_H;
+      var empuje = Math.max(0, baseAbajo + SEP_BANDAS - tope);
+      carril.forEach(function (c) { c.y += empuje; });
+      lay.bandas.forEach(function (b) { if (/carril/.test(b.clase || '')) b.y += empuje; });
+    }
+    var xs = lay.cards.map(function (c) { return c.x; }), ys = lay.cards.map(function (c) { return c.y - CAB_H; });
+    lay.minx = Math.min(0, Math.min.apply(null, xs) - MARGEN);
+    lay.miny = Math.min(0, Math.min.apply(null, ys) - PAD_BANDA);
+    lay.ancho = Math.max(lay.ancho, Math.max.apply(null, lay.cards.map(function (c) { return c.x + c.w; })) + MARGEN);
+    lay.alto = Math.max(lay.alto, Math.max.apply(null, lay.cards.map(function (c) { return c.y + c.h; })) + PAD_BANDA);
+    if (hayBase) trazarLibres(lay);
+  }
+
+  // Con las pantallas fuera del orden de filas, las conexiones ya no pueden ir por los corredores: van como curvas desde
+  // el borde de una pantalla al de la otra, y siguen a las pantallas cuando se mueven.
+  function trazarLibres(lay) {
+    (lay.rutas || []).forEach(function (r) {
+      var ka = r.p.id + '@' + r.A.g.cards[0].t, kb = r.dest.id + '@' + r.B.g.cards[0].t;
+      var a = lay.cards.filter(function (c) { return !c.carril && c.key === ka; })[0];
+      var b = lay.cards.filter(function (c) { return !c.carril && c.key === kb; })[0];
+      if (!a || !b) { r.pts = null; return; }
+      var sx, sy, ex, ey, c1, c2, k = 260;
+      if (b.x > a.x + a.w + 100) { sx = a.x + a.w; sy = a.y + a.h / 2; ex = b.x; ey = b.y + b.h / 2; c1 = [sx + k, sy]; c2 = [ex - k, ey]; }
+      else if (b.x + b.w < a.x - 100) { sx = a.x; sy = a.y + a.h / 2; ex = b.x + b.w; ey = b.y + b.h / 2; c1 = [sx - k, sy]; c2 = [ex + k, ey]; }
+      else if (b.y >= a.y) { sx = a.x + a.w / 2; sy = a.y + a.h; ex = b.x + b.w / 2; ey = b.y; c1 = [sx, sy + k]; c2 = [ex, ey - k]; }
+      else { sx = a.x + a.w / 2; sy = a.y; ex = b.x + b.w / 2; ey = b.y + b.h; c1 = [sx, sy - k]; c2 = [ex, ey + k]; }
+      r.curva = 'M' + sx + ',' + sy + ' C' + c1[0] + ',' + c1[1] + ' ' + c2[0] + ',' + c2[1] + ' ' + ex + ',' + ey;
+      r.pts = [{ x: sx, y: sy }, { x: ex, y: ey }];
+      r.etiqueta = { x: (sx + 3 * c1[0] + 3 * c2[0] + ex) / 8, y: (sy + 3 * c1[1] + 3 * c2[1] + ey) / 8 };
+    });
   }
 
   // ---- trazado de las conexiones -----------------------------------------------------------------------------------
@@ -449,6 +542,7 @@
     if (!ficha.principal) return;
     r.appendChild(h('span', { clase: 'nombre', texto: p.nombre, title: p.id }));
     if (clase) r.appendChild(h('span', { clase: 'insignia clase ' + clase.clase, texto: clase.texto, title: clase.ayuda }));
+    if (S.layout && S.layout.manual && p.flujo) { var fl = S.estado.mapa.flujos.filter(function (x) { return x.id === p.flujo; })[0]; if (fl) r.appendChild(h('span', { clase: 'insignia flujo', texto: fl.nombre, title: 'Flujo de la pantalla' })); }
     if (enContexto()) { var oi = infoOrigen(origenDe(p)); r.appendChild(h('span', { clase: 'insignia origen', texto: oi ? oi.nombre : (origenDe(p) || 'sin origen'), title: 'Origen de la pantalla: ' + (origenDe(p) || '—') })); }
     if (p.estado.nombre !== 'normal') r.appendChild(h('span', { clase: 'insignia estado', texto: p.estado.nombre, title: 'Estado de la pantalla' + (p.estado.nota ? ': ' + p.estado.nota : '') }));
     if (ficha.carril) r.appendChild(h('span', { clase: 'insignia carril ' + ficha.carril.rol, texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'rama ' + ficha.carril.id,
@@ -647,7 +741,7 @@
     (lay.rutas || []).forEach(function (r) {
       if (!r.pts || r.pts.length < 2) return;
       var tipo = r.con.tipo;
-      var path = svg('path', { d: trazo(r.pts), class: tipo, 'marker-start': 'url(#origen-' + tipo + ')', 'marker-end': 'url(#flecha-' + tipo + ')' });
+      var path = svg('path', { d: r.curva || trazo(r.pts), class: tipo, 'marker-start': 'url(#origen-' + tipo + ')', 'marker-end': 'url(#flecha-' + tipo + ')' });
       var titulo = svg('title');
       titulo.textContent = r.p.id + '#' + r.con.id + ' → ' + r.dest.id + ' (' + tipo + ')' + (r.con.nota ? ' · ' + r.con.nota : '');
       path.appendChild(titulo);
@@ -690,9 +784,10 @@
   function ajustar() {
     if (!S.layout || !S.layout.cards.length) { S.vista = { x: 40, y: 80, z: 0.5 }; return aplicarVista(); }
     var c = centroEscenario(), lay = S.layout;
-    var z = Math.min((c.w - 48) / lay.ancho, (c.h - 96) / lay.alto, 1);    // abajo queda la leyenda
+    var mx = lay.minx || 0, my = lay.miny || 0, W = lay.ancho - mx, H = lay.alto - my;
+    var z = Math.min((c.w - 48) / W, (c.h - 96) / H, 1);    // abajo queda la leyenda
     z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-    S.vista = { z: z, x: (c.w - lay.ancho * z) / 2, y: Math.max(24, (c.h - 48 - lay.alto * z) / 2) };
+    S.vista = { z: z, x: (c.w - W * z) / 2 - mx * z, y: Math.max(24, (c.h - 48 - H * z) / 2) - my * z };
     aplicarVista();
   }
 
@@ -709,20 +804,57 @@
   window.CB.irA = irA;
 
   var arrastre = null;
+  var movimiento = null;         // una pantalla que se está arrastrando
+  // Se puede mover una pantalla de la base y una que solo existe en un carril; la versión de un carril sigue a la de la base.
+  function puedeMoverse(c) {
+    if (!c.carril) return true;
+    return c.carril.rol !== 'integrada' && !S.layout.cards.some(function (k) { return !k.carril && posClave(k) === posClave(c); });
+  }
   escenario.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 && e.button !== 1) return;
     if (S.activa && !e.target.closest('.tarjeta.activa')) activar(null);        // clic fuera: suelta la pantalla
-    if (e.target.closest('button, a, input, #panel-errores, #leyenda, .tarjeta.activa .marco')) return;
+    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, .tarjeta.activa .marco')) return;
+    // Mover una pantalla: se arrastra desde su cabecera o su rótulo; en el resto del lienzo, el arrastre mueve la vista.
+    var asa = e.button === 0 && !e.target.closest('.insignia') ? e.target.closest('.cabecera, .rotulo') : null;
+    var tj = asa && asa.closest('.tarjeta'), fm = tj && S.tarjetas.get(tj.getAttribute('data-clave'));
+    var cm = fm && S.layout && S.layout.cards.filter(function (k) { return k.key === fm.key; })[0];
+    if (cm && puedeMoverse(cm)) {
+      movimiento = { ficha: fm, clave: posClave(cm), x0: cm.x, y0: cm.y, px: e.clientX, py: e.clientY, movido: false };
+      escenario.setPointerCapture(e.pointerId);
+      fm.el.classList.add('moviendo');
+      return;
+    }
     arrastre = { x: e.clientX - S.vista.x, y: e.clientY - S.vista.y, id: e.pointerId };
     escenario.setPointerCapture(e.pointerId);
     escenario.classList.add('arrastrando');
   });
+  var cuadro = null;
   escenario.addEventListener('pointermove', function (e) {
+    if (movimiento) {
+      var dx = (e.clientX - movimiento.px) / S.vista.z, dy = (e.clientY - movimiento.py) / S.vista.z;
+      if (!movimiento.movido && Math.hypot(dx, dy) * S.vista.z < 4) return;       // un clic no mueve nada
+      movimiento.movido = true;
+      var pp = S.estado.posiciones = S.estado.posiciones || { pantallas: {} };
+      pp.pantallas[movimiento.clave] = { x: Math.round(movimiento.x0 + dx), y: Math.round(movimiento.y0 + dy) };
+      if (!cuadro) cuadro = requestAnimationFrame(function () { cuadro = null; redistribuir(); });
+      return;
+    }
     if (!arrastre) return;
     S.vista.x = e.clientX - arrastre.x; S.vista.y = e.clientY - arrastre.y;
     aplicarVista();
   });
-  function soltar() { arrastre = null; escenario.classList.remove('arrastrando'); }
+  function soltar() {
+    arrastre = null; escenario.classList.remove('arrastrando');
+    if (!movimiento) return;
+    var m = movimiento; movimiento = null;
+    m.ficha.el.classList.remove('moviendo');
+    if (!m.movido) return;
+    var q = S.estado.posiciones.pantallas[m.clave], mover = {};
+    mover[m.clave] = q;
+    post('/api/posiciones', { mover: mover }).then(function (r) { return r.json(); })
+      .then(function (p) { if (p && p.pantallas) { S.estado.posiciones = p; redistribuir(); } })
+      .catch(function () { /* el indicador de conexión ya avisa */ });
+  }
   escenario.addEventListener('pointerup', soltar);
   escenario.addEventListener('pointercancel', soltar);
   escenario.addEventListener('wheel', function (e) {
@@ -846,6 +978,7 @@
 
   function aplicarEstado(estado) {
     var primera = S.estado === null;
+    if (movimiento && S.estado) estado.posiciones = S.estado.posiciones;     // no pisar lo que se está arrastrando
     S.estado = estado;
     pintarBarra(estado);
     var vacio = $('vacio');
@@ -875,6 +1008,40 @@
     }
     alEstado.forEach(function (f) { f(estado); });
   }
+
+  // ---- volver al orden automático (contrato.md §10, regla 4): de todo el tablero o de un flujo ----------------------------------
+  var btnOrden = h('button', { id: 'btn-orden', clase: 'chip', texto: 'Orden', title: 'Orden de las pantallas: arrástralas desde su cabecera; aquí vuelves al orden automático' });
+  var panelOrden = h('aside', { id: 'panel-orden', hidden: '' });
+  ['pointerdown', 'wheel', 'dblclick'].forEach(function (ev) { panelOrden.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+  var barra = $('btn-errores').parentNode;
+  barra.insertBefore(btnOrden, $('btn-errores'));
+  document.body.appendChild(panelOrden);
+  btnOrden.onclick = function () { panelOrden.hidden = !panelOrden.hidden; };
+
+  function quitarPosiciones(cuerpo) {
+    return post('/api/posiciones', cuerpo).then(function (r) { return r.json(); })
+      .then(function (p) { if (p && p.pantallas) { S.estado.posiciones = p; redistribuir(); pintarOrden(); } });
+  }
+  function pintarOrden() {
+    if (!S.estado || !S.estado.mapa) return;
+    var pos = (S.estado.posiciones && S.estado.posiciones.pantallas) || {}, porFlujo = {}, total = 0;
+    S.estado.pantallas.forEach(function (p) {
+      if (p.retirada) return;
+      p.tamanos.forEach(function (t) { if (pos[p.id + '@' + t]) { total++; var f = p.flujo || ''; (porFlujo[f] = porFlujo[f] || []).push(p.id + '@' + t); } });
+    });
+    btnOrden.textContent = 'Orden' + (total ? ' · ' + total + ' acomodadas' : ' · automático');
+    panelOrden.textContent = '';
+    panelOrden.appendChild(h('h3', { texto: 'Orden de las pantallas' }));
+    panelOrden.appendChild(h('p', { clase: 'nota', texto: 'Arrastra una pantalla desde su cabecera. Una pantalla nueva aparece junto a su flujo sin mover las que acomodaste. Solo tú ves este orden: no se comparte ni se versiona.' }));
+    var todas = h('button', { texto: 'Volver al orden automático: todo el tablero', onclick: function () { quitarPosiciones({ quitar_todo: true }); } });
+    if (!total) todas.disabled = true;
+    panelOrden.appendChild(todas);
+    S.estado.mapa.flujos.concat([{ id: '', nombre: 'Sin flujo' }]).forEach(function (f) {
+      var ks = porFlujo[f.id]; if (!ks) return;
+      panelOrden.appendChild(h('div', {}, h('button', { texto: 'Solo el flujo «' + f.nombre + '» (' + ks.length + ')', onclick: function () { quitarPosiciones({ quitar: ks }); } })));
+    });
+  }
+  alEstado.push(pintarOrden);
 
   // ---- cierre de la visita ----------------------------------------------------------------------------------------------------
   addEventListener('pagehide', function () {

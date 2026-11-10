@@ -1683,6 +1683,35 @@ class Visor:
                 (solo_carril if (oid, p["id"]) in agregadas else sin_ruta).append(p["id"])
         return sin_ruta, solo_carril, sin_archivo
 
+    def guardar_posiciones(self, cuerpo):
+        """`POST /api/posiciones` (contrato.md §10): mezcla solo las claves que llegan en `.local/posiciones.json` y
+        devuelve el archivo completo. Es la única escritura de ese archivo: ningún comando de `cb.py` lo toca."""
+        if not isinstance(cuerpo, dict):
+            raise ValueError("el cuerpo debe ser un objeto")
+        mover, quitar, todo = cuerpo.get("mover") or {}, cuerpo.get("quitar") or [], cuerpo.get("quitar_todo") is True
+        if not isinstance(mover, dict) or not isinstance(quitar, list):
+            raise ValueError("«mover» es un objeto y «quitar» una lista")
+        nuevos = {}
+        for k, v in mover.items():
+            if not CLAVE_PANTALLA_RE.match(str(k)):
+                raise ValueError("clave inválida: %r (debe ser <pantalla>@<tamano>)" % k)
+            if not isinstance(v, dict) or not all(isinstance(v.get(c), (int, float)) and not isinstance(v.get(c), bool)
+                                                  and abs(v[c]) < 1e7 for c in ("x", "y")):
+                raise ValueError("%s: debe ser {x, y} con números" % k)
+            nuevos[k] = {"x": int(round(v["x"])), "y": int(round(v["y"]))}
+        if not all(isinstance(k, str) and CLAVE_PANTALLA_RE.match(k) for k in quitar):
+            raise ValueError("«quitar» debe ser una lista de <pantalla>@<tamano>")
+        with self.lock_posiciones:
+            p = self.leer_posiciones()
+            if todo:
+                p["pantallas"] = {}
+            for k in quitar:
+                p["pantallas"].pop(k, None)
+            p["pantallas"].update(nuevos)
+            p["version"], p["actualizado"] = 1, ahora()
+            escribir_json(self.ctx.local / "posiciones.json", p)
+        return p
+
     def destinos(self, comentarios, rondas, pantallas):
         """Cuántos comentarios esperan en cada destino y qué sesiones vivas lo atienden (interfaz.md §3)."""
         import cb_canal
@@ -1874,7 +1903,15 @@ def _ruta_origen(accion):
 RUTAS_GET = [(re.compile(r"^/api/ping$"), _ruta_ping),
              (re.compile(r"^/api/estado$"), _ruta_estado),
              (re.compile(r"^/api/eventos$"), _ruta_eventos)]
+def _ruta_posiciones(h, m):
+    try:
+        h.json(200, h.visor.guardar_posiciones(h.cuerpo_json()))
+    except ValueError as e:
+        h.json(400, {"error": str(e)})
+
+
 RUTAS_POST = [(re.compile(r"^/api/visita$"), _ruta_visita),
+              (re.compile(r"^/api/posiciones$"), _ruta_posiciones),
               (re.compile(r"^/api/origenes/([^/]+)/abrir$"), _ruta_origen("abrir")),
               (re.compile(r"^/api/origenes/([^/]+)/cerrar$"), _ruta_origen("cerrar"))]
 try:                                    # pieza «Comentarios» (interfaz.md §5): agrega sus rutas a estas tablas
