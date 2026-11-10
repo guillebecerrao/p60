@@ -75,6 +75,17 @@
   // Teclas dentro de los paneles no deben llegar a los atajos del lienzo («+», «-», «0»).
   function aislarTeclas(el) { el.addEventListener('keydown', function (e) { e.stopPropagation(); }); return el; }
 
+  // Tarjeta donde vive un comentario: la de su carril (la de la rama, no la «integrada») mientras esa tarjeta exista;
+  // si el carril ya no la muestra (rama integrada o worktree retirado), la de la base. null si no hay ninguna.
+  function claveDeComentario(c) {
+    var a = c.ancla, carril = c.contexto && c.contexto.carril;
+    if (!a || !a.pantalla || !a.tamano) return null;
+    if (carril && S.tarjetas.has(carril + ':' + a.pantalla + '@' + a.tamano)) return carril + ':' + a.pantalla + '@' + a.tamano;
+    var k = a.pantalla + '@' + a.tamano;
+    return S.tarjetas.has(k) ? k : null;
+  }
+  function esDeFicha(c, ficha) { return c.ancla.pantalla === ficha.p.id && c.ancla.tamano === ficha.t && claveDeComentario(c) === ficha.key; }
+
   function fichaDe(pantalla, tamano) { return S.tarjetas.get(pantalla + '@' + tamano) || null; }
   function enviarAFicha(ficha, msg) {
     if (!ficha || !ficha.iframe || !ficha.iframe.contentWindow) return false;
@@ -141,7 +152,7 @@
 
   // «Comentar la pantalla» en la cabecera de cada tarjeta, y el contador de sus comentarios.
   CB.alCabecera.push(function (ficha, cab) {
-    var n = comentarios().filter(function (c) { return c.ancla.pantalla === ficha.p.id && c.ancla.tamano === ficha.t && !esCerrado(c); }).length;
+    var n = comentarios().filter(function (c) { return esDeFicha(c, ficha) && !esCerrado(c); }).length;
     cab.appendChild(h('button', { texto: '💬' + (n ? ' ' + n : ''), title: 'Comentar esta pantalla completa',
       onclick: function () {
         setModo(false);
@@ -198,7 +209,7 @@
   function anclasDe(ficha) {
     return comentarios().filter(function (c) {
       var a = c.ancla;
-      return (esAbierto(c) || esperaAlBuilder(c)) && a.pantalla === ficha.p.id && a.tamano === ficha.t &&
+      return (esAbierto(c) || esperaAlBuilder(c)) && esDeFicha(c, ficha) &&
              (a.tipo === 'elemento' || (a.tipo === 'region' && a.cerca));
     });
   }
@@ -239,7 +250,11 @@
     var hay = comentarios().some(function (c) {
       var a = c.ancla;
       if (a.tipo === 'lienzo' || !(esAbierto(c) || esperaAlBuilder(c)) || c.vigencia.marca === 'ancla-perdida' || C.barridoPedido[c.id]) return false;
-      var p = porPantalla[a.pantalla];
+      var p = porPantalla[a.pantalla], kid = c.contexto && c.contexto.carril;
+      if (!p && kid) {                                  // una pantalla que solo existe en la rama de su carril
+        var k = ((estado.carriles && estado.carriles.carriles) || []).filter(function (x) { return x.id === kid; })[0];
+        p = k && (k.pantallas_detalle || []).filter(function (x) { return x.id === a.pantalla; })[0];
+      }
       return !p || !!p.retirada || (a.tipo === 'conexion' && !p.conexiones.some(function (x) { return x.id === a.conexion; }));
     });
     if (!hay) return;
@@ -272,7 +287,7 @@
     var arriba = 0, abajo = 0, perdidos = 0;
     comentarios().forEach(function (c) {
       var a = c.ancla;
-      if (a.pantalla !== ficha.p.id || a.tamano !== ficha.t || (a.tipo !== 'elemento' && a.tipo !== 'region') || esCerrado(c)) return;
+      if (!esDeFicha(c, ficha) || (a.tipo !== 'elemento' && a.tipo !== 'region') || esCerrado(c)) return;
       var res = ficha.cbRes && ficha.cbRes[c.id];
       var marca = res ? res.marca : c.vigencia.marca;
       var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
@@ -433,9 +448,21 @@
     }).sort(function (a, b) { return a.id < b.id ? 1 : -1; });
   }
 
+  function avisoCarril(texto) {
+    var el = $('cb-aviso-carril');
+    if (!el) { el = h('div', { id: 'cb-aviso-carril', clase: 'cb-aviso-vig', style: 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:50;max-width:420px' }); document.body.appendChild(el); }
+    el.textContent = texto; el.hidden = false;
+    clearTimeout(avisoCarril.t); avisoCarril.t = setTimeout(function () { el.hidden = true; }, 6000);
+  }
   function irAComentario(c) {
     var a = c.ancla;
-    if (a.pantalla && a.tamano) CB.irA(a.pantalla + '@' + a.tamano);
+    var clave = claveDeComentario(c);
+    if (clave) {
+      CB.irA(clave);
+      var f = S.tarjetas.get(clave), sv = f && f.carril && f.carril.rol !== 'integrada' ? f.carril.servidor : null;
+      if (sv && sv.estado !== 'vivo') avisoCarril('El carril ' + f.carril.id + ' no está abierto: ábrelo en la cabecera de su banda para ver el comentario en su pantalla.');
+    } else if (c.contexto && c.contexto.carril && a.pantalla) avisoCarril('El carril ' + c.contexto.carril + ' no está abierto y esa pantalla aún no está en la base.');
+    else if (a.pantalla && a.tamano) CB.irA(a.pantalla + '@' + a.tamano);
     else if (a.tipo === 'conexion') {
       var p = S.estado.pantallas.filter(function (x) { return x.id === a.pantalla; })[0];
       if (p && !p.retirada) CB.irA(a.pantalla + '@' + p.tamanos[0]);
