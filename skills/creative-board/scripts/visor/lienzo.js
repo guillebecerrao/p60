@@ -15,6 +15,7 @@
    - `alEstado` es la lista de funciones que se llaman cada vez que llega un estado nuevo del servidor.
    - `alLayout` es la lista de funciones(lay, estado) que agregan bandas bajo las de la base con `CB.agregarBanda`.
    - `CB.herramienta(nombre)` cambia la herramienta del puntero y `CB.alHerramienta` avisa cada cambio (ver «vista»).
+   - `CB.registrarHerramienta(def)` suma un botón a la barra de herramientas flotante; `CB.pintarHerramientas()` la repinta.
    - `window.CB` expone lo necesario a otros archivos de `visor/`. */
 (function () {
   'use strict';
@@ -79,7 +80,8 @@
     clavesPrevias: null,          // claves de la última vez, para detectar las que llegan después
     completas: new Set(),         // claves cuya pantalla se muestra a página completa
     activa: null,                 // ficha que captura el mouse
-    herramienta: 'seleccionar',   // 'seleccionar': arrastrar una pantalla la mueve · 'mano': arrastrar siempre mueve la vista
+    herramienta: 'seleccionar',   // modo del puntero: 'seleccionar' (arrastrar una pantalla la mueve), 'mano' (arrastrar mueve
+                                  // la vista) o el que registre otra pieza ('comentar', de comentarios.js)
     espacio: false,               // barra espaciadora presionada: mano mientras dure
     vistaFijada: false,           // true cuando ya se restauró o ajustó la vista
     refrescando: false, pendiente: false, temporizador: null, guardaVista: null,
@@ -857,9 +859,9 @@
     if (!S.layout || !S.layout.cards.length) { S.vista = { x: 40, y: 80, z: 0.5 }; return aplicarVista(); }
     var c = centroEscenario(), lay = S.layout;
     var mx = lay.minx || 0, my = lay.miny || 0, W = lay.ancho - mx, H = lay.alto - my;
-    var z = Math.min((c.w - 48) / W, (c.h - 96) / H, 1);    // abajo queda la leyenda
+    var z = Math.min((c.w - 48) / W, (c.h - 120) / H, 1);   // abajo quedan la barra de herramientas y la leyenda
     z = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
-    S.vista = { z: z, x: (c.w - W * z) / 2 - mx * z, y: Math.max(24, (c.h - 48 - H * z) / 2) - my * z };
+    S.vista = { z: z, x: (c.w - W * z) / 2 - mx * z, y: Math.max(24, (c.h - 72 - H * z) / 2) - my * z };
     aplicarVista();
   }
 
@@ -878,10 +880,46 @@
   // Herramienta del puntero. Con «seleccionar» (la de entrada, tecla V), arrastrar una pantalla la mueve y arrastrar el
   // lienzo vacío mueve la vista. Con «mano» (tecla H, o la barra espaciadora o el botón del medio mientras duren),
   // arrastrar siempre mueve la vista. En modo comentar, también: ahí las pantallas no se mueven.
-  var alHerramienta = [];
-  function pintarHerramienta() { escenario.classList.toggle('mano', S.herramienta === 'mano' || S.espacio); }
+  //
+  // La barra de herramientas flotante (abajo, al centro) muestra los modos y deja elegirlos; cada uno tiene un atajo de
+  // una tecla. Otras piezas suman los suyos con `CB.registrarHerramienta`:
+  //   { id, nombre, tecla, icono (SVG), orden, clase, ayuda,
+  //     accion: función  → no es un modo: el botón la ejecuta (p. ej. «comentar sobre el lienzo»)
+  //     activa: función  → para una acción, si su botón se muestra presionado }
+  var alHerramienta = [], HERRAMIENTAS = [];
+  var barraH = $('herramientas-modos');
+  function defH(id) { return HERRAMIENTAS.filter(function (d) { return d.id === id; })[0] || null; }
+  function herramientaVigente() { return S.espacio ? 'mano' : S.herramienta; }
+  function pintarHerramienta() {
+    escenario.classList.toggle('mano', herramientaVigente() === 'mano');
+    HERRAMIENTAS.forEach(function (d) {
+      var on = d.accion ? !!(d.activa && d.activa()) : herramientaVigente() === d.id;
+      d.boton.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function elegirHerramienta(d) { if (d.accion) d.accion(); else herramienta(d.id); pintarHerramienta(); }
+  function registrarHerramienta(d) {
+    d.boton = h('button', { clase: 'herr ' + (d.clase || ''), 'data-herramienta': d.id, 'aria-pressed': 'false', 'aria-keyshortcuts': d.tecla.toUpperCase(),
+      'aria-label': d.nombre + ' (tecla ' + d.tecla.toUpperCase() + ')', onclick: function () { elegirHerramienta(d); } });
+    d.boton.innerHTML = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">' + d.icono + '</svg>';   // constante del código
+    d.boton.appendChild(h('span', { clase: 'nombre', texto: d.nombre }));
+    d.boton.appendChild(h('span', { clase: 'tip', 'aria-hidden': 'true' }, h('b', { texto: d.nombre }), h('kbd', { texto: d.tecla.toUpperCase() }),
+      d.ayuda ? h('small', { texto: d.ayuda }) : null));
+    HERRAMIENTAS.push(d);
+    HERRAMIENTAS.sort(function (a, b) { return a.orden - b.orden; });
+    barraH.textContent = '';
+    HERRAMIENTAS.forEach(function (x, i) {
+      if (i && x.grupo !== HERRAMIENTAS[i - 1].grupo) barraH.appendChild(h('i', { clase: 'sep', 'aria-hidden': 'true' }));
+      barraH.appendChild(x.boton);
+    });
+    var dl = $('atajos-teclas');                                  // la ayuda lista los mismos atajos
+    dl.textContent = '';
+    HERRAMIENTAS.forEach(function (x) { dl.appendChild(h('dt', {}, h('kbd', { texto: x.tecla.toUpperCase() }))); dl.appendChild(h('dd', { texto: x.nombre })); });
+    pintarHerramienta();
+  }
   function herramienta(nombre) {
-    if ((nombre === 'seleccionar' || nombre === 'mano') && nombre !== S.herramienta) {
+    var d = nombre && defH(nombre);
+    if (d && !d.accion && nombre !== S.herramienta) {
       S.herramienta = nombre;
       pintarHerramienta();
       alHerramienta.forEach(function (f) { f(nombre); });
@@ -890,6 +928,19 @@
   }
   window.CB.herramienta = herramienta;
   window.CB.alHerramienta = alHerramienta;
+  window.CB.registrarHerramienta = registrarHerramienta;
+  window.CB.pintarHerramientas = pintarHerramienta;
+  registrarHerramienta({ id: 'seleccionar', nombre: 'Seleccionar', tecla: 'v', orden: 10, grupo: 'puntero', ayuda: 'Arrastra una pantalla para moverla',
+    icono: '<path d="M5.2 3.2l9.9 5.9-4.4 1.2-1.9 4.4z" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>' });
+  registrarHerramienta({ id: 'mano', nombre: 'Mover la vista', tecla: 'h', orden: 20, grupo: 'puntero', ayuda: 'Arrastra para recorrer el lienzo · también con la barra espaciadora',
+    icono: '<path d="M7 10.5V5.3a1.15 1.15 0 0 1 2.3 0V9.4m0-5a1.15 1.15 0 0 1 2.3 0v5m0-3.9a1.15 1.15 0 0 1 2.3 0v4.2m0-2.4a1.15 1.15 0 0 1 2.3 0v4.3c0 3.2-2 5.4-5.2 5.4-2.3 0-3.7-.9-4.9-2.9l-2-3.4a1.2 1.2 0 0 1 2-1.3l1 1.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>' });
+
+  // Ayuda de gestos y atajos: un cuadro sobre la barra, con el botón «?» o la tecla «?».
+  function alternarAtajos(si) { var a = $('atajos'); a.hidden = si === undefined ? !a.hidden : !si; $('btn-atajos').setAttribute('aria-expanded', a.hidden ? 'false' : 'true'); }
+  $('btn-atajos').onclick = function () { alternarAtajos(); };
+  // Un clic en la barra no se queda con el foco: si no, la barra espaciadora volvería a pulsar ese botón en vez de mover la
+  // vista. Con el teclado (Tab) los botones se enfocan igual.
+  ['herramientas', 'zoom'].forEach(function (id) { $(id).addEventListener('mousedown', function (e) { e.preventDefault(); }); });
 
   // Avisos breves sobre el lienzo, y la pista de la primera visita (se va al mover una pantalla o al cerrarla).
   var avisoT = null, PISTA_VISTA = 'cb:pista-mover';
@@ -919,11 +970,12 @@
   escenario.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 && e.button !== 1) return;
     if (S.activa && !e.target.closest('.tarjeta.activa')) activar(null);        // clic fuera: suelta la pantalla
-    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, #avisos, .tarjeta.activa .marco')) return;
+    if (!$('atajos').hidden && !e.target.closest('#atajos, #btn-atajos')) alternarAtajos(false);
+    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, #avisos, #herramientas, #zoom, #atajos, .tarjeta.activa .marco')) return;
     if (e.button === 1) e.preventDefault();                                     // sin el desplazamiento automático del botón del medio
     // Mover una pantalla: con la herramienta de selección se arrastra la pantalla entera (su imagen, su cabecera o su
     // rótulo); en el lienzo vacío, o con la mano, el arrastre mueve la vista.
-    var conMano = e.button === 1 || S.herramienta === 'mano' || S.espacio || mundo.classList.contains('comentando');
+    var conMano = e.button === 1 || S.herramienta !== 'seleccionar' || S.espacio || mundo.classList.contains('comentando');
     var tj = conMano ? null : e.target.closest('.tarjeta'), fm = tj && S.tarjetas.get(tj.getAttribute('data-clave'));
     var cm = fm && S.layout && S.layout.cards.filter(function (k) { return k.key === fm.key; })[0];
     if (cm && puedeMoverse(cm)) {
@@ -974,18 +1026,26 @@
     cerrarPista();                                  // ya la movió: la pista cumplió
     var q = S.estado.posiciones.pantallas[m.clave], mover = {};
     var cm = S.layout.cards.filter(function (k) { return k.key === m.ficha.key; })[0];
-    // Si queda encima de otra pantalla acomodada, se corre a la derecha lo justo. Solo cuentan las acomodadas: las libres
-    // (su pareja de tamaños, el resto de su flujo) se reubican solas a su lado, y las de un carril van en su banda. Antes
-    // contaban todas, con un margen mayor que el hueco entre los tamaños de una pareja: cualquier pantalla soltada
-    // «chocaba» con su propia pareja y saltaba, de vecina en vecina, hasta el final de la fila, fuera de la vista.
+    // Si queda encima de otra pantalla acomodada, va al lugar libre más cercano a donde se soltó: pegada a uno de los lados
+    // de las que estorban. Solo cuentan las acomodadas: las libres (su pareja de tamaños, el resto de su flujo) se
+    // reubican solas a su lado, y las de un carril van en su banda (contrato.md §10).
     if (cm) {
-      for (var n = 0; n < 30; n++) {
-        var otro = S.layout.cards.filter(function (o) {
-          return o !== cm && o.acomodada && !o.carril &&
-            choca({ x: q.x, y: q.y - 300, w: cm.w, h: cm.h + 300 }, { x: o.x, y: o.y - 300, w: o.w, h: o.h + 300 }, 100);
-        })[0];
-        if (!otro) break;
-        q.x = Math.round(otro.x + otro.w + HUECO_PAR);
+      var fijas = S.layout.cards.filter(function (o) { return o !== cm && o.acomodada && !o.carril; });
+      var ROTULO = 300, AIRE = 100;                 // sobre cada pantalla van su rótulo y su cabecera
+      var libre = function (p) {
+        return !fijas.some(function (o) {
+          return choca({ x: p.x, y: p.y - ROTULO, w: cm.w, h: cm.h + ROTULO }, { x: o.x, y: o.y - ROTULO, w: o.w, h: o.h + ROTULO }, AIRE);
+        });
+      };
+      if (!libre(q)) {
+        var cand = [];
+        fijas.forEach(function (o) {
+          cand.push({ x: o.x + o.w + HUECO_PAR, y: q.y }, { x: o.x - cm.w - HUECO_PAR, y: q.y },
+                    { x: q.x, y: o.y + o.h + ROTULO + HUECO_PAR }, { x: q.x, y: o.y - cm.h - ROTULO - HUECO_PAR });
+        });
+        cand = cand.filter(libre).sort(function (a, b) { return Math.hypot(a.x - q.x, a.y - q.y) - Math.hypot(b.x - q.x, b.y - q.y); });
+        var mejor = cand[0] || { x: Math.max.apply(null, fijas.map(function (o) { return o.x + o.w; })) + HUECO_PAR, y: q.y };
+        q.x = Math.round(mejor.x); q.y = Math.round(mejor.y);
       }
     }
     mover[m.clave] = q;
@@ -1038,15 +1098,17 @@
   $('btn-zoom').onclick = function () { var c = centroEscenario(); acercarEn(1 / S.vista.z, c.x, c.y); };
   $('btn-ajustar').onclick = ajustar;
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') return activar(null);
+    if (e.key === 'Escape') { alternarAtajos(false); return activar(null); }
     if (S.activa || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
     var c = centroEscenario();
     if (e.key === '+' || e.key === '=') acercarEn(1.25, c.x, c.y);
     else if (e.key === '-') acercarEn(0.8, c.x, c.y);
     else if (e.key === '0') ajustar();
-    else if (e.key === 'v' || e.key === 'V') { herramienta('seleccionar'); avisar('Seleccionar: arrastra una pantalla para moverla. H cambia a la mano.'); }
-    else if (e.key === 'h' || e.key === 'H') { herramienta('mano'); avisar('Mano: arrastrar mueve la vista. V vuelve a seleccionar y mover pantallas.'); }
+    else if (e.key === '?') alternarAtajos();
+    else if (e.key.length === 1 && HERRAMIENTAS.some(function (d) { return d.tecla === e.key.toLowerCase(); })) {
+      elegirHerramienta(HERRAMIENTAS.filter(function (d) { return d.tecla === e.key.toLowerCase(); })[0]);    // atajos de la barra
+    }
     else if (e.key === ' ' && !e.target.closest('button, a')) {              // barra espaciadora: mano mientras dure
       e.preventDefault();
       if (!S.espacio) { S.espacio = true; pintarHerramienta(); }
