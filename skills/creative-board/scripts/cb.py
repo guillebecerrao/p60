@@ -958,6 +958,9 @@ class ManejadorIntermediario(http.server.BaseHTTPRequestHandler):
             config = {"lienzo_origen": self.inter.visor.origen_lienzo(),
                       "bloquear": self.inter.visor.bloqueador.para_script()}
             fuente = (DIR_VISOR / "pantalla.js").read_bytes()
+            extra = DIR_VISOR / "pantalla_comentarios.js"          # pieza «Comentarios»: señalar, ubicar y copiar
+            if extra.is_file():
+                fuente += b"\n;\n" + extra.read_bytes()
             cuerpo = b"window.__CB_CONFIG=" + json.dumps(config).encode() + b";\n" + fuente
             return self._enviar(200, cuerpo, "text/javascript; charset=utf-8")
         if ruta == RUTA_BLOQUEADO:
@@ -1439,6 +1442,11 @@ RUTAS_GET = [(re.compile(r"^/api/ping$"), _ruta_ping),
              (re.compile(r"^/api/estado$"), _ruta_estado),
              (re.compile(r"^/api/eventos$"), _ruta_eventos)]
 RUTAS_POST = [(re.compile(r"^/api/visita$"), _ruta_visita)]
+try:                                    # pieza «Comentarios» (interfaz.md §5): agrega sus rutas a estas tablas
+    import cb_comentarios
+    cb_comentarios.registrar(RUTAS_GET, RUTAS_POST)
+except ImportError:
+    pass
 ESTATICOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
 # `pantalla.js` es del intermediario (lleva su configuración delante): no se sirve como archivo estático.
