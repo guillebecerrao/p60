@@ -41,7 +41,9 @@ un repo de contexto (`agenda-contexto`) y dos repos de código: `agenda-web`, el
 - **Nombres de campos.** En español, minúsculas, sin tildes, con guion bajo (`huella_texto`). Los valores enumerados
   van en minúsculas con guion (`en-trabajo`, `ancla-perdida`).
 - **`version`.** Cada archivo lleva `"version": 1`. Un cambio incompatible del formato sube el número; quien lee una
-  versión mayor que la que conoce se detiene con un error y no escribe. Todo lo que este contrato agregó para el hogar
+  versión mayor que la que conoce se detiene con un error y no escribe. Al **listar** comentarios, rondas o pantallas, un
+  archivo ilegible (marcas de conflicto, versión mayor) se salta y se avisa por la salida de errores: no detiene `pendientes`,
+  `esperar` ni el visor. Pedido por nombre (`ver CB-ID`), sigue siendo error 70. Todo lo que este contrato agregó para el hogar
   en contexto es aditivo: los archivos escritos antes siguen siendo válidos y la versión no sube.
 - **Campos desconocidos.** Quien lee los ignora; quien reescribe un archivo los conserva.
 - **Opcionales.** Un campo opcional ausente equivale a `null`. Los obligatorios están siempre, aunque valgan `null`
@@ -141,6 +143,8 @@ juntar dos repos primero crea su repo de contexto.
 ```
 
 ### 2.3 Qué se versiona y quién lo escribe
+
+`.gitignore` del hogar: `cb.py abrir` lo crea o completa con `.local/` y `copias/` si faltan (escribe un archivo dentro del tablero; no corre git), y `cb.py chequeo` avisa (clase `gitignore`) si no los ignora. Una copia es el DOM completo de la app, con los valores de los campos de texto: sin ese archivo, un `git add -A` la subiría.
 
 | Qué | Se versiona | Quién lo escribe |
 |---|---|---|

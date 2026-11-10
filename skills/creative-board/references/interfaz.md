@@ -290,6 +290,7 @@ Una línea por hallazgo, `<clase> · <dónde> · <detalle>`:
 | `formato` | Un archivo que no cumple el contrato: campo obligatorio ausente, valor fuera de lista, `id` distinto del nombre, una pantalla o un comentario que nombra un origen no declarado, un JSON inválido (por ejemplo, con marcas de conflicto de un merge), o un `origenes.json` en un hogar del repo de código. |
 | `estado-ilegitimo` | Un `historial` que atribuye `enviado`, `reabierto` o `verificado` a un rol que no es `builder`, o una transición fuera de la tabla. |
 | `ronda-incompleta` | Una ronda que nombra un comentario inexistente, o un comentario con `ronda` sin su archivo. |
+| `gitignore` | El `.gitignore` del hogar no tiene `.local/` o `copias/`. Es aviso: no cambia el código de salida. `cb.py abrir` lo crea o completa. |
 | `copia-ausente` | Un comentario abierto cuya `contexto.copia` apunta a un archivo que no está. Es aviso: no cambia el código de salida. Es lo normal en un comentario que se hizo en otra máquina. |
 
 Con `--json`: `{"hallazgos": [{"clase", "donde", "detalle"}], "rutas": N, "pantallas": N}`. Con el hogar en contexto,
@@ -364,7 +365,7 @@ Los puertos reales quedan en `.local/visor.json` y `.local/carriles.json`; nadie
 
 **Reglas del intermediario** (decisiones de la prueba técnica):
 
-- Reenvía todo al servidor de desarrollo y agrega una etiqueta de script antes de `</head>` en cada respuesta HTML.
+- Reenvía todo al servidor de desarrollo y agrega la etiqueta del script **al inicio del `<head>`** de cada respuesta HTML (no antes de `</head>`: así corre antes que cualquier otro script de la página y puede impedir que la analítica salga). Sin `<head>`, va tras `<html>` o tras el doctype.
 - **La recarga en caliente pasa**: las conexiones WebSocket se reenvían tal cual como un túnel, presentando al
   servidor de desarrollo el `Host` y el `Origin` que espera. No se bloquean ni se desactivan.
 - Quita de las respuestas las cabeceras que impiden mostrar la página dentro del lienzo (`X-Frame-Options`,
@@ -395,7 +396,11 @@ lienzo; cualquier otra se rechaza con 403. Las respuestas son JSON.
 | `POST /api/visita` | Actualiza `visita.json`: pantallas vistas, posición del lienzo, cierre de la visita. |
 | `POST /api/posiciones` | Guarda el orden manual (`contrato.md` §10). Recibe `{"mover": {"<id>@<tamano>": {"x", "y"}}, "quitar": ["<id>@<tamano>"], "quitar_todo": false}`, los tres opcionales; mezcla solo esas claves en `posiciones.json` del hogar (compartido y versionado; claves ordenadas, una entrada por línea) y responde el archivo completo. Es la única escritura de ese archivo; con el archivo ilegible responde 409. |
 | `POST /api/carriles/<id>/abrir` · `/cerrar` | Levanta o apaga el servidor de un carril. Con el hogar en contexto, el cuerpo lleva `{"origen": "<id>"}`, porque el `id` de un carril es único solo dentro de su origen; sin cuerpo vale `app`. |
-| `POST /api/origenes/<id>/abrir` · `/cerrar` | Levanta o apaga la base de un origen de tipo app (la que no cupo en el tope al abrir, o la que el builder quiere apagar). |
+| `POST /api/origenes/<id>/abrir` · `/cerrar` | Levanta o apaga la base de un origen de tipo app (la que no cupo en el tope al abrir, o la que el builder quiere apagar). Abrir una base en `error` apaga primero el servidor anterior. Una app que tarda más que «Espera de arranque» queda en `error` mientras no responde y pasa sola a `vivo` cuando responde. |
+| `GET /api/ping` | Responde `{visor, pid, dir}`; `cb.py abrir` lo usa para saber que el visor está listo y es el de este tablero. |
+| `GET /api/retiradas` | Las pantallas retiradas con su última copia y sus comentarios (la zona «Retiradas»). |
+| `POST /api/vigencia/retiradas` | Revisa los comentarios abiertos de pantallas o conexiones que ya no están y deja `ancla-perdida`. Responde `{cambiados}`. |
+| `GET /copias/CB-ID.html` · `/copias/recursos/<hash>.<ext>` | Sirve una copia guardada para abrirla en otra pestaña, con `Content-Security-Policy: sandbox allow-scripts`. Solo esas dos formas de ruta. |
 
 Códigos de respuesta: 200 hecho; 400 petición inválida; 403 origen ajeno; 404 no existe; 409 transición no permitida
 o candado ocupado tras reintentar.
@@ -414,7 +419,7 @@ hablan con `postMessage`. El script solo acepta mensajes del origen del lienzo y
 | `cb:ubicar` | lienzo → pantalla | `anclas` | Pide reubicar anclas guardadas. |
 | `cb:ubicado` | pantalla → lienzo | por ancla: `id`, `marca`, `detalle`, `selector`, `caja` | Resultado, para dibujar los pines y guardar la vigencia. |
 | `cb:copiar` | lienzo → pantalla | `comentario` | Pide la copia de lo que está a la vista. |
-| `cb:copia-lista` | pantalla → lienzo | `ok`, `bytes`, `error` | La copia quedó guardada, o por qué no. |
+| `cb:copia-lista` | pantalla → lienzo | `comentario`, `ok`, `bytes`, `error`, `datos` (`{html, recursos}`), `fallidos` | La copia está armada: el lienzo la guarda con `POST /api/comentarios/<id>/copia` usando `datos`; `fallidos` lista los recursos que no se pudieron bajar. Si no, `ok: false` y por qué en `error`. |
 
 **Carga de pantallas.** El lienzo carga una pantalla cuando entra en la vista y no la descarga al salir.
 

@@ -1,7 +1,7 @@
 ---
 component: creative-board
 type: skill
-version: 0.4
+version: 0.5
 status: draft
 agent_role: architect
 last_sync: 2026-11-10
@@ -424,3 +424,4 @@ Que siguen de la versión anterior:
 | 0.2 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | `SKILL.md` para tres lectores (quien orquesta, quien construye una pantalla, quien recibe un comentario), `references/primer-uso.md` con los cinco pasos y el caso con trabajo en vuelo, `README.md` y ADR-004 (`proposed`). Registrada en `skills/_index.md`. Criterios cumplidos marcados; resueltas las preguntas 2 y 9 y confirmada la espera de `ya-no-aplica`. Sigue en `draft` hasta la prueba en un producto real. |
 | 0.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Rediseño del hogar: el tablero pertenece al producto. Con repo de contexto vive en `p60/creative-board/` y toma pantallas de varios orígenes (prototipos y apps de uno o más repos); sin él, sigue en el repo de código como modo de respaldo. Ruteo de comentarios por origen, sesión de contexto, ramas del repo de contexto, identificadores al azar, posiciones por persona y ping entre sesiones. Solo documentos: contrato, interfaz, skill, primer uso, ADR-004 y un plan de implementación temporal. Decisión de la persona responsable (2026-11-10). |
 | 0.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Implementación del hogar en contexto (BL-014) y del orden manual (BL-010): `scripts/cb_hogar.py`, orígenes, ruteo por origen, identificadores al azar, carriles por origen, `cb.py hogar`, `POST /api/posiciones` y arrastre en el lienzo. Dos decisiones de la persona responsable: las posiciones son compartidas (`posiciones.json` en el hogar, versionado, una entrada por línea) y el comentario hecho en un carril deja un indicador en la tarjeta de la base. Desviaciones del contrato y de la interfaz anotadas en `references/`. Se borra el plan temporal. |
+| 0.5 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | BL-018, arreglos de la revisión independiente: una app lenta se recupera sola y reintentar no deja servidores huérfanos; un comentario ilegible se salta con aviso al listar; `ver` valida `ancla.pantalla` y `contexto.copia`; `cb.py abrir` asegura el `.gitignore` del hogar y `chequeo` avisa; `interfaz.md` al día con el código. |

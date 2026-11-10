@@ -213,6 +213,23 @@ class TestIdentificadores(Base):
         self.assertEqual(H.trabajo_de("p60/validate/oportunidades/op-1/idea-b/proto.html"), "validate:op-1/idea-b")
         self.assertIsNone(H.trabajo_de("otra/cosa.html"))
 
+class TestGitignoreDelHogar(unittest.TestCase):
+    """Hallazgo 7: el hogar ignora `copias/` y `.local/`."""
+
+    def test_se_crea_y_se_completa_sin_pisar(self):
+        import cb
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(cb.gitignore_faltante(d), [".local/", "copias/"])
+            cb.asegurar_gitignore(d)
+            self.assertEqual(cb.gitignore_faltante(d), [])
+            (Path(d) / ".gitignore").write_text("node_modules/\ncopias/", encoding="utf-8")   # sin salto final
+            self.assertEqual(cb.gitignore_faltante(d), [".local/"])
+            cb.asegurar_gitignore(d)
+            self.assertEqual((Path(d) / ".gitignore").read_text(encoding="utf-8"), "node_modules/\ncopias/\n.local/\n")
+            cb.asegurar_gitignore(d)                                                          # idempotente
+            self.assertEqual((Path(d) / ".gitignore").read_text(encoding="utf-8").count(".local/"), 1)
+
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

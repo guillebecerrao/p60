@@ -1073,7 +1073,12 @@
       dibujarBandas(lay);
       dibujarConexiones(lay);
       vacio.querySelector('h2').textContent = 'El mapa está vacío';
-      vacio.querySelector('p').innerHTML = 'Agrega la primera pantalla como un archivo <code>creative-board/pantallas/&lt;id&gt;.json</code> (formato en <code>references/contrato.md</code> §4). Aparecerá aquí sin recargar.';
+      var p = vacio.querySelector('p');
+      p.textContent = 'Agrega la primera pantalla como un archivo ';
+      var cod = document.createElement('code');
+      cod.textContent = ((estado.hogar && estado.hogar.ruta) || 'creative-board') + '/pantallas/<id>.json';
+      p.appendChild(cod);
+      p.appendChild(document.createTextNode(' (formato en references/contrato.md §4). Aparecerá aquí sin recargar.'));
       vacio.hidden = lay.cards.length > 0;
     }
     if (!S.vistaFijada && estado.mapa) {                       // al abrir: donde quedó la última vez, o todo a la vista
