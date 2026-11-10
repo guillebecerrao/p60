@@ -1142,6 +1142,7 @@ class Visor:
         self.inter_proto = None
         self._commit_cache = (0.0, None)
         self._novedades_cache = {}
+        self.carriles = _CARRILES.Carriles(self) if _CARRILES else None      # pieza «Carriles» (cb_carriles.py)
 
     # ---- direcciones ---------------------------------------------------------------------------------
     def origen_lienzo(self):
@@ -1156,6 +1157,8 @@ class Visor:
         threading.Thread(target=self.srv.serve_forever, daemon=True, name="lienzo").start()
         threading.Thread(target=self._vigilar, daemon=True, name="vigilante").start()
         self._escribir_visor_json()
+        if self.carriles:
+            self.carriles.iniciar()
         self._guardar_carriles()
         threading.Thread(target=self._levantar_base, daemon=True, name="app-base").start()
 
@@ -1166,6 +1169,8 @@ class Visor:
 
     def parar(self):
         self.parar_ev.set()
+        if self.carriles:
+            self.carriles.parar()                      # los servidores de los carriles no quedan huérfanos
         if self.proc_base is not None:
             detener_proceso(self.proc_base)
         for i in (self.inter_base, self.inter_proto):
@@ -1258,7 +1263,7 @@ class Visor:
             escribir_json(ruta, {
                 "version": 1, "actualizado": ahora(),
                 "base": {"rama": self.perfil.get("rama") or "main", "commit": self.commit_actual(), "servidor": servidor},
-                "carriles": previo.get("carriles", []) if isinstance(previo, dict) else []})
+                "carriles": self.carriles.lista() if self.carriles else (previo.get("carriles", []) if isinstance(previo, dict) else [])})
 
     # ---- eventos hacia el lienzo --------------------------------------------------------------------------
     def suscribir(self):
@@ -1358,7 +1363,7 @@ class Visor:
             carriles = {"version": 1, "actualizado": ahora(),
                         "base": {"rama": self.perfil.get("rama") or "main", "commit": commit,
                                  "servidor": {k: self.base.get(k) for k in ("estado", "puerto", "intermediario", "pid", "ultimo_uso", "error") if k in self.base}},
-                        "carriles": []}
+                        "carriles": self.carriles.lista(detalle=True) if self.carriles else []}
         prototipos = None
         if any(p["origen"]["tipo"] == "prototipo" and p["retirada"] is None for p in pantallas):
             prototipos = {"intermediario": self.intermediario_prototipos().puerto}
@@ -1415,6 +1420,23 @@ class Visor:
         return v
 
 
+def cargar_carriles():
+    """La pieza «Carriles» (interfaz.md §5), si existe `cb_carriles.py`. Se le entrega este mismo módulo para que
+    no se cargue dos veces cuando `cb.py` corre como script."""
+    if not (AQUI / "cb_carriles.py").is_file():
+        return None
+    try:
+        import cb_carriles
+        cb_carriles.CB = sys.modules[__name__]
+        return cb_carriles
+    except Exception as e:      # unos carriles rotos no deben impedir abrir el visor
+        print("cb: no se pudo cargar la pieza de carriles (%s)" % e, file=sys.stderr)
+        return None
+
+
+_CARRILES = cargar_carriles()
+
+
 # ---- rutas HTTP del lienzo -----------------------------------------------------------------------------------
 # Cada pieza agrega las suyas a estas tablas: (método, expresión de la ruta, función). La función recibe el
 # manejador y el resultado de `re.match`, y responde con `h.json(codigo, objeto)`.
@@ -1447,6 +1469,8 @@ try:                                    # pieza «Comentarios» (interfaz.md §5
     cb_comentarios.registrar(RUTAS_GET, RUTAS_POST)
 except ImportError:
     pass
+if _CARRILES:
+    _CARRILES.registrar_rutas(RUTAS_GET, RUTAS_POST)
 ESTATICOS = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"}
 # `pantalla.js` es del intermediario (lleva su configuración delante): no se sirve como archivo estático.

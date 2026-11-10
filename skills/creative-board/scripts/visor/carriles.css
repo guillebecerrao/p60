@@ -1,0 +1,28 @@
+/* Creative Board: estilos de los carriles. Se suma a lienzo.css y usa sus variables; no cambia nada de lo existente. */
+#capa-carriles { position: absolute; left: 0; top: 0; }
+.carril-ctl { position: absolute; display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 12px;
+  transform-origin: 0 100%; transform: translateY(-100%) scale(var(--ls)); margin-top: calc(-40px * var(--ls)); color: var(--suave); }
+.carril-ctl button, #panel-carriles button { padding: 2px 9px; border-radius: 5px; background: var(--panel); border: 1px solid var(--linea); font-size: 11px; }
+.carril-ctl button:hover, #panel-carriles button:hover { border-color: #55555f; }
+.carril-ctl button.on, #panel-carriles button.on { background: var(--navegacion); border-color: var(--navegacion); color: #0b1020; }
+.carril-ctl .rama { color: var(--texto); }
+.carril-ctl .nota, #panel-carriles .nota { color: var(--suave); }
+.carril-ctl .nota.aviso, #panel-carriles .nota.aviso { color: var(--aviso); }
+.estado-carril { padding: 0 8px; border-radius: 999px; border: 1px solid var(--linea); font-size: 11px; color: var(--suave); }
+.estado-carril.vivo { color: var(--ok); border-color: #2d6b45; }
+.estado-carril.levantando { color: var(--aviso); border-color: #7a5a10; }
+.estado-carril.error, .estado-carril.en-construccion { color: var(--error); border-color: #6b2b2b; }
+.insignia.carril { background: #2a3a66; border-color: #3d5599; color: #dbe5ff; }
+
+#panel-carriles { position: absolute; top: 12px; right: 12px; z-index: 16; width: min(560px, calc(100% - 24px)); max-height: 70%; overflow: auto;
+  background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 10px 14px; cursor: default; }
+#panel-carriles[hidden] { display: none; }
+#panel-carriles h3 { margin: 0 0 6px; font-size: 13px; }
+#panel-carriles ul { list-style: none; margin: 0; padding: 0; }
+#panel-carriles li { margin: 0; padding: 8px 0; border-top: 1px solid var(--linea); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#panel-carriles li:first-child { border-top: 0; }
+#panel-carriles li b { color: var(--texto); font-weight: 600; }
+#panel-carriles .det { color: var(--suave); }
+#panel-carriles .nota, #panel-carriles pre { flex-basis: 100%; margin: 0; }
+#panel-carriles pre { white-space: pre-wrap; font: 11px ui-monospace, Menlo, monospace; color: var(--suave); max-height: 120px; overflow: auto; }
+#panel-carriles .vacio { color: var(--suave); margin: 0; }
