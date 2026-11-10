@@ -448,7 +448,8 @@ class TestPuestaAlDia(Base):
         (self.repo / ".gitignore").write_text("creative-board/\nbacklog/\n")
 
     def pda(self, *extra):
-        return self.correr("--json", "puesta-al-dia", "--por", "orq-nuevo", *extra)
+        # --ping-espera 0: sin ping, para no esperar a sesiones muertas (el ping tiene sus propias pruebas)
+        return self.correr("--json", "puesta-al-dia", "--por", "orq-nuevo", "--ping-espera", "0", *extra)
 
     def vig(self, n):
         return self.leer(n)["vigencia"]["marca"]
@@ -480,10 +481,80 @@ class TestPuestaAlDia(Base):
         s = json.loads(self.pda("--vida-min", "1")[1])["sin_atender"]
         self.assertIn("CB-0002", [x["id"] for x in s["huerfanos"]])
         # texto: el primer renglón es el resumen
-        cod, out, _ = self.correr("puesta-al-dia", "--por", "orq-nuevo")
+        cod, out, _ = self.correr("puesta-al-dia", "--por", "orq-nuevo", "--ping-espera", "0")
         self.assertTrue(out.startswith("puesta al día ·"))
         for b in ("1. Sin atender", "2. Mapa contra código", "3. Vigencia"):
             self.assertIn(b, out)
+
+    def _tomados(self, por, n=3):
+        self.comentario(n, estado="en-trabajo", tomado={"por": por, "fecha": ahora_iso(-9000), "agente": "a"})
+        escribir(self.cb / ".local" / "orquestadores" / f"{por}.json",
+                 {"version": 1, "id": por, "latido": ahora_iso(-3600)})
+
+    def huerfanos(self, out):
+        return [x["id"] for x in json.loads(out)["sin_atender"]["huerfanos"]]
+
+    def test_ping_sesion_viva_responde(self):
+        self._tomados("orq-ocupado")
+        esp = self.lanzar("esperar", "--por", "orq-ocupado", "--intervalo", "0.1")
+        time.sleep(0.5)  # ya hizo su latido inicial: lo envejecemos de nuevo
+        escribir(self.cb / ".local" / "orquestadores" / "orq-ocupado.json",
+                 {"version": 1, "id": "orq-ocupado", "latido": ahora_iso(-3600)})
+        t0 = time.monotonic()
+        cod, out, err = self.correr("--json", "puesta-al-dia", "--por", "orq-nuevo", "--ping-espera", "15")
+        self.assertEqual(cod, 0, err)
+        self.assertLess(time.monotonic() - t0, 10)
+        s = json.loads(out)["sin_atender"]
+        self.assertEqual(self.huerfanos(out), [])
+        self.assertEqual([x["id"] for x in s["ajenos_vivos"]], ["CB-0003"])
+        self.assertIsNone(esp.poll(), "el esperar no debe terminar al responder")
+        self.assertEqual(list((self.cb / ".local" / "pings").glob("ping-*")), [])
+        self.assertEqual(self.leer(3)["tomado"]["por"], "orq-ocupado")  # nunca se retoma solo
+        # el esperar sigue vivo y atiende envíos
+        self.comentario(7)
+        self.ronda(1, ["CB-0007"])
+        self.assertTrue(esp.communicate(timeout=10)[0])
+
+    def test_ping_sesion_muerta_es_huerfana(self):
+        self._tomados("orq-muerto")
+        t0 = time.monotonic()
+        cod, out, _ = self.correr("--json", "puesta-al-dia", "--por", "orq-nuevo", "--ping-espera", "1.5")
+        self.assertEqual(cod, 0)
+        self.assertGreaterEqual(time.monotonic() - t0, 1.4)
+        self.assertEqual(self.huerfanos(out), ["CB-0003"])
+        self.assertEqual(list((self.cb / ".local" / "pings").glob("ping-*")), [])  # limpia su ping
+
+    def test_dos_puestas_al_dia_pinguean_a_la_vez(self):
+        self._tomados("orq-ocupado")
+        self._tomados("orq-muerto", 4)
+        self.lanzar("esperar", "--por", "orq-ocupado", "--intervalo", "0.1")
+        time.sleep(0.5)
+        escribir(self.cb / ".local" / "orquestadores" / "orq-ocupado.json",
+                 {"version": 1, "id": "orq-ocupado", "latido": ahora_iso(-3600)})
+        ps = [subprocess.Popen([sys.executable, str(CANAL), *self.args("--json", "puesta-al-dia", "--por", por,
+                                                                        "--ping-espera", "6")],
+                               stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+              for por in ("orq-a", "orq-b")]
+        self._procs += ps
+        for p in ps:
+            out, err = p.communicate(timeout=30)
+            self.assertEqual(p.returncode, 0, err)
+            self.assertEqual(self.huerfanos(out), ["CB-0004"])
+        self.assertEqual(list((self.cb / ".local" / "pings").glob("ping-*")), [])
+
+    def test_ping_viejo_se_limpia_y_atender_ignora_ajenos(self):
+        d = self.cb / ".local" / "pings"
+        viejo = d / "ping-orq-x--orq-y.json"
+        escribir(viejo, {"version": 1, "para": "orq-x", "de": "orq-y", "enviado": ahora_iso(-9000)})
+        os.utime(viejo, (time.time() - 9000, time.time() - 9000))
+        ajeno = d / "ping-otro--orq-y.json"
+        escribir(ajeno, {"version": 1, "para": "otro", "de": "orq-y", "enviado": ahora_iso()})
+        self.assertFalse(cb_canal.atender_pings(self.cb, "orq-z"))
+        cb_canal.limpiar_pings_viejos(self.cb)
+        self.assertFalse(viejo.exists())
+        self.assertTrue(ajeno.exists())
+        self.assertTrue(cb_canal.atender_pings(self.cb, "otro"))
+        self.assertFalse(ajeno.exists())
 
     def test_mapa_contra_codigo(self):
         (self.repo / "src" / "pages" / "reservar.astro").write_text("b\n")

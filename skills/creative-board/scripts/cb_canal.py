@@ -29,6 +29,9 @@ from pathlib import Path
 VERSION_CONOCIDA = 1
 CANDADO_VENCE_S = 10
 LATIDO_CADA_S = 60
+PING_ESPERA_S = 10.0      # cuánto espera `puesta-al-dia` la respuesta a un ping (--ping-espera)
+PING_VENCE_S = 600        # un ping más viejo que esto es basura y se limpia
+NOMBRE_PING = re.compile(r"^ping-(.+)--(.+)\.json$")
 ID_CB = re.compile(r"^CB-\d{4,}$")
 ID_ITEM = re.compile(r"^BL-\d{3,}$")
 ID_ORQ = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -170,6 +173,87 @@ def latido(cb: Path, por: str) -> None:
     d = cb / ".local" / "orquestadores"
     d.mkdir(parents=True, exist_ok=True)
     escribir_json(d / f"{por}.json", {"version": 1, "id": por, "latido": iso()})
+
+
+# ───────────────────────── ping de vida ─────────────────────────
+# Archivos `.local/pings/ping-<destino>--<emisor>.json` (no se versionan). Quien quiere saber si otro orquestador
+# sigue vivo deja uno; el `esperar` en curso del destino lo responde renovando su latido y borrándolo.
+
+def _dir_pings(cb: Path) -> Path:
+    return cb / ".local" / "pings"
+
+
+def dejar_ping(cb: Path, destino: str, emisor: str) -> Path:
+    d = _dir_pings(cb)
+    d.mkdir(parents=True, exist_ok=True)
+    ruta = d / f"ping-{destino}--{emisor}.json"
+    escribir_json(ruta, {"version": 1, "para": destino, "de": emisor, "enviado": iso()})
+    return ruta
+
+
+def limpiar_pings_viejos(cb: Path) -> None:
+    d = _dir_pings(cb)
+    if not d.is_dir():
+        return
+    for f in d.iterdir():
+        with contextlib.suppress(OSError):
+            if f.name.startswith("ping-") and time.time() - f.stat().st_mtime > PING_VENCE_S:
+                f.unlink()
+
+
+def atender_pings(cb: Path, por: str) -> bool:
+    """Responde los pings dirigidos a `por`: renueva el latido y borra el ping. True si atendió alguno."""
+    d = _dir_pings(cb)
+    if not d.is_dir():
+        return False
+    mios = []
+    for f in d.iterdir():
+        m = NOMBRE_PING.match(f.name)
+        if m and m.group(1) == por:
+            mios.append(f)
+    if not mios:
+        return False
+    latido(cb, por)
+    for f in mios:
+        with contextlib.suppress(OSError):
+            f.unlink()
+    limpiar_pings_viejos(cb)
+    return True
+
+
+def _latido_fresco(cb: Path, por: str, vida_min: float) -> bool:
+    vida = None
+    with contextlib.suppress(FileNotFoundError, Fallo, ValueError):
+        vida = parse_iso(leer_json(cb / ".local" / "orquestadores" / f"{por}.json").get("latido"))
+    return bool(vida and datetime.now(timezone.utc) - vida < timedelta(minutes=vida_min))
+
+
+def pinguear(cb: Path, emisor: str, destinos, vida_min: float, espera: float) -> set:
+    """Deja un ping a cada destino y espera hasta `espera` s a que su latido se renueve. Devuelve los que respondieron."""
+    destinos = sorted(set(destinos))
+    if not destinos or espera <= 0:
+        return set()
+    limpiar_pings_viejos(cb)
+    rutas = {}
+    for dest in destinos:
+        try:
+            rutas[dest] = dejar_ping(cb, dest, emisor)
+        except (OSError, Fallo):
+            pass
+    vivos: set = set()
+    limite = time.monotonic() + espera
+    try:
+        while True:
+            for dest in rutas:
+                if dest not in vivos and _latido_fresco(cb, dest, vida_min):
+                    vivos.add(dest)
+            if len(vivos) == len(rutas) or time.monotonic() >= limite:
+                return vivos
+            time.sleep(min(0.2, max(0.0, limite - time.monotonic())))
+    finally:
+        for r in rutas.values():
+            with contextlib.suppress(OSError):
+                r.unlink()
 
 
 # ───────────────────────── git (solo lectura) ─────────────────────────
@@ -461,6 +545,7 @@ def cmd_esperar(args) -> int:
     t0 = ultimo = time.monotonic()
     cache = {}
     while True:
+        atender_pings(ctx.cb, por)
         ahora, rs = envios(ctx.cb, cache)
         if ahora or rs:
             emitir(ctx, texto_envios(ahora, rs), json_envios(ahora, rs))
@@ -845,6 +930,7 @@ def cmd_puesta_al_dia(args) -> int:
     # 1. Sin atender
     pend = [c for c in cs if es_pendiente(c, rs)]
     propios, vivos, huerf = [], [], []
+    ajenos = []   # (comentario, orquestador, tiene señal reciente)
     for c in cs:
         t = c.get("tomado")
         if c.get("estado") != "en-trabajo" or not t:
@@ -852,13 +938,12 @@ def cmd_puesta_al_dia(args) -> int:
         if t.get("por") == por:
             propios.append(c)
             continue
-        vida = None
-        with contextlib.suppress(FileNotFoundError, Fallo, ValueError):
-            vida = parse_iso(leer_json(ctx.cb / ".local" / "orquestadores" / f"{t.get('por')}.json").get("latido"))
-        if vida and datetime.now(timezone.utc) - vida < timedelta(minutes=args.vida_min):
-            vivos.append(c)
-        else:
-            huerf.append(c)
+        ajenos.append((c, t.get("por"), _latido_fresco(ctx.cb, t.get("por"), args.vida_min)))
+    # Sin señal reciente: ping antes de dar por muerta a la otra sesión. Nunca se retoma solo.
+    sin_senal = {o for _, o, ok in ajenos if not ok and o and ID_ORQ.match(str(o))}
+    respondieron = pinguear(ctx.cb, por, sin_senal, args.vida_min, args.ping_espera)
+    for c, o, ok in ajenos:
+        (vivos if ok or o in respondieron else huerf).append(c)
 
     # 2. Mapa contra código
     ref = ctx.principal
@@ -993,6 +1078,8 @@ def registrar(subcomandos) -> list:
     p = nuevo("puesta-al-dia", "Los tres pasos de inicio de sesión", cmd_puesta_al_dia)
     p.add_argument("--por", required=True)
     p.add_argument("--vida-min", type=float, default=30)
+    p.add_argument("--ping-espera", type=float, default=PING_ESPERA_S,
+                   help="segundos que espera la respuesta al ping de vida antes de dar por huérfano (0 = sin ping)")
     return ["esperar", "pendientes", "ver", "tomar", "responder", "mover", "puesta-al-dia"]
 
 

@@ -67,8 +67,11 @@ Después de reconciliar el backlog, corre `CB puesta-al-dia --por ID`. Imprime t
    - *Propios:* son tuyos de una sesión anterior con el mismo identificador; los agentes murieron con ella, así que
      vuelve a entregarlos con un encargo nuevo (`ver` trae todo el contexto).
    - *Ajenos vivos:* otro orquestador los trabaja; no los toques.
-   - *Huérfanos:* los tomó una sesión sin señal de vida reciente. Retómalos con `tomar … --retomar` y vuelve a
-     entregarlos.
+   - *Huérfanos:* los tomó una sesión que no dio señal de vida en 30 min (`--vida-min`) **ni respondió un ping**:
+     `puesta-al-dia` deja un ping a cada sesión sin señal reciente y espera su respuesta (`--ping-espera`, 10 s por
+     defecto; `0` lo desactiva). Una sesión viva con su `esperar` en curso responde en segundos y pasa a *ajenos
+     vivos*. Si solo está ocupada y sin `esperar`, no responde: decide tú antes de retomar. Retómalos con
+     `tomar … --retomar` y vuelve a entregarlos; nunca se retoman solos.
 2. **Mapa contra código.** Lista las pantallas cuyos archivos cambiaron desde la última sincronización. Encarga
    actualizar esas pantallas del mapa (o hazlo tú si es chico) en la rama principal y, con el mapa al día, corre
    `CB sincronizar`. Las pantallas sin `archivos` no se pueden evaluar: pídele al agente que las declare. Si el mapa
