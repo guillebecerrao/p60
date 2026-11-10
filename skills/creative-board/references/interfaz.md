@@ -428,9 +428,12 @@ Para que los trabajadores no se pisen dentro de `scripts/`, cada pieza tiene arc
 | Comentarios | Sobre lo anterior: escritura de comentarios, rondas y copias y el resto de `/api/`; en `scripts/visor/`: modo comentar, bandeja, retiradas, vigencia (`cb:modo`, `cb:elegido`, `cb:ubicar`, `cb:copiar`) | Visor y mapa |
 | Carriles | Sobre lo anterior: derivación de carriles por origen, bases de cada origen y vida de sus servidores; carriles en el lienzo | Visor y mapa |
 
-**Cómo se juntan el visor y el canal**, que se construyen en paralelo. `cb_canal.py` es autosuficiente: trae su
-propia resolución del hogar (la misma regla, `contrato.md` §2.1) y su propia lectura y escritura de comentarios
-(atómica y con candado, `contrato.md` §1), se puede ejecutar solo
+**Una sola resolución del hogar.** La regla de hogar, la lectura de `origenes.json` y de las secciones del perfil, qué
+atiende cada sesión y la generación de identificadores viven en un módulo propio, `scripts/cb_hogar.py`, sin
+dependencias, que importan las cuatro piezas. Ninguna resuelve el hogar por su cuenta.
+
+**Cómo se juntan el visor y el canal**, que se construyen en paralelo. `cb_canal.py` trae su propia lectura y
+escritura de comentarios (atómica y con candado, `contrato.md` §1), se puede ejecutar solo
 (`python3 cb_canal.py esperar --por …`) y expone una función `registrar(subcomandos)` que agrega sus comandos a un
 analizador de argumentos. `cb.py` la llama si el archivo existe. Así ninguno de los dos edita el archivo del otro, y
 al integrarse hay un solo comando: `cb.py`. El canal se prueba sin visor: basta escribir a mano archivos de
