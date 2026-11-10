@@ -63,7 +63,8 @@
   };
   var alEstado = [];              // otras piezas agregan funciones aquí
   var alMensaje = {};             // mensajes de las pantallas: tipo → función(ficha, mensaje)
-  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, h: h, $: $, refrescar: refrescar };
+  var alCabecera = [];            // funciones(ficha, cabecera) que se llaman cada vez que se pinta una cabecera
+  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, alCabecera: alCabecera, h: h, $: $, refrescar: refrescar };
 
   var escenario = $('escenario'), mundo = $('mundo');
 
@@ -248,6 +249,7 @@
           title: 'Muestra la página entera en vez de solo la ventana del tamaño', onclick: function () { alternarCompleta(ficha); } }));
       }
     }
+    alCabecera.forEach(function (f) { f(ficha, c); });
     ficha.el.classList.toggle('nueva', S.nuevas.has(ficha.key));
   }
 
