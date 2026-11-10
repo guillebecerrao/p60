@@ -1,7 +1,7 @@
 ---
 name: creative-board
 description: Levanta y mantiene Creative Board, el tablero local del producto donde la persona builder ve prototipos y pantallas reales de sus apps como flujos y deja comentarios anclados que llegan a quien corresponde — abrir el visor, mantener el mapa de pantallas al día y responder cada comentario, desde un repo de código o desde el repo de contexto.
-version: 0.3
+version: 0.4
 status: draft
 scope: global
 triggers: ["creative-board", "abre el tablero", "abre creative board", "levanta el visor", "activa creative board", "actualiza el mapa de pantallas", "agrega esta pantalla al mapa", "agrega este prototipo al tablero", "responde el comentario CB-", "muda el tablero al repo de contexto"]

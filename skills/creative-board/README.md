@@ -9,9 +9,10 @@ de `orquestar-pb`; los de un prototipo, a quien lo itera junto a su PRD.
 los prototipos con las pantallas de todas tus apps, estén en uno o en varios repos de código. Si no tiene, vive en el
 repo de código. La regla está en `references/contrato.md` §2.1.
 
-Es una **apuesta** en `draft`. Lo construido hasta hoy es el tablero de un solo repo de código, que funciona de punta
-a punta en pruebas automáticas. El tablero en el repo de contexto, con varios repos, está **diseñado y sin
-construir**: su plan es `references/plan-bl-014.md`. Falta probarla en un producto real.
+Es una **apuesta** en `draft`. El tablero en el repo de contexto, con varios orígenes, el ruteo por origen, los
+identificadores al azar y el orden manual de pantallas están construidos y probados en pruebas automáticas y en un
+navegador sobre un producto de prueba; el tablero de un solo repo de código sigue como modo de respaldo. Falta probarla
+en un producto real.
 
 ## Instalación
 
@@ -42,12 +43,12 @@ paquetes ni usa un navegador automatizado. Solo local: escucha en `127.0.0.1`. E
 | `creative-board.spec.md` | El contrato de la skill dentro de P60 |
 | `references/primer-uso.md` | Los cinco pasos para empezar, en un producto nuevo o con trabajo en vuelo; sumar un repo; mudar el tablero al repo de contexto |
 | `references/contrato.md` | Dónde vive el tablero y el formato de cada archivo: orígenes, mapa, pantalla, comentario, ronda, perfil, estado local |
-| `references/plan-bl-014.md` | Temporal: plan de implementación del tablero en el repo de contexto |
 | `references/interfaz.md` | Comandos de `cb.py`, servidor del visor y mensajes entre el lienzo y las pantallas |
 | `scripts/cb.py` | El comando: abrir y cerrar el visor, chequeo del mapa, sincronizar, y el canal del orquestador |
-| `scripts/cb_canal.py`, `cb_comentarios.py`, `cb_carriles.py` | Canal del orquestador, comentarios y rondas, carriles por rama |
+| `scripts/cb_hogar.py` | La regla de hogar, los orígenes, qué atiende cada sesión y los identificadores: lo importan todos los demás |
+| `scripts/cb_canal.py`, `cb_comentarios.py`, `cb_carriles.py` | Canal del orquestador, comentarios y rondas, carriles por rama y origen |
 | `scripts/visor/` | La página del lienzo y el script que se agrega a cada pantalla |
-| `scripts/tests/` | Pruebas del canal, los comentarios y los carriles |
+| `scripts/tests/` | Pruebas del hogar, el canal, los comentarios, los carriles y el visor |
 
 El lado del orquestador (esperar envíos, tomarlos, rutearlos) está en `references/creative-board.md` de `orquestar-pb`.
 

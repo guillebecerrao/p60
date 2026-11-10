@@ -820,7 +820,7 @@
     var cm = fm && S.layout && S.layout.cards.filter(function (k) { return k.key === fm.key; })[0];
     if (cm && puedeMoverse(cm)) {
       movimiento = { ficha: fm, clave: posClave(cm), x0: cm.x, y0: cm.y, px: e.clientX, py: e.clientY, movido: false };
-      escenario.setPointerCapture(e.pointerId);
+      try { escenario.setPointerCapture(e.pointerId); } catch (_) { /* sin puntero activo */ }
       fm.el.classList.add('moviendo');
       return;
     }

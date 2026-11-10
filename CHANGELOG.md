@@ -11,6 +11,8 @@ Cambios integrados que todavía no tienen versión ni tag. No llegan con `instal
 - **El mapa se mantiene al terminar:** quien crea o cambia una pantalla actualiza su archivo en `creative-board/pantallas/`; `cb.py chequeo` compara el mapa con las rutas reales y avisa de lo que falta.
 - **ADR-004** (propuesto): estado en archivos en el repo de código, pantallas vivas a través de un intermediario local, el orquestador como único canal hacia los agentes y skill global con sus scripts dentro.
 - `.gitignore` del repo ignora `__pycache__/`.
+- **Creative Board al producto, no a un repo** (BL-014): con repo de contexto el tablero vive en `p60/creative-board/` y junta prototipos del contexto y pantallas de una o más apps de uno o más repos (`origenes.json`); cada comentario llega a quien corresponde según el origen de su pantalla (orquestador del repo de esa app, o sesión de contexto); los identificadores de comentarios y rondas son al azar para que dos ramas no choquen; los carriles se derivan de los worktrees de cada repo; `cb.py hogar` dice dónde vive el tablero. Sin repo de contexto sigue funcionando como antes. `orquestar-pb` 2.4: claves `Origen` y `Puerto` en el perfil.
+- **Orden manual de pantallas** (BL-010): arrastras una pantalla desde su cabecera y su lugar se recuerda; una pantalla nueva aparece junto a su flujo sin mover las que acomodaste; las conexiones la siguen y puedes volver al orden automático, de todo el tablero o de un flujo. Las posiciones son tuyas (`.local/posiciones.json`) y solo las escribe el visor.
 
 **Para probarla desde un clon:** `tools/p60 skills add orquestar-pb` y `tools/p60 skills add creative-board`. El CLI no cambió: ya instala cualquier skill global con su carpeta completa.
 

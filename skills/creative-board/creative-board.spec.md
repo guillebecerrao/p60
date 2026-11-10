@@ -1,7 +1,7 @@
 ---
 component: creative-board
 type: skill
-version: 0.3
+version: 0.4
 status: draft
 agent_role: architect
 last_sync: 2026-11-10
@@ -32,7 +32,6 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
 | `references/contrato.md` | **Dónde vive el tablero (regla de hogar, §2.1)** y cada uno de sus archivos: ruta, formato, campos y un ejemplo válido |
 | `references/interfaz.md` | Comandos de `scripts/cb.py`, direcciones del servidor del visor, mensajes entre el lienzo y las pantallas, y qué archivos construye cada pieza |
 | `references/primer-uso.md` | Los cinco pasos para empezar en un producto nuevo o con trabajo en vuelo, y la mudanza de un tablero al repo de contexto |
-| `references/plan-bl-014.md` | Temporal: el plan de implementación del hogar en contexto. Se borra al implementarlo |
 
 ## Contrato
 
@@ -219,7 +218,7 @@ De la skill y el primer uso:
 - [x] `p60 skills add creative-board` instala la skill con sus scripts, sin cambios en `tools/p60` (probado contra
       un directorio temporal).
 
-Del rediseño del hogar (versión 0.3: solo documentos; el código llega con `references/plan-bl-014.md`):
+Del rediseño del hogar (versión 0.3, solo documentos):
 
 - [x] La regla de hogar está escrita una sola vez (`references/contrato.md` §2.1) y los demás documentos la citan.
 - [x] El contrato define, cada uno con un ejemplo que parsea: `origenes.json`, la pantalla con su origen, el
@@ -228,35 +227,34 @@ Del rediseño del hogar (versión 0.3: solo documentos; el código llega con `re
 - [x] `references/interfaz.md` define la resolución del hogar, qué atiende cada sesión, `cb.py hogar` y
       `POST /api/posiciones`.
 - [x] `SKILL.md`, `references/primer-uso.md`, `README.md`, la referencia de `orquestar-pb` y ADR-004 dicen lo mismo.
-- [x] `references/plan-bl-014.md` cubre cada criterio de abajo, archivo por archivo.
 - [x] `tools/p60-lint.sh` sin fallas ni avisos.
 
-De la implementación del hogar en contexto (abiertos hasta que se construya):
+De la implementación del hogar en contexto (versión 0.4; cada casilla tiene su prueba en `scripts/tests/` y, las de navegador, capturas en `user-workbench/creative-board/evidencia-bl-014/` del taller):
 
-- [ ] Dado un perfil con `contexto:` y un repo de contexto con `p60/creative-board/`, cuando se ejecuta cualquier
+- [x] Dado un perfil con `contexto:` y un repo de contexto con `p60/creative-board/`, cuando se ejecuta cualquier
       comando de `cb.py` desde el repo de código, desde uno de sus worktrees o desde el repo de contexto, entonces
       todos trabajan sobre ese mismo hogar; y dado un perfil sin `contexto:`, entonces el hogar es `creative-board/`
       del repo de código y todo se comporta como en 0.2.
-- [ ] Dado un perfil con `contexto:` cuya ruta no existe, entonces `cb.py` termina con código 4 y no crea ni usa un
+- [x] Dado un perfil con `contexto:` cuya ruta no existe, entonces `cb.py` termina con código 4 y no crea ni usa un
       tablero en el repo de código.
-- [ ] Dado un `origenes.json` con dos apps de dos repos, cuando se abre el visor, entonces el lienzo muestra
+- [x] Dado un `origenes.json` con dos apps de dos repos, cuando se abre el visor, entonces el lienzo muestra
       pantallas de ambas y prototipos del repo de contexto en un mismo flujo, cada una rotulada con su origen y
       servida desde el intermediario de su origen.
-- [ ] Dado un comentario sobre una pantalla de `web`, entonces despierta solo al `esperar` del orquestador del repo
+- [x] Dado un comentario sobre una pantalla de `web`, entonces despierta solo al `esperar` del orquestador del repo
       de `web`; dado uno sobre un prototipo, entonces despierta solo al `esperar` de una sesión de contexto; y dado
       que cualquiera intenta tomar el del otro, entonces recibe código 3.
-- [ ] Dado un worktree en curso en el repo de un origen, cuando el builder abre su carril, entonces se ven las
+- [x] Dado un worktree en curso en el repo de un origen, cuando el builder abre su carril, entonces se ven las
       pantallas que esa rama agrega o cambia, calculadas contra la base de ese origen.
-- [ ] Dadas dos ramas del repo de contexto en las que se comentó y se agregaron pantallas, cuando se mergean,
+- [x] Dadas dos ramas del repo de contexto en las que se comentó y se agregaron pantallas, cuando se mergean,
       entonces no hay conflicto por identificadores y `cb.py chequeo` termina sin hallazgos de `formato`.
-- [ ] Dado un tablero con archivos de la versión 0.2 (`CB-0007`, `R-003`, pantallas sin `origen.de`), entonces se
+- [x] Dado un tablero con archivos de la versión 0.2 (`CB-0007`, `R-003`, pantallas sin `origen.de`), entonces se
       leen, se muestran y se responden igual.
-- [ ] Dado el visor abierto, cuando la persona arrastra una pantalla, entonces su posición persiste al recargar y al
+- [x] Dado el visor abierto, cuando la persona arrastra una pantalla, entonces su posición persiste al recargar y al
       reabrir; cuando aparece una pantalla nueva, entonces queda junto a su flujo sin mover las acomodadas; y ningún
       comando de `cb.py` modifica `.local/posiciones.json`.
-- [ ] Dada una sesión sin señal reciente con su `esperar` en curso, cuando otra ejecuta `puesta-al-dia`, entonces la
+- [x] Dada una sesión sin señal reciente con su `esperar` en curso, cuando otra ejecuta `puesta-al-dia`, entonces la
       primera responde el ping y sus comentarios quedan como ajenos vivos.
-- [ ] Verificado en navegador sobre un producto con repo de contexto y al menos un repo de código.
+- [x] Verificado en navegador sobre un producto con repo de contexto y al menos un repo de código.
 
 Del componente, para pasar a `active`. Las casillas marcadas se cumplen en las pruebas automáticas de
 `scripts/tests/`; las que dependen de un navegador real siguen abiertas hasta la prueba en un producto real:
@@ -425,4 +423,5 @@ Que siguen de la versión anterior:
 |---------|------|--------|-------------|
 | 0.1 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Spec inicial en `draft`, con el contrato de archivos y la interfaz entre piezas. Recoge el PRD Maestro de la épica y las seis decisiones de la prueba técnica. Sin `SKILL.md` ni código todavía. |
 | 0.2 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | `SKILL.md` para tres lectores (quien orquesta, quien construye una pantalla, quien recibe un comentario), `references/primer-uso.md` con los cinco pasos y el caso con trabajo en vuelo, `README.md` y ADR-004 (`proposed`). Registrada en `skills/_index.md`. Criterios cumplidos marcados; resueltas las preguntas 2 y 9 y confirmada la espera de `ya-no-aplica`. Sigue en `draft` hasta la prueba en un producto real. |
-| 0.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Rediseño del hogar: el tablero pertenece al producto. Con repo de contexto vive en `p60/creative-board/` y toma pantallas de varios orígenes (prototipos y apps de uno o más repos); sin él, sigue en el repo de código como modo de respaldo. Ruteo de comentarios por origen, sesión de contexto, ramas del repo de contexto, identificadores al azar, posiciones por persona y ping entre sesiones. Solo documentos: contrato, interfaz, skill, primer uso, ADR-004 y el plan de implementación `references/plan-bl-014.md`. Decisión de la persona responsable (2026-11-10). |
+| 0.3 | 2026-11-10 | Claude Fable 5.2 (Spec-Driven-Development) | Rediseño del hogar: el tablero pertenece al producto. Con repo de contexto vive en `p60/creative-board/` y toma pantallas de varios orígenes (prototipos y apps de uno o más repos); sin él, sigue en el repo de código como modo de respaldo. Ruteo de comentarios por origen, sesión de contexto, ramas del repo de contexto, identificadores al azar, posiciones por persona y ping entre sesiones. Solo documentos: contrato, interfaz, skill, primer uso, ADR-004 y un plan de implementación temporal. Decisión de la persona responsable (2026-11-10). |
+| 0.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Implementación del hogar en contexto (BL-014) y del orden manual (BL-010): `scripts/cb_hogar.py`, orígenes, ruteo por origen, identificadores al azar, carriles por origen, `cb.py hogar`, `POST /api/posiciones` y arrastre en el lienzo. Desviaciones del contrato y de la interfaz anotadas en `references/`. Se borra el plan temporal. |

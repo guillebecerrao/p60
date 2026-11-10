@@ -439,3 +439,21 @@ escritura de comentarios (atómica y con candado, `contrato.md` §1), se puede e
 analizador de argumentos. `cb.py` la llama si el archivo existe. Así ninguno de los dos edita el archivo del otro, y
 al integrarse hay un solo comando: `cb.py`. El canal se prueba sin visor: basta escribir a mano archivos de
 comentario y de ronda que cumplan el contrato.
+
+## 6. Desviaciones de la implementación (versión 0.4)
+
+Lo que el código hace distinto de lo escrito arriba, por decisión de la implementación:
+
+- **`--dir` hacia un hogar bajo `p60/`.** El repo desde el que se invoca es el de la carpeta actual (o `--repo`), no el
+  padre de `--dir`: así `--dir` sigue sirviendo para apuntar al hogar y el comando sabe qué origen atiende. Con un hogar
+  de respaldo (`creative-board/`), el padre de `--dir` sigue siendo el repo.
+- **`ver` y la copia ausente.** `copia_absoluta` es `null` y se dice «la copia se hizo en otra máquina» solo con el hogar
+  en contexto; en modo de respaldo se mantiene la ruta de siempre, con el aviso «el archivo no está».
+- **Gesto para mover una pantalla.** Se arrastra desde su cabecera o su rótulo; arrastrar el resto del lienzo mueve la
+  vista. Se puede mover una pantalla de la base y una que solo existe en un carril; la versión de un carril sigue a la
+  de la base. Con alguna pantalla acomodada, las conexiones se dibujan como curvas entre los bordes de las pantallas
+  (pueden cruzar otras pantallas) y las bandas de los flujos se ocultan.
+- **`POST /api/carriles/vista`.** `vistos` admite `base`, `base:<origen>` y `<origen>/<id>` además del `id` del carril.
+- **`estado`.** Con el hogar en contexto agrega `sin_ruta`, `solo_en_carril` y `sin_archivo` (listas de `id` de
+  pantalla), que dicen dónde se dibuja cada pantalla (`contrato.md` §8).
+
