@@ -1,10 +1,17 @@
 # creative-board
 
-Skill de Claude Code que levanta un tablero local en el navegador: las pantallas reales de tu producto en un lienzo,
-conectadas como flujos, donde dejas comentarios anclados a lo que ves. Los comentarios llegan a los agentes que
-construyen a través de `orquestar-pb`, sin escribir el feedback en el terminal.
+Skill de Claude Code que levanta un tablero local en el navegador: los prototipos y las pantallas reales de tu
+producto en un lienzo, conectados como flujos, donde dejas comentarios anclados a lo que ves. Cada comentario llega a
+quien corresponde, sin escribir el feedback en el terminal: los de una app, a los agentes que la construyen, a través
+de `orquestar-pb`; los de un prototipo, a quien lo itera junto a su PRD.
 
-Es una **apuesta** en `draft`: funciona de punta a punta en pruebas automáticas y falta probarla en un producto real.
+**El tablero es del producto, no de un repo.** Si tu producto tiene repo de contexto P60, el tablero vive ahí y junta
+los prototipos con las pantallas de todas tus apps, estén en uno o en varios repos de código. Si no tiene, vive en el
+repo de código. La regla está en `references/contrato.md` §2.1.
+
+Es una **apuesta** en `draft`. Lo construido hasta hoy es el tablero de un solo repo de código, que funciona de punta
+a punta en pruebas automáticas. El tablero en el repo de contexto, con varios repos, está **diseñado y sin
+construir**: su plan es `references/plan-bl-014.md`. Falta probarla en un producto real.
 
 ## Instalación
 
@@ -19,7 +26,7 @@ p60 skills add creative-board
 Después, `p60 self-update` las mantiene al día. Para quitarla: `p60 skills remove creative-board`. Sin el CLI de P60,
 copia esta carpeta en `~/.claude/skills/creative-board/`.
 
-Es opcional por proyecto. Al iniciar, `orquestar-pb` la ofrece una sola vez y anota la respuesta en
+Es opcional por repo de código. Al iniciar, `orquestar-pb` la ofrece una sola vez y anota la respuesta en
 `backlog/PERFIL.md`. Si dices que sí, el primer uso reconoce cómo se levanta tu app, arma el primer mapa de pantallas y
 te lo muestra para que lo corrijas en el mismo tablero. También funciona en un producto que ya tiene ramas abiertas y
 agentes trabajando.
@@ -31,10 +38,11 @@ paquetes ni usa un navegador automatizado. Solo local: escucha en `127.0.0.1`. E
 
 | Archivo | Para qué |
 |---|---|
-| `SKILL.md` | Qué hace quien orquesta, quien construye una pantalla y quien recibe un comentario |
+| `SKILL.md` | Qué hace quien orquesta un repo de código, quien trabaja en el repo de contexto, quien construye una pantalla y quien recibe un comentario |
 | `creative-board.spec.md` | El contrato de la skill dentro de P60 |
-| `references/primer-uso.md` | Los cinco pasos para empezar, en un producto nuevo o con trabajo en vuelo |
-| `references/contrato.md` | Formato de cada archivo de `creative-board/`: mapa, pantalla, comentario, ronda, perfil |
+| `references/primer-uso.md` | Los cinco pasos para empezar, en un producto nuevo o con trabajo en vuelo; sumar un repo; mudar el tablero al repo de contexto |
+| `references/contrato.md` | Dónde vive el tablero y el formato de cada archivo: orígenes, mapa, pantalla, comentario, ronda, perfil, estado local |
+| `references/plan-bl-014.md` | Temporal: plan de implementación del tablero en el repo de contexto |
 | `references/interfaz.md` | Comandos de `cb.py`, servidor del visor y mensajes entre el lienzo y las pantallas |
 | `scripts/cb.py` | El comando: abrir y cerrar el visor, chequeo del mapa, sincronizar, y el canal del orquestador |
 | `scripts/cb_canal.py`, `cb_comentarios.py`, `cb_carriles.py` | Canal del orquestador, comentarios y rondas, carriles por rama |
@@ -47,10 +55,14 @@ El lado del orquestador (esperar envíos, tomarlos, rutearlos) está en `referen
 
 - **Pantallas vivas, no capturas.** El tablero muestra tu app corriendo en local, a través de un intermediario que no
   modifica el producto.
-- **Todo en archivos, en el repo de código.** El mapa y los comentarios sobreviven a la sesión y los lee cualquier agente.
+- **Todo en archivos, junto a la especificación.** El mapa y los comentarios sobreviven a la sesión, los lee cualquier
+  agente y, en el repo de contexto, cada persona los trabaja en su rama y entran por merge.
+- **Varios orígenes, un solo tablero.** Cada pantalla dice de qué app o de qué prototipo viene, y un flujo puede
+  cruzarlos. Cada comentario se rutea según el origen de su pantalla.
 - **Un comentario lleva lo que viste.** Guarda el elemento, una copia de la pantalla y el commit: no depende de que su
   ancla siga existiendo.
 - **Dos caminos.** `ahora` para un ajuste acotado, que sale al guardarlo; `ronda` para lo grande, que sale junto.
 - **El mapa se mantiene al terminar.** Quien crea o cambia una pantalla actualiza su archivo; `cb.py chequeo` avisa
   de lo que falta.
+- **Tú ordenas el lienzo.** Lo que acomodas es tuyo y ningún agente lo toca.
 - **Solo tú verificas.** Ningún agente puede marcar un comentario como verificado.

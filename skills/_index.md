@@ -14,7 +14,7 @@
 | [brief-test-no-moderado](brief-test-no-moderado/SKILL.md) | Diseñar un test no moderado (Lyssna u otra) para validar comprensión o usabilidad | Validate |
 | [redactar-prd](redactar-prd/SKILL.md) | Madurar el brief seleccionado a PRD Maestro / PRD de feature / Iteration PRDs dev-ready, con prototipo y medición | Handoff |
 | [orquestar-pb](orquestar-pb/SKILL.md) | Orquestar la construcción con agentes en paralelo desde un backlog en el repo de código (skill global: `p60 skills add orquestar-pb`) | Build |
-| [creative-board](creative-board/SKILL.md) | Ver las pantallas reales del producto como flujos en un tablero local, mantener el mapa de pantallas y responder comentarios anclados; opcional, se activa desde `orquestar-pb` (skill global en `draft`: `p60 skills add creative-board`) | Build |
+| [creative-board](creative-board/SKILL.md) | Ver los prototipos y las pantallas reales del producto como flujos en un tablero local que vive junto a su especificación, mantener el mapa de pantallas y responder comentarios anclados; opcional, se activa desde `orquestar-pb` (skill global en `draft`: `p60 skills add creative-board`) | Build |
 | [disenar-experimento](disenar-experimento/SKILL.md) | Diseñar en Handoff cómo se valida la feature (propósito, métrica, umbral, instrumentación) y lanzarlo tras Build | Handoff · Experimentación |
 | [decision-ship](decision-ship/SKILL.md) | Leer resultados del experimento y facilitar la decisión ship/no-ship/iterar | Experimentación |
 | [bibliotecario-evidencia](bibliotecario-evidencia/SKILL.md) | Procesar el `_inbox` de evidencia: ficha EV-NNN, archivado e índice buscable | Transversal |

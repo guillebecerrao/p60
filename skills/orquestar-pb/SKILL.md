@@ -1,7 +1,7 @@
 ---
 name: orquestar-pb
 description: Orquesta la entrega de software con agentes en paralelo desde un backlog en archivos — registra pedidos, prioriza, reparte ítems aprobados a worktrees, integra, prepara la revisión humana y lleva lo validado a producción.
-version: 2.2
+version: 2.3
 status: active
 scope: global
 triggers: ["orquestar-pb", "orquestar la entrega", "sigue con el backlog", "agrega al backlog", "trabaja el backlog con agentes", "qué me toca revisar", "arma un lote", "pasa esto a prod", "retoma la entrega"]

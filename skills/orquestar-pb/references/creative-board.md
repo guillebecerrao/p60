@@ -18,6 +18,7 @@ y devuelves el estado. Formatos y estados: `creative-board/references/contrato.m
 6. Camino `ronda`
 7. Devolver el estado
 8. Trampas
+9. Con el tablero en el repo de contexto
 
 ## 1. Activación (se ofrece una sola vez)
 
@@ -38,8 +39,9 @@ y devuelves el estado. Formatos y estados: `creative-board/references/contrato.m
 
 `CB` es `python3 <carpeta de skills>/creative-board/scripts/cb.py`; si esa carpeta solo trae `cb_canal.py`, usa ese
 archivo: los comandos y los códigos de salida son los mismos. Si ninguno existe, Creative Board no está instalado:
-trátalo como no activado y dilo una vez. Si `backlog/` vive en otro repo que el código, agrega `--perfil <ruta>` y
-`--dir <creative-board/ del repo de código>`.
+trátalo como no activado y dilo una vez. `CB` encuentra el tablero solo, con la regla de hogar
+(`creative-board/references/contrato.md` §2.1): no le pases rutas. Si `backlog/` vive en otro repo que el código,
+agrega `--perfil <ruta>`. Si el perfil declara `contexto:`, lee además §9.
 
 Tu identificador de sesión es `orq-<AAAAMMDD>-<4 hex>` (por ejemplo `orq-20261111-a3f2`); elígelo al iniciar y úsalo en
 todos tus comandos con `--por`. Funcionan con el visor cerrado.
@@ -49,10 +51,10 @@ todos tus comandos con `--por`. Funcionan con el visor cerrado.
 | `CB puesta-al-dia --por ID` | Al iniciar |
 | `CB esperar --por ID` | En segundo plano, mientras dura la sesión |
 | `CB pendientes [--todos]` | Red de seguridad en cada vuelta; qué espera al builder |
-| `CB ver CB-NNNN` | Para armar el encargo de un comentario |
-| `CB tomar CB-NNNN… --por ID [--agente A] [--item BL-NNN]` | Antes de entregar |
-| `CB responder CB-NNNN "texto" --rol … --por … [--estado resuelto\|ya-no-aplica] [--commit H]` | Los agentes al terminar; tú, si cierras algo |
-| `CB mover CB-NNNN borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
+| `CB ver CB-ID` | Para armar el encargo de un comentario |
+| `CB tomar CB-ID… --por ID [--agente A] [--item BL-NNN]` | Antes de entregar |
+| `CB responder CB-ID "texto" --rol … --por … [--estado resuelto\|ya-no-aplica] [--commit H]` | Los agentes al terminar; tú, si cierras algo |
+| `CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
 
 Códigos que debes manejar: `0` hecho · `3` conflicto (otro orquestador lo tomó, o la transición no corresponde) ·
 `4` no está activado o no existe · `5` se agotó el tiempo · `70` archivo ilegible: avisa y no reintentes en bucle.
@@ -114,10 +116,11 @@ reescribas y no pidas aprobación: entrégalos textuales, con su ancla.
 | El ajuste toca archivos que otro agente está cambiando (cruza con el `toca` de un ítem `en-curso`) | Al agente que tiene esos archivos |
 | Ningún agente vivo sobre esa pantalla | Al **agente de ajustes**, uno por sesión, que atiende en fila: un comentario a la vez, en el orden en que llegan |
 
-**El encargo** lleva: el texto del comentario **copiado tal cual**, su ancla (la salida de `CB ver CB-NNNN`, o la ruta
-al archivo del comentario), cómo cerrar el comentario (`CB responder CB-NNNN "qué hiciste" --rol agente --por <su
+**El encargo** lleva: el texto del comentario **copiado tal cual**, su ancla (la salida de `CB ver CB-ID`, o la ruta
+al archivo del comentario), cómo cerrar el comentario (`CB responder CB-ID "qué hiciste" --rol agente --por <su
 nombre> --estado resuelto --commit <hash>`, o `--estado ya-no-aplica` con el motivo si el comentario ya no corresponde
-a lo que hay; que no adivine) y, si cambia una pantalla, que mantenga `creative-board/pantallas/` al día. Si el
+a lo que hay; que no adivine) y, si cambia una pantalla, que deje al día su archivo en el tablero (skill
+`creative-board`, «Si construyes o cambias una pantalla»). Si el
 comentario trae una copia, cita su ruta absoluta.
 
 **Lo anotas en un ítem corrido de ajustes del día**, no en un ítem por comentario:
@@ -125,15 +128,15 @@ comentario trae una copia, cita su ruta absoluta.
 1. Si no existe el del día: `backlog.py nuevo "Ajustes de Creative Board AAAA-MM-DD" --tipo chore --via mantenimiento
    --acepta <persona responsable>`. Es una orden directa XS: llévalo a `aprobado` y a `en-curso` con el agente de
    ajustes como `--agente`. Se cierra con el día o cuando no queden ajustes abiertos.
-2. Una línea por comentario en su «Registro»: `- AAAA-MM-DD — CB-0007 → <agente>: <texto corto>`.
-3. `CB tomar CB-NNNN --por ID --agente <agente> --item BL-NNN` (puedes completar `--agente` e `--item` con un segundo
+2. Una línea por comentario en su «Registro»: `- AAAA-MM-DD — CB-k3f9-w7qz → <agente>: <texto corto>`.
+3. `CB tomar CB-ID --por ID --agente <agente> --item BL-NNN` (puedes completar `--agente` e `--item` con un segundo
    `tomar` tuyo, que no cambia el estado).
 
 **Un ajuste que resulta mayor** (toca más de una pantalla, cambia un flujo, datos o alcance, o ya no es XS) no se
 trabaja: frena al agente si ya empezó y devuélvelo a la ronda,
 
 ```
-CB mover CB-NNNN borrador --camino ronda --rol orquestador --por ID --nota "Es mayor: <por qué>"
+CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "Es mayor: <por qué>"
 ```
 
 El comentario vuelve a `borrador`, sin tomar, con la nota en el hilo. Avísalo a la persona responsable en una línea en
@@ -141,13 +144,13 @@ tu próximo reporte. Un cambio de alcance siempre pide aprobación; un ajuste no
 
 ## 6. Camino `ronda`: aquí sí ordenas
 
-Una ronda llega completa, con su `R-NNN`. Toma todos sus comentarios y clasifícalos antes de entregar:
+Una ronda llega completa, con su `R-ID`. Toma todos sus comentarios y clasifícalos antes de entregar:
 
 | Situación | Qué haces |
 |---|---|
-| Comentarios sobre un ítem `en-curso`, `en-revision` o `en-validacion` | Entrégalos **juntos** al agente de ese ítem, como un solo retrabajo: `backlog.py retrabajo <ID> "ronda R-NNN: …"` y un encargo con todos los comentarios textuales. `tomar … --item <ID>`. |
+| Comentarios sobre un ítem `en-curso`, `en-revision` o `en-validacion` | Entrégalos **juntos** al agente de ese ítem, como un solo retrabajo: `backlog.py retrabajo <ID> "ronda R-ID: …"` y un encargo con todos los comentarios textuales. `tomar … --item <ID>`. |
 | Varios comentarios describen un cambio mayor | Agrúpalos en una historia o épica nueva (`backlog.py nuevo …`, `propuesto` o `aclarando`) y **preséntala para aprobación** (`references/comunicacion.md`). Los comentarios quedan `en-trabajo` con `--item` apuntando a ella; no se entregan a ningún agente hasta que se apruebe. |
-| Una pregunta, una idea sin decisión | Regístrala como ítem `borrador` y llévala a refinamiento. Deja una nota en el comentario: `CB responder CB-NNNN "Registrado como BL-NNN, en refinamiento" --rol orquestador --por ID`. |
+| Una pregunta, una idea sin decisión | Regístrala como ítem `borrador` y llévala a refinamiento. Deja una nota en el comentario: `CB responder CB-ID "Registrado como BL-NNN, en refinamiento" --rol orquestador --por ID`. |
 
 Los comentarios sobre el lienzo o una conexión suelen ser de esta clase. Responde a la persona responsable con **una**
 presentación de la ronda (qué hiciste con cada grupo y qué espera su aprobación), no un mensaje por comentario.
@@ -174,3 +177,33 @@ presentación de la ronda (qué hiciste con cada grupo y qué espera su aprobaci
   secretos, datos de producción) ni para un cambio de alcance. → Eso va a la persona responsable por el chat.
 - **Retomar un comentario de una sesión viva.** → Solo los huérfanos que señala `puesta-al-dia`.
 - **Seguir adelante con un `ancla-perdida` sin avisar.** El agente debe poder responder `ya-no-aplica`.
+
+## 9. Con el tablero en el repo de contexto
+
+Si el perfil declara `contexto:`, el tablero no vive en este repo: es del producto y vive en `p60/creative-board/` del
+repo de contexto, donde junta prototipos y pantallas de todas las apps. Tu trabajo es el mismo, con estas diferencias.
+
+- **Ubícate al iniciar.** `CB hogar` dice dónde está el tablero, en qué rama del repo de contexto y qué orígenes
+  atiendes: los que declara tu perfil en la clave `Origen` de su sección «Creative Board». Al activar (§1), escribe
+  esa clave con el identificador que la app tiene en `origenes.json` del tablero; si el tablero todavía no existe, lo
+  crea el primer uso de la skill `creative-board`.
+- **Recibes solo los comentarios de tus apps.** `esperar`, `pendientes` y `puesta-al-dia` ya filtran. Los comentarios
+  sobre prototipos, sobre el lienzo o sobre un flujo van a contexto y los atiende una sesión en el repo de contexto;
+  los de la app de otro repo, su orquestador. No intentes tomarlos: `tomar` responde con código 3.
+- **Cuenta lo que espera en otros destinos.** `pendientes` y `puesta-al-dia` dicen cuántos comentarios esperan en
+  cada destino y si alguna sesión los atiende. Si nadie atiende uno, dilo en tu reporte: la persona responsable puede
+  creer que ya llegaron.
+- **Con `contexto: .`** (el contexto vive en este mismo repo) atiendes también lo que va a contexto. Esos comentarios
+  no llevan ítem del backlog: se asocian a la feature con `tomar … --trabajo <épica>/<feature>` y se atienden como
+  dice la skill `creative-board`, «Si trabajas en el repo de contexto». Las guardas del ciclo completo siguen
+  valiendo: un PRD congelado no se modifica por un comentario.
+- **Las pantallas se escriben en el tablero, no en el worktree.** El encargo no cambia (§5): el agente pregunta la
+  carpeta con `CB hogar`. Antes de integrar su rama, `CB chequeo --worktree <ruta>` compara las rutas de esa rama
+  con las pantallas declaradas.
+- **Sincroniza tu origen:** `CB sincronizar --origen <id>` (sin `--origen` si atiendes uno solo).
+- **Commits.** El tablero está en otro repo. Commiteas ahí solo si tu perfil lo autoriza («Commits en el context
+  repo») y solo la carpeta del tablero: `git add p60/creative-board`. Si no, deja escrito y dilo en tu reporte. No
+  cambies la rama del repo de contexto: si `puesta-al-dia` muestra una rama del tablero que no esperabas, pregunta
+  antes de escribir.
+- **Los ítems son los de tu backlog.** Un `BL-NNN` en un comentario o en una pantalla de tu app se lee en tu
+  `backlog/`; otro repo puede tener el mismo número.
