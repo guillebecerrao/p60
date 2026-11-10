@@ -704,7 +704,7 @@
   function descargar(ficha) {
     if (ficha.iframe) { ficha.iframe.remove(); ficha.iframe = null; }
     clearTimeout(ficha.espera);
-    ficha.estadoCarga = 'espera'; ficha.preparado = false; ficha.paso = null;
+    ficha.estadoCarga = 'espera'; ficha.preparado = false; ficha.paso = null; ficha.cajas = null; ficha.selCajas = null;
   }
   function recargar(ficha) { descargar(ficha); intentarCargar(ficha); pintarCabecera(ficha); }
 
@@ -809,24 +809,64 @@
 
   var NOMBRE_TIPO = { navegacion: 'navegación', 'cambio-estado': 'cambio de estado', error: 'error' };
 
+  // Cada flecha nace del elemento que la dispara (`desde.selector`), medido por la propia pantalla (pantalla.js, cb:cajas),
+  // y baja hasta el borde de la tarjeta para seguir su ruta. Sin elemento (o sin medir aún) sale del borde, como siempre.
   function dibujarConexiones(lay) {
     var lineas = $('capa-lineas'), etiquetas = $('capa-etiquetas');
     lineas.textContent = ''; etiquetas.textContent = '';
     (lay.rutas || []).forEach(function (r) {
       if (!r.pts || r.pts.length < 2) return;
       var tipo = r.con.tipo;
-      var path = svg('path', { d: r.curva || trazo(r.pts), class: tipo, 'marker-start': 'url(#origen-' + tipo + ')', 'marker-end': 'url(#flecha-' + tipo + ')' });
+      var clave = r.p.id + '@' + r.A.g.cards[0].t, ficha = S.tarjetas.get(clave);
+      var tarjeta = lay.cards.filter(function (c) { return !c.carril && c.key === clave; })[0];
+      var sel = r.con.desde && r.con.desde.selector;
+      var medida = !!(ficha && ficha.cajas && sel && sel in ficha.cajas);
+      var caja = medida ? ficha.cajas[sel] : null;
+      var info = CBDisparador.describir(r.con, caja, medida, tarjeta);
+      var punto = info.modo === 'elemento' ? CBDisparador.salida(tarjeta, caja) : null;
+      var d;
+      if (!punto) d = r.curva || trazo(r.pts);
+      else if (r.curva) d = 'M' + punto.x + ',' + punto.y + ' L' + r.curva.slice(1);
+      else d = trazo(CBDisparador.conSalida(r.pts, punto, tarjeta));
+      var path = svg('path', { d: d, class: tipo, 'marker-start': 'url(#origen-' + tipo + ')', 'marker-end': 'url(#flecha-' + tipo + ')' });
+      var toque = svg('path', { d: d, class: 'toque' });          // zona ancha e invisible para poder apuntar a la flecha
       var titulo = svg('title');
-      titulo.textContent = r.p.id + '#' + r.con.id + ' → ' + r.dest.id + ' (' + tipo + ')' + (r.con.nota ? ' · ' + r.con.nota : '');
+      titulo.textContent = r.p.id + '#' + r.con.id + ' → ' + r.dest.id + ' (' + tipo + ')' + (r.con.nota ? ' · ' + r.con.nota : '') + (info.ayuda ? ' · ' + info.ayuda : '');
       path.appendChild(titulo);
       lineas.appendChild(path);
-      var et = h('div', { clase: 'etiqueta-conexion ' + tipo, title: titulo.textContent },
-        h('i', { clase: 'signo', 'aria-label': NOMBRE_TIPO[tipo] || tipo }), h('span', { texto: textoEtiqueta(r) }));
+      lineas.appendChild(toque);
+      var et = h('div', { clase: 'etiqueta-conexion ' + tipo + (info.modo === 'automatica' ? ' automatica' : ''), title: titulo.textContent },
+        h('i', { clase: 'signo', 'aria-label': NOMBRE_TIPO[tipo] || tipo }), h('span', { texto: info.texto }));
+      if (info.aviso) et.appendChild(h('i', { clase: 'aviso-disparador', texto: '!', title: info.ayuda }));
       et.style.left = r.etiqueta.x + 'px'; et.style.top = r.etiqueta.y + 'px';
-      // Al pasar por la etiqueta, su línea se destaca y las demás se apagan: se ve de dónde sale y a dónde llega.
-      et.addEventListener('pointerenter', function () { mundo.classList.add('enfocando'); path.classList.add('foco'); et.classList.add('foco'); });
-      et.addEventListener('pointerleave', function () { mundo.classList.remove('enfocando'); path.classList.remove('foco'); et.classList.remove('foco'); });
+      var anillo = null;
+      if (punto) {                                                // el elemento que la dispara, resaltado al enfocar la flecha
+        anillo = h('div', { clase: 'anillo-disparador ' + tipo }, h('span', { texto: info.texto }));
+        anillo.style.cssText = 'left:' + punto.anillo.x + 'px;top:' + punto.anillo.y + 'px;width:' + punto.anillo.w + 'px;height:' + punto.anillo.h + 'px';
+        etiquetas.appendChild(anillo);
+      }
+      // Al pasar por la flecha o su etiqueta, su línea se destaca y las demás se apagan: se ve de dónde sale y a dónde llega.
+      function enfocar(on) {
+        mundo.classList.toggle('enfocando', on); path.classList.toggle('foco', on); et.classList.toggle('foco', on);
+        if (anillo) anillo.classList.toggle('foco', on);
+      }
+      [et, toque, path].forEach(function (n) {
+        n.addEventListener('pointerenter', function () { enfocar(true); });
+        n.addEventListener('pointerleave', function () { enfocar(false); });
+      });
       etiquetas.appendChild(et);
+    });
+    pedirCajas();
+  }
+
+  // Pide a cada pantalla cargada que mida los elementos que disparan sus transiciones (una vez por carga y por juego de selectores).
+  function pedirCajas() {
+    S.tarjetas.forEach(function (ficha) {
+      if (!ficha.iframe || ficha.estadoCarga !== 'lista') return;
+      var sels = CBDisparador.selectoresDe(ficha.p), sig = JSON.stringify(sels);
+      if (!sels.length || ficha.selCajas === sig) return;
+      ficha.selCajas = sig;
+      try { ficha.iframe.contentWindow.postMessage({ type: 'cb:cajas', selectores: sels }, ficha.origen); } catch (e) {}
     });
   }
 
@@ -1119,8 +1159,13 @@
   window.addEventListener('blur', soltarEspacio);
 
   // ---- mensajes de las pantallas ----------------------------------------------------------------------------------------
+  alMensaje['cb:cajas-listas'] = function (ficha, m) {
+    if (!m.cajas || typeof m.cajas !== 'object') return;
+    ficha.cajas = m.cajas;
+    if (S.layout && !movimiento) dibujarConexiones(S.layout);
+  };
   alMensaje['cb:lista'] = function (ficha, m) {
-    ficha.estadoCarga = 'lista';
+    ficha.estadoCarga = 'lista'; ficha.cajas = null; ficha.selCajas = null;
     clearTimeout(ficha.espera);
     ficha.alto = typeof m.alto === 'number' ? m.alto : null;
     ficha.titulo = m.titulo || null;
@@ -1131,10 +1176,12 @@
       if (pasos.length) ficha.iframe.contentWindow.postMessage({ type: 'cb:preparar', pasos: pasos }, ficha.origen);
     }
     pintarCabecera(ficha);
+    pedirCajas();
   };
   alMensaje['cb:preparada'] = function (ficha, m) {
     ficha.paso = m.ok ? null : (m.paso_fallido || 1);
     pintarCabecera(ficha);
+    ficha.selCajas = null; pedirCajas();                        // el estado ya está aplicado: se vuelve a medir
   };
   window.addEventListener('message', function (e) {
     var m = e.data;

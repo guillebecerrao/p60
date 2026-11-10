@@ -174,7 +174,19 @@ kbd { display: inline-block; min-width: 19px; padding: 0 5px; border: 1px solid 
 #capa-lineas path.cambio-estado { stroke: var(--aviso); stroke-dasharray: calc(10px * var(--le)) calc(7px * var(--le)); }
 #capa-lineas path.error { stroke: var(--error); stroke-dasharray: calc(.1px * var(--le)) calc(6px * var(--le)); }
 #capa-lineas path.foco { stroke-width: calc(3.6px * var(--le)); }
-#mundo.enfocando #capa-lineas path:not(.foco) { opacity: .16; }
+#mundo.enfocando #capa-lineas path:not(.foco):not(.toque) { opacity: .16; }
+#capa-lineas path.toque { stroke: transparent; stroke-width: calc(14px * var(--le)); stroke-dasharray: none; pointer-events: stroke; }
+/* BL-029: el elemento que dispara la flecha, resaltado al enfocarla, y el aviso cuando no se lo encontró. */
+.anillo-disparador { position: absolute; z-index: 4; box-sizing: border-box; pointer-events: none; opacity: 0; transition: opacity .12s;
+  border: calc(2px * var(--le)) solid var(--navegacion); border-radius: 4px; background: rgba(122, 162, 255, .16); }
+.anillo-disparador.cambio-estado { border-color: var(--aviso); background: rgba(255, 176, 32, .16); }
+.anillo-disparador.error { border-color: var(--error); background: rgba(255, 107, 107, .16); }
+.anillo-disparador.foco { opacity: 1; }
+.anillo-disparador span { position: absolute; left: 0; bottom: 100%; margin-bottom: calc(4px * var(--le)); padding: 1px 6px; max-width: 220px; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; background: var(--fondo); color: var(--texto); border-radius: 4px; font-size: 11px; transform: scale(var(--le)); transform-origin: left bottom; }
+.etiqueta-conexion.automatica span { font-style: italic; opacity: .8; }
+.aviso-disparador { flex: none; font-style: normal; font-weight: 700; font-size: 10px; width: 13px; height: 13px; line-height: 13px; text-align: center;
+  border-radius: 50%; background: var(--aviso); color: #131317; opacity: .85; }
 #mundo.enfocando .etiqueta-conexion:not(.foco) { opacity: .35; }
 .etiqueta-conexion { position: absolute; z-index: 4; transform: translate(-50%, -50%) scale(var(--le)); transform-origin: center;
   display: flex; align-items: center; gap: 5px; height: 20px; max-width: 190px; padding: 0 8px 0 6px;
