@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative Board</title>
+<link rel="stylesheet" href="/visor/lienzo.css">
+</head>
+<body>
+<header id="barra">
+  <strong id="titulo">Creative Board</strong>
+  <span class="chip" id="chip-app" title="Servidor de desarrollo de la rama principal">app: —</span>
+  <span class="chip" id="chip-commit" title="Commit actual de la rama principal"></span>
+  <span class="chip" id="chip-vivo" title="Conexión con el visor">● conectado</span>
+  <span class="espacio"></span>
+  <button id="btn-errores" class="chip aviso" hidden></button>
+  <div class="grupo" role="group" aria-label="Zoom">
+    <button id="btn-menos" title="Alejar (−)">−</button>
+    <button id="btn-zoom" title="Zoom actual; clic para volver a 100 %">100 %</button>
+    <button id="btn-mas" title="Acercar (+)">+</button>
+    <button id="btn-ajustar" title="Ver todo (0)">Ver todo</button>
+  </div>
+</header>
+
+<main id="escenario" tabindex="0" aria-label="Lienzo de pantallas">
+  <div id="mundo">
+    <svg id="conexiones" width="1" height="1" aria-hidden="true">
+      <defs>
+        <marker id="flecha-navegacion" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7aa2ff"/></marker>
+        <marker id="flecha-cambio-estado" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffb020"/></marker>
+        <marker id="flecha-error" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/></marker>
+      </defs>
+      <g id="capa-lineas"></g>
+    </svg>
+    <div id="capa-bandas"></div>
+    <div id="capa-tarjetas"></div>
+    <div id="capa-etiquetas"></div>
+  </div>
+
+  <div id="vacio" hidden>
+    <h2>El mapa está vacío</h2>
+    <p>Agrega la primera pantalla como un archivo <code>creative-board/pantallas/&lt;id&gt;.json</code>
+       (formato en <code>references/contrato.md</code> §4). Aparecerá aquí sin recargar.</p>
+  </div>
+
+  <aside id="panel-errores" hidden></aside>
+
+  <footer id="leyenda">
+    <span><i class="trazo navegacion"></i> navegación</span>
+    <span><i class="trazo cambio-estado"></i> cambio de estado</span>
+    <span><i class="trazo error"></i> error</span>
+    <span class="ayuda">arrastra para mover · Ctrl/⌘ + rueda para acercar · doble clic en una pantalla para usarla · Esc para soltarla</span>
+  </footer>
+</main>
+<script src="/visor/lienzo.js"></script>
+</body>
+</html>
