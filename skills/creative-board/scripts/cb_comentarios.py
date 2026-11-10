@@ -11,7 +11,8 @@ commit actual; así se prueba sin servidor.
 Reglas que cumple, todas del contrato:
 - Toda escritura de un comentario o una ronda ocurre con el candado `.local/candado` de `cb_canal` y con su misma
   escritura atómica: el visor y el canal del orquestador conviven sobre los mismos archivos.
-- Solo el builder, desde aquí, deja un comentario en `enviado`, `reabierto` o `verificado`.
+- Solo el builder, desde aquí, deja un comentario en `enviado`, `reabierto` o `verificado`; responder a uno resuelto lo
+  reabre, y responder a uno en trabajo agrega al hilo lo que `esperar` entregará una sola vez.
 - Nada se borra: descartar un borrador es moverlo a `ya-no-aplica`.
 - Nunca escribe fuera de `creative-board/`: los nombres de archivo salen de identificadores validados y de hashes.
 - Solo biblioteca estándar.
@@ -539,6 +540,29 @@ class Comentarios:
                 c["hilo"].append({"fecha": iso(), "rol": "builder", "por": por, "texto": texto})
                 c["tomado"] = None
                 self._registrar(c, "reabierto", por)
+        elif acc == "responder":
+            texto = _texto(cuerpo.get("texto"), "texto")
+
+            def f(c):
+                # Contrato §5.4, «Responder»: la persona contesta en el hilo mientras el comentario no esté cerrado.
+                if c["estado"] in ("resuelto", "ya-no-aplica"):
+                    if not espera_al_builder(c):
+                        raise Rechazo(409, "el builder ya cerró este comentario")
+                    # Contestar a un trabajo ya hecho es pedir más: es el mismo `reabierto` de siempre, con la
+                    # respuesta como motivo; ya viaja por el canal como reabierto y se entrega al orquestador.
+                    c["hilo"].append({"fecha": iso(), "rol": "builder", "por": por, "texto": texto})
+                    c["tomado"] = None
+                    self._registrar(c, "reabierto", por)
+                    return
+                if c["estado"] not in ("enviado", "en-trabajo", "reabierto"):
+                    raise Rechazo(409, "no se responde un comentario en «%s»%s" % (
+                        c["estado"], ": edítalo o envíalo" if c["estado"] == "borrador" else ""))
+                t = c.get("tomado")
+                if c["estado"] == "en-trabajo" and isinstance(t, dict) and not isinstance(t.get("hilo_visto"), int):
+                    t["hilo_visto"] = len(c["hilo"])       # tomado antes de este campo: lo de antes ya se vio
+                # Sin cambio de estado: lo que se le debe al orquestador lo marca `tomado.hilo_visto` y lo entrega
+                # `esperar` una sola vez. Un comentario aún sin tomar se entrega entero, con su hilo.
+                c["hilo"].append({"fecha": iso(), "rol": "builder", "por": por, "texto": texto})
         elif acc == "confirmar-no-aplica":
             def f(c):
                 exigir(c, "ya-no-aplica")

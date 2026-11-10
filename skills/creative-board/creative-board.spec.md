@@ -1,7 +1,7 @@
 ---
 component: creative-board
 type: skill
-version: 0.5
+version: 0.7
 status: draft
 agent_role: architect
 last_sync: 2026-11-10
@@ -167,6 +167,9 @@ skill. El detalle que necesitan está en tres referencias, que son parte de esta
 | El mapa parte solo con las pantallas del trabajo en curso | `cb.py chequeo` lista el resto como `ruta-sin-pantalla` y termina con código 1. Es lo esperado mientras el mapa crece: se informa, no se silencia. |
 | Modo de respaldo: un agente vivo recibe la regla del mapa y su rama no trae `creative-board/` | Trae la rama principal a la suya y agrega solo sus pantallas. Si no puede, lo informa y entrega sin archivos de pantalla; al integrar, el chequeo las señala. |
 | Un comentario admite dos lecturas | El agente pregunta en el hilo sin mover el estado y avisa al orquestador. No elige una. |
+| La persona responde la pregunta de un agente | Caja de respuesta en el detalle, mientras el comentario no esté cerrado. En `en-trabajo` se agrega al hilo y `esperar` la entrega una sola vez a quien lo tomó; en `resuelto` lo reabre con la respuesta como motivo; en `verificado` o `ya-no-aplica` confirmado se rechaza (`contrato.md` §5.4). |
+| La persona aprueba un carril | Solicitud `pedida` en `.local/aprobaciones/`, no git. El orquestador del origen la toma, integra la rama a la principal en local (no despliega ni hace push) y la marca `hecha`, o la rechaza con motivo. Mientras tanto el carril dice «aprobado, integrando…»; al integrarse, desaparece solo (`contrato.md` §8.1). |
+| Dos sesiones intentan tomar la misma aprobación | Gana la primera; la segunda recibe código 3. La persona puede retirarla solo mientras nadie la tomó. |
 | El proyecto no tiene un comando para listar sus rutas | El primer uso propone uno y lo prueba antes de escribirlo en el perfil; sin ese dato `cb.py` termina con código 4. |
 | Mapa vacío (sin pantallas) | El visor abre con el lienzo vacío y dice cómo agregar la primera pantalla. No es un error. |
 | El servidor de desarrollo no levanta o se cae | La pantalla muestra el aviso del intermediario y se recupera sola cuando vuelve. El resto del tablero y los comentarios siguen funcionando. |
@@ -426,3 +429,4 @@ Que siguen de la versión anterior:
 | 0.4 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | Implementación del hogar en contexto (BL-014) y del orden manual (BL-010): `scripts/cb_hogar.py`, orígenes, ruteo por origen, identificadores al azar, carriles por origen, `cb.py hogar`, `POST /api/posiciones` y arrastre en el lienzo. Dos decisiones de la persona responsable: las posiciones son compartidas (`posiciones.json` en el hogar, versionado, una entrada por línea) y el comentario hecho en un carril deja un indicador en la tarjeta de la base. Desviaciones del contrato y de la interfaz anotadas en `references/`. Se borra el plan temporal. |
 | 0.5 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | BL-018, arreglos de la revisión independiente: una app lenta se recupera sola y reintentar no deja servidores huérfanos; un comentario ilegible se salta con aviso al listar; `ver` valida `ancla.pantalla` y `contexto.copia`; `cb.py abrir` asegura el `.gitignore` del hogar y `chequeo` avisa; `interfaz.md` al día con el código. |
 | 0.6 | 2026-11-10 | Claude Fable 5.2 (Product-Design) | BL-019 y BL-024, de la primera prueba de la persona responsable: el lienzo se recorre con el trackpad (dos dedos mueven la vista, la pinza acerca hacia el cursor, también sobre una pantalla en uso; mensaje `cb:rueda`) y mover una pantalla es evidente (se arrastra entera, con cursor, asa, contorno y pista de primera visita; las de un carril dicen que no se mueven). Dos defectos que solo aparecían con un puntero real: el doble clic para usar una pantalla no llegaba, y una pantalla soltada saltaba al final de su fila. Sin cambios en el contrato ni en el servidor. |
+| 0.7 | 2026-11-10 | Claude Sonnet 5.5 (Software-Engineering) | BL-020 y BL-021, de la primera prueba de la persona responsable: la persona responde en el hilo de un comentario (acción `responder`; `esperar` entrega la respuesta una sola vez a quien lo tomó, con el hilo; `tomado.hilo_visto`) y aprueba un carril desde el tablero (solicitud `.local/aprobaciones/`, comandos `aprobaciones`, `tomar-aprobacion` y `resolver-aprobacion`; el tablero no ejecuta git; aprobar integra en local, no despliega). Contrato §5.4, §5.6, §8.1 y §10; interfaz y `orquestar-pb` al día. |

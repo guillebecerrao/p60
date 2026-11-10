@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Canal del orquestador de Creative Board.
 
-Comandos: esperar, pendientes, ver, tomar, responder, mover, puesta-al-dia.
+Comandos: esperar, pendientes, ver, tomar, responder, mover, puesta-al-dia y, para la aprobación de un carril
+(cb_aprobaciones.py), aprobaciones, tomar-aprobacion y resolver-aprobacion.
 Formatos y reglas: references/contrato.md. Comandos y códigos: references/interfaz.md.
 
 Es autosuficiente (solo biblioteca estándar, Python 3.9+) y de dos usos:
@@ -506,7 +507,7 @@ def envios_de(ctx: "Ctx", cache=None):
     return envios(ctx.cb, cache, lambda c: ctx.le_toca(c, pants))
 
 
-def texto_envios(ahora, rondas_, lin=linea) -> str:
+def texto_envios(ahora, rondas_, lin=linea, respuestas=(), aprobaciones=(), lin_apr=None) -> str:
     n_ah = sum(1 for c in ahora if c.get("estado") != "reabierto")
     n_re = len(ahora) - n_ah
     partes = []
@@ -518,25 +519,115 @@ def texto_envios(ahora, rondas_, lin=linea) -> str:
         det = "; ".join(f"{r['id']}, {len(r['comentarios'])} comentario" + ("s" if len(r["comentarios"]) != 1 else "")
                         for r in rondas_)
         partes.append(f"{len(rondas_)} ronda" + ("s" if len(rondas_) > 1 else "") + f" ({det})")
-    total = len(ahora) + len(rondas_)
+    if respuestas:
+        partes.append(f"{len(respuestas)} respuesta" + ("s" if len(respuestas) > 1 else "") + " de la persona")
+    if aprobaciones:
+        partes.append(f"{len(aprobaciones)} aprobación" + ("es" if len(aprobaciones) > 1 else "") + " de carril")
+    total = len(ahora) + len(rondas_) + len(respuestas) + len(aprobaciones)
     out = [f"{total} envío" + ("s" if total != 1 else "") + ": " + ", ".join(partes)]
     out += [lin(c) for c in ahora]
     for r in rondas_:
         out.append(r["id"])
         out += [lin(c) for c in r["comentarios"]]
+    for c in respuestas:
+        out += lineas_respuesta(c)
+    if aprobaciones:
+        lin_apr = lin_apr or _apr().linea
+        out += [lin_apr(a) for a in aprobaciones]
     return "\n".join(out)
 
 
-def json_envios(ahora, rondas_, res=resumen):
+def json_envios(ahora, rondas_, res=resumen, respuestas=(), aprobaciones=()):
     return {"ahora": [res(c) for c in ahora],
             "rondas": [{"id": r["id"], "enviada": r["enviada"], "comentarios": [res(c) for c in r["comentarios"]]}
-                       for r in rondas_]}
+                       for r in rondas_],
+            "respuestas": [json_respuesta(c, res) for c in respuestas],
+            "aprobaciones": list(aprobaciones)}
 
 
 def formatos(ctx: "Ctx"):
     """(función de línea, función de resumen) con el origen resuelto contra las pantallas del hogar."""
     pants = pantallas(ctx.cb)
     return (lambda c: linea(c, ctx, pants)), (lambda c: resumen(c, ctx, pants))
+
+
+# ───────────────────────── respuestas de la persona (contrato §5.6) ─────────────────────────
+
+def _apr():
+    """El módulo de aprobaciones, que importa a este: se carga bajo demanda y, si este archivo corre como script,
+    se le entrega este mismo módulo para que no haya dos copias de `Fallo`."""
+    sys.modules.setdefault("cb_canal", sys.modules[__name__])
+    import cb_aprobaciones
+    return cb_aprobaciones
+
+
+def respuestas_nuevas(c: dict) -> list:
+    """Respuestas de la persona en un comentario `en-trabajo` que su orquestador aún no recibió: las entradas del
+    hilo con rol `builder` desde `tomado.hilo_visto`. Un comentario sin ese campo (tomado antes de que existiera)
+    no tiene respuestas por entregar."""
+    t = c.get("tomado")
+    if c.get("estado") != "en-trabajo" or not isinstance(t, dict):
+        return []
+    visto = t.get("hilo_visto")
+    if not isinstance(visto, int) or isinstance(visto, bool):
+        return []
+    return [h for h in (c.get("hilo") or [])[max(visto, 0):] if h.get("rol") == "builder"]
+
+
+def respuestas_de(ctx: "Ctx", por: str | None = None, cache=None) -> list:
+    """Comentarios con respuestas de la persona sin entregar que le tocan a esta sesión. Con `por`, solo los que
+    esa sesión tiene tomados: la respuesta va a quien lo tiene, no a otro orquestador del mismo origen."""
+    pants = pantallas(ctx.cb) if ctx.atiende is not None else {}
+    salida = []
+    for c in comentarios(ctx.cb, cache):
+        if not respuestas_nuevas(c):
+            continue
+        if por is not None and (c.get("tomado") or {}).get("por") != por:
+            continue
+        if ctx.le_toca(c, pants):
+            salida.append(c)
+    return salida
+
+
+def _recorta(t, n=60) -> str:
+    t = " ".join((t or "").split())
+    return t if len(t) <= n else t[:n].rstrip() + "…"
+
+
+def lineas_respuesta(c: dict, completo: bool = True) -> list:
+    """Una línea por respuesta nueva y, con `completo`, el hilo entero debajo (el orquestador se la pasa al agente)."""
+    t = c.get("tomado") or {}
+    nuevas = respuestas_nuevas(c)
+    out = [f"{c['id']} · respuesta de la persona · agente {t.get('agente') or '—'} · tomado por {t.get('por')} · "
+           f"«{_recorta(nuevas[-1].get('texto'), 80)}»"]
+    if completo:
+        out.append(f"  comentario: «{_recorta(c.get('texto'), 200)}»")
+        for h in c.get("hilo") or []:
+            out.append(f"  [{h.get('fecha')}] {h.get('rol')} {h.get('por')}: {h.get('texto')}")
+    return out
+
+
+def json_respuesta(c: dict, res=resumen) -> dict:
+    return dict(res(c), tomado=c.get("tomado"), respuestas=respuestas_nuevas(c), hilo=c.get("hilo") or [])
+
+
+def marcar_entregadas(ctx: "Ctx", entregadas: list, por: str) -> None:
+    """Después de imprimir: anota que esta sesión ya vio el hilo hasta lo que se le entregó (`tomado.hilo_visto`).
+    Se marca hasta el largo que tenía el hilo al leerlo, no hasta el de ahora: una respuesta que llegó entre la
+    lectura y la marca se entrega en el próximo `esperar`. Si algo falla, se entrega de nuevo (más vale repetir)."""
+    for c in entregadas:
+        n = len(c.get("hilo") or [])
+
+        def aplicar(f, n=n):
+            t = f.get("tomado")
+            if f.get("estado") != "en-trabajo" or not isinstance(t, dict) or t.get("por") != por:
+                return "ok", False
+            if isinstance(t.get("hilo_visto"), int) and t["hilo_visto"] >= n:
+                return "ok", False
+            t["hilo_visto"] = n
+            return "ok", True
+        with contextlib.suppress(Fallo):
+            mutar(ctx, c["id"], aplicar, tocar_actualizado=False)
 
 
 # ───────────────────────── mutación con candado ─────────────────────────
@@ -601,9 +692,12 @@ def cmd_esperar(args) -> int:
     while True:
         atender_pings(ctx.cb, por)
         ahora, rs = envios_de(ctx, cache)
-        if ahora or rs:
+        resp = respuestas_de(ctx, por, cache)
+        apr = _apr().pendientes_de(ctx)
+        if ahora or rs or resp or apr:
             lin, res = formatos(ctx)
-            emitir(ctx, texto_envios(ahora, rs, lin), json_envios(ahora, rs, res))
+            emitir(ctx, texto_envios(ahora, rs, lin, resp, apr), json_envios(ahora, rs, res, resp, apr))
+            marcar_entregadas(ctx, resp, por)          # después de imprimir: si algo falla, se repite, no se pierde
             return 0
         trans = time.monotonic() - t0
         if args.tiempo is not None and trans >= args.tiempo:
@@ -644,13 +738,17 @@ def cmd_pendientes(args) -> int:
         ctx.latido(validar_orq(args.por))
     ahora, rs = envios_de(ctx)
     lin, res = formatos(ctx)
+    resp = respuestas_de(ctx, args.por or None)
+    apr = _apr().pendientes_de(ctx)
     if args.camino == "ahora":
         rs = []
     elif args.camino == "ronda":
         ahora = []
-    hay = bool(ahora or rs)
-    texto = texto_envios(ahora, rs, lin) if hay else "sin pendientes"
-    datos = json_envios(ahora, rs, res)
+    if args.camino:                      # las respuestas y las aprobaciones no son ni «ahora» ni «ronda»
+        resp, apr = [], []
+    hay = bool(ahora or rs or resp or apr)
+    texto = texto_envios(ahora, rs, lin, resp, apr) if hay else "sin pendientes"
+    datos = json_envios(ahora, rs, res, resp, apr)
     if args.todos:
         pants = pantallas(ctx.cb)
         trab, esp = _grupos_extra(ctx.cb, None if ctx.atiende is None else (lambda c: ctx.le_toca(c, pants)))
@@ -794,7 +892,7 @@ def cmd_tomar(args) -> int:
                     return "tomado" + ("" if cambio else " (sin cambios)"), cambio
                 if e == "en-trabajo" and args.retomar:
                     previo = t.get("por")
-                    c["tomado"] = {"por": por, "fecha": iso(), "agente": args.agente}
+                    c["tomado"] = {"por": por, "fecha": iso(), "agente": args.agente, "hilo_visto": len(c.get("hilo") or [])}
                     registrar_estado(c, "en-trabajo", "orquestador", por, f"retomado de {previo}")
                     if args.item:
                         c["item"] = args.item
@@ -806,7 +904,7 @@ def cmd_tomar(args) -> int:
                 raise Fallo(3, f"{cid} no se puede tomar: está {e}")
             if e == "enviado" and c.get("camino") == "ronda" and not (c.get("ronda") and c["ronda"] in rs):
                 raise Fallo(3, f"{cid} es de una ronda que aún no está completa")
-            c["tomado"] = {"por": por, "fecha": iso(), "agente": args.agente}
+            c["tomado"] = {"por": por, "fecha": iso(), "agente": args.agente, "hilo_visto": len(c.get("hilo") or [])}
             if args.item:
                 c["item"] = args.item
             if args.trabajo:
@@ -1078,6 +1176,10 @@ def cmd_puesta_al_dia(args) -> int:
     respondieron = pinguear(ctx.cb, por, sin_senal, args.vida_min, args.ping_espera)
     for c, o, ok in ajenos:
         (vivos if ok or o in respondieron else huerf).append(c)
+    resp = respuestas_de(ctx, por)                    # respuestas de la persona a comentarios que esta sesión tiene tomados
+    apr_pend = _apr().pendientes_de(ctx)
+    apr_prop = [a for a in _apr().listar(ctx.cb) if a.get("estado") == "tomada"
+                and (a.get("tomada") or {}).get("por") == por and _apr().le_toca(ctx, a)]
     tablero = H.estado_tablero(ctx.hogar) if ctx.contexto else None
     otros = otros_destinos(ctx, args.vida_min) if ctx.contexto and ctx.atiende is not None else []
 
@@ -1139,7 +1241,9 @@ def cmd_puesta_al_dia(args) -> int:
     n_commits = sum(m["commits"] for m in mapas.values())
     n_afect = sum(len(m["pantallas_afectadas"]) for m in mapas.values())
     datos = {"sin_atender": {"pendientes": [res(c) for c in pend], "propios": [res(c) for c in propios],
-                             "ajenos_vivos": [res(c) for c in vivos], "huerfanos": [res(c) for c in huerf]},
+                             "ajenos_vivos": [res(c) for c in vivos], "huerfanos": [res(c) for c in huerf],
+                             "respuestas": [json_respuesta(c, res) for c in resp],
+                             "aprobaciones_pendientes": apr_pend, "aprobaciones_propias": apr_prop},
              "mapa": mapa, "vigencia": cambios}
     if ctx.contexto:
         datos["tablero"] = tablero
@@ -1148,7 +1252,8 @@ def cmd_puesta_al_dia(args) -> int:
         if len(ids) != 1:
             del datos["mapa"]
     L = [f"puesta al día · sin atender: {len(pend)} pendientes, {len(propios)} propios, {len(vivos)} ajenos vivos, "
-         f"{len(huerf)} huérfanos · mapa: {n_commits} commits, {n_afect} pantallas afectadas"
+         f"{len(huerf)} huérfanos, {len(resp)} respuestas sin entregar, {len(apr_pend) + len(apr_prop)} aprobaciones · "
+         f"mapa: {n_commits} commits, {n_afect} pantallas afectadas"
          f" · vigencia: {len(cambios)} cambiaron de marca",
          "", "1. Sin atender"]
     if tablero:
@@ -1157,6 +1262,12 @@ def cmd_puesta_al_dia(args) -> int:
                           ("ajenos vivos (no los toques)", vivos), ("huérfanos (retómalos con tomar --retomar)", huerf)):
         L.append(f"  {titulo}:" + ("" if lista else " ninguno"))
         L += [f"    {lin(c)}" for c in lista]
+    L.append("  respuestas de la persona sin entregar (pásalas al agente):" + ("" if resp else " ninguna"))
+    for c in resp:
+        L += [f"    {x}" for x in lineas_respuesta(c, completo=False)]
+    L.append("  aprobaciones de carril:" + ("" if apr_pend or apr_prop else " ninguna"))
+    L += [f"    {_apr().linea(a)} · pedida (tómala)" for a in apr_pend]
+    L += [f"    {_apr().linea(a)} · tomada por ti (intégrala y resuélvela)" for a in apr_prop]
     for o in otros:
         quien = ", ".join(o["atendido_por"]) if o["atendido_por"] else "nadie lo atiende"
         L.append(f"  otros destinos: {nombre_destino(o['origen'])} {o['pendientes']} pendientes ({quien})")
@@ -1257,7 +1368,7 @@ def registrar(subcomandos) -> list:
     p.add_argument("--vida-min", type=float, default=30)
     p.add_argument("--ping-espera", type=float, default=PING_ESPERA_S,
                    help="segundos que espera la respuesta al ping de vida antes de dar por huérfano (0 = sin ping)")
-    return ["esperar", "pendientes", "ver", "tomar", "responder", "mover", "puesta-al-dia"]
+    return ["esperar", "pendientes", "ver", "tomar", "responder", "mover", "puesta-al-dia"] + _apr().registrar(nuevo)
 
 
 def main(argv=None) -> int:

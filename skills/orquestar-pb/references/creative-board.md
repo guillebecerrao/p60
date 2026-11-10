@@ -55,6 +55,7 @@ todos tus comandos con `--por`. Funcionan con el visor cerrado.
 | `CB tomar CB-ID… --por ID [--agente A] [--item BL-NNN]` | Antes de entregar |
 | `CB responder CB-ID "texto" --rol … --por … [--estado resuelto\|ya-no-aplica] [--commit H]` | Los agentes al terminar; tú, si cierras algo |
 | `CB mover CB-ID borrador --camino ronda --rol orquestador --por ID --nota "…"` | Devolver un ajuste mayor a la ronda |
+| `CB aprobaciones [AP-ID]` · `CB tomar-aprobacion AP-ID --por ID` · `CB resolver-aprobacion AP-ID --por ID --estado hecha\|rechazada [--nota …] [--commit H]` | Aprobación de un carril (§7) |
 
 Códigos que debes manejar: `0` hecho · `3` conflicto (otro orquestador lo tomó, o la transición no corresponde) ·
 `4` no está activado o no existe · `5` se agotó el tiempo · `70` archivo ilegible (en `ver`, el comentario pedido; al listar, un comentario ilegible se salta y se avisa por stderr): avisa y no reintentes en bucle.
@@ -88,14 +89,16 @@ estaban sin atender y cuántos esperan su verificación.
 ## 4. Recibir sin espera
 
 Deja corriendo, con `run_in_background`, `CB esperar --por ID`. Termina con código 0 apenas hay un envío pendiente
-(un comentario `ahora`, una ronda completa o un comentario reabierto) y te despierta; si ya había pendientes, termina
-de inmediato.
+(un comentario `ahora`, una ronda completa, un comentario reabierto, **una respuesta de la persona** a un comentario que
+tienes tomado o **una aprobación de carril**) y te despierta; si ya había pendientes, termina de inmediato.
 
 Al despertar, en este orden:
 
 1. Lee la salida (primero los `ahora` y reabiertos, luego cada ronda).
-2. **`CB tomar` de todo lo que vas a atender, antes de volver a esperar.** Si no lo tomas, el siguiente `esperar`
-   termina de inmediato con lo mismo. Código 3 = lo tomó otra sesión: sigue con el resto.
+2. **`CB tomar` de todo lo que vas a atender, antes de volver a esperar** (una aprobación se toma con
+   `CB tomar-aprobacion`). Si no lo tomas, el siguiente `esperar` termina de inmediato con lo mismo. Código 3 = lo
+   tomó otra sesión: sigue con el resto. Las respuestas de la persona no se toman: `esperar` las entrega una sola vez
+   (§7).
 3. Rutea (§5 y §6).
 4. Relanza `esperar` en segundo plano.
 
@@ -162,6 +165,23 @@ presentación de la ronda (qué hiciste con cada grupo y qué espera su aprobaci
 - Lo que el agente o tú resuelven queda `resuelto` o `ya-no-aplica` y **espera a la persona builder**, que lo verifica,
   lo reabre o lo confirma en el visor. Tú nunca marcas `verificado`, `enviado` ni `reabierto`.
 - Un comentario `reabierto` llega como pendiente: vuelve a entregarlo, con su hilo, al mismo agente si sigue vivo.
+- **La persona responde en el hilo.** Si el agente le preguntó algo, ella contesta desde el visor. Si el comentario
+  sigue `en-trabajo`, `esperar` te entrega **una respuesta de la persona** con el comentario y su hilo completo: pásasela
+  tal cual al agente que lo atiende (el `agente` del comentario, en `tomado`); si ya murió, entrégala al agente nuevo
+  con el hilo. Si el comentario estaba `resuelto`, su respuesta lo reabrió: llega como un reabierto y se trata igual.
+  No la contestes tú ni la decidas por ella.
+- **La persona aprueba un carril.** `esperar` te entrega una aprobación (`AP-…`): es palabra de la persona
+  responsable de integrar esa rama. En orden:
+  1. `CB tomar-aprobacion AP-ID --por ID`. Código 3 = otra sesión la tomó.
+  2. `CB aprobaciones AP-ID` para ver rama, worktree, pantallas y comentarios abiertos. Si dice que el worktree tenía
+     cambios sin commitear, no los pierdas: pídeselos al agente o rechaza con ese motivo.
+  3. Integra la rama **según el modo de entrega del perfil** (§ «Entrega»): en lotes, a la rama de integración o a la
+     principal en local, con las comprobaciones de siempre. **Aprobar integra a la rama principal en local; no despliega
+     ni hace push.** Producción sigue siendo una autorización aparte de la persona responsable (§ «Producción»).
+  4. Si quedó integrada: retira el worktree y `CB resolver-aprobacion AP-ID --por ID --estado hecha [--commit H]`.
+     El carril desaparece solo del tablero y los comentarios abiertos pasan a la base.
+  5. Si no pudiste (choque, comprobación en rojo, falta algo): `--estado rechazada --nota "motivo"`. La persona lo lee
+     en el carril. No dejes una aprobación `tomada` sin resolver.
 - Cierra un ítem de retrabajo o una historia nacida de una ronda con un `responder … --rol orquestador --estado
   resuelto --commit …` en cada comentario que originó.
 - En el reporte de estado, di cuántos comentarios esperan la verificación de la persona responsable (`CB pendientes

@@ -8,6 +8,8 @@
    - Cabecera de cada banda y panel «Carriles» de la barra: estado del servidor del carril y botones para abrirlo
      (levanta su servidor de desarrollo) o cerrarlo.
    - Avisa al servidor qué carriles tiene a la vista, para que apague los que nadie mira (`POST /api/carriles/vista`).
+   - «Aprobar» en la cabecera del carril: pide al orquestador integrar la rama a la principal. El tablero no ejecuta git:
+     la solicitud viaja por el canal (`POST /api/aprobaciones`; contrato.md §8.1) y el carril muestra en qué va.
    Los datos llegan en `estado.carriles.carriles[]` (contrato.md §8), con `pantallas_detalle` (extensión: la
    definición de cada pantalla tal como la ve la rama). */
 (function () {
@@ -58,7 +60,7 @@
       var r = pantallasDe(c, estado);
       if (!r.columnas.length) return;                 // sin pantallas que mostrar: solo aparece en el panel
       CB.agregarBanda(lay, {
-        nombre: etiqueta(c) + (estado.hogar && estado.hogar.modo === 'contexto' ? ' · ' + ((estado.origenes.filter(function (o) { return o.id === c.origen; })[0] || {}).nombre || c.origen) : ''), clase: 'carril', controles: control(c, r.omitidas),
+        nombre: etiqueta(c) + (estado.hogar && estado.hogar.modo === 'contexto' ? ' · ' + ((estado.origenes.filter(function (o) { return o.id === c.origen; })[0] || {}).nombre || c.origen) : ''), clase: 'carril', controles: control(c, r.omitidas, estado),
         n: r.columnas.filter(function (k) { return k.rol === 'carril'; }).length,
         columnas: r.columnas.map(function (col) {
           var integrada = col.rol === 'integrada';
@@ -93,10 +95,90 @@
       title: s.error || (s.puerto ? 'servidor :' + s.puerto + ' · intermediario :' + s.intermediario : '') });
   }
 
+  // ---- aprobar un carril (contrato.md §8.1) --------------------------------------------------------------------------------
+  // La última solicitud de este carril (el servidor ya descarta las retiradas): pedida, tomada, hecha o rechazada.
+  function aprobacionDe(estado, c) {
+    return ((estado && estado.aprobaciones) || []).filter(function (a) { return a.carril === c.id && (a.origen || 'app') === (c.origen || 'app'); })[0] || null;
+  }
+
+  function nombreDePantalla(c, id, estado) {
+    var p = (c.pantallas_detalle || []).concat(estado.pantallas || []).filter(function (x) { return x.id === id; })[0];
+    return p && p.nombre && p.nombre !== id ? p.nombre + ' (' + id + ')' : id;
+  }
+
+  // Comentarios del carril sin cerrar: los mismos que cuenta el servidor al guardar la solicitud.
+  function comentariosAbiertos(c, estado) {
+    return (estado.comentarios || []).filter(function (x) {
+      if ((x.contexto || {}).carril !== c.id || !(x.origen == null || x.origen === (c.origen || 'app'))) return false;
+      var u = x.historial[x.historial.length - 1];
+      return !(x.estado === 'verificado' || (x.estado === 'ya-no-aplica' && u && u.rol === 'builder'));
+    });
+  }
+
+  function lista(titulo, ids, c, estado) {
+    var d = h('div', { clase: 'ap-linea' }, h('b', { texto: titulo + ' ' + ids.length + (ids.length === 1 ? ' pantalla' : ' pantallas') }));
+    if (ids.length) d.appendChild(h('div', { clase: 'ap-det', texto: ids.map(function (i) { return nombreDePantalla(c, i, estado); }).join(' · ') }));
+    return d;
+  }
+
+  var modal = null;
+  function cerrarModal() { if (modal) { modal.remove(); modal = null; } document.removeEventListener('keydown', alTeclear, true); }
+  function alTeclear(e) { if (e.key === 'Escape') { e.stopPropagation(); cerrarModal(); } }
+
+  function confirmarAprobar(c) {
+    cerrarModal();
+    var estado = S.estado, abiertos = comentariosAbiertos(c, estado);
+    var error = h('p', { clase: 'ap-error', hidden: '' });
+    var ok = h('button', { clase: 'on', texto: 'Aprobar', onclick: function () {
+      ok.disabled = true; error.hidden = true;
+      CB.post('/api/aprobaciones', { origen: c.origen || 'app', carril: c.id })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+        .then(function (r) {
+          if (!r.ok) { error.textContent = r.d.error || 'No se pudo pedir la aprobación'; error.hidden = false; ok.disabled = false; return; }
+          cerrarModal(); CB.refrescar();
+        })
+        .catch(function () { error.textContent = 'No se pudo hablar con el servidor'; error.hidden = false; ok.disabled = false; });
+    } });
+    var caja = h('div', { clase: 'ap-caja', role: 'dialog', 'aria-label': 'Aprobar carril' },
+      h('h3', { texto: 'Aprobar ' + etiqueta(c) }),
+      h('p', { clase: 'ap-linea', texto: 'Le pides al orquestador que integre la rama ' + c.rama + ' a la rama principal, en local, y te quedes con su última versión. No despliega ni hace push: producción es una autorización aparte.' }),
+      lista('Agrega', c.pantallas.agrega || [], c, estado),
+      lista('Cambia', c.pantallas.cambia || [], c, estado),
+      h('div', { clase: 'ap-linea' }, h('b', { texto: 'Comentarios abiertos en esta rama: ' + abiertos.length }),
+        h('div', { clase: 'ap-det', texto: abiertos.length ? 'Siguen abiertos y pasan a la base cuando la rama se integra.' : 'Ninguno.' })),
+      error,
+      h('div', { clase: 'ap-acciones' }, h('button', { texto: 'Cancelar', onclick: cerrarModal }), ok));
+    modal = h('div', { id: 'ap-modal', clase: 'ap-fondo', onclick: function (e) { if (e.target === modal) cerrarModal(); } }, caja);
+    ['pointerdown', 'wheel', 'dblclick', 'keydown'].forEach(function (ev) { modal.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
+    document.body.appendChild(modal);
+    document.addEventListener('keydown', alTeclear, true);
+    ok.focus();
+  }
+
+  function retirar(a) {
+    return CB.post('/api/aprobaciones/' + encodeURIComponent(a.id) + '/retirar', {})
+      .catch(function () { /* el indicador de conexión ya avisa */ })
+      .then(function () { CB.refrescar(); });
+  }
+
+  // Qué muestra el carril de su aprobación, y con qué botón.
+  function aprobacion(c, a) {
+    if (!a || a.estado === 'rechazada') {
+      var cont = [h('button', { clase: 'on', texto: a ? 'Aprobar de nuevo' : 'Aprobar', title: 'Pide al orquestador integrar esta rama a la principal (local; no despliega)', onclick: function () { confirmarAprobar(c); } })];
+      if (a) cont.unshift(h('span', { clase: 'nota aviso', texto: 'Aprobación rechazada: ' + ((a.cierre && a.cierre.nota) || 'sin motivo') }));
+      return cont;
+    }
+    if (a.estado === 'pedida') return [h('span', { clase: 'estado-carril aprobado', texto: 'aprobado, esperando al orquestador', title: 'La solicitud ' + a.id + ' espera a que el orquestador la tome' }),
+      h('button', { texto: 'Retirar', title: 'Cancela la solicitud mientras nadie la haya tomado', onclick: function () { retirar(a); } })];
+    if (a.estado === 'tomada') return [h('span', { clase: 'estado-carril aprobado', texto: 'aprobado, integrando…', title: 'La tomó ' + ((a.tomada || {}).por || 'el orquestador') })];
+    return [h('span', { clase: 'estado-carril aprobado', texto: 'integrada: el carril se retira solo', title: 'El orquestador dio la solicitud por hecha' })];
+  }
+
   // Controles del carril: van en la cabecera de su banda, bajo el nombre (los ubica `lienzo.js`).
-  function control(c, omitidas) {
+  function control(c, omitidas, estado) {
     var d = h('div', { clase: 'carril-ctl' },
       h('span', { clase: 'rama', texto: 'rama ' + c.rama }), chipDe(c), botonDe(c));
+    aprobacion(c, aprobacionDe(estado, c)).forEach(function (e) { d.appendChild(e); });
     if (c.origen_pantallas === 'rutas') d.appendChild(h('span', { clase: 'nota', texto: 'anterior a Creative Board: pantallas por comparación de rutas' }));
     if (omitidas) d.appendChild(h('span', { clase: 'nota', texto: omitidas + ' prototipo' + (omitidas === 1 ? '' : 's') + ' sin mostrar' }));
     if (c.servidor.aviso && c.servidor.estado !== 'vivo') d.appendChild(h('span', { clase: 'nota aviso', texto: c.servidor.aviso }));

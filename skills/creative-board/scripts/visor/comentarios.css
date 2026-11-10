@@ -104,3 +104,10 @@ textarea { resize: vertical; }
 
 .cb-en-rama { padding: 2px 8px; border-radius: 5px; border: 1px solid #3a4a6d; background: #1b2236; color: #c9d4ff; font-size: 11px; }
 .cb-filtro-rama { padding: 2px 10px; font-size: 11px; color: #9a9aa6; }
+
+/* Respuesta de la persona en el hilo (contrato.md §5.4, «Responder»). */
+.cb-respuesta { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
+.cb-respuesta .cb-sub { margin-right: 0; white-space: normal; }
+.cb-entrega { padding: 0 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--linea); color: var(--suave); }
+.cb-entrega.sin-entregar { color: var(--aviso); border-color: var(--aviso); }
+.cb-entrega.entregada { color: var(--ok); border-color: var(--ok); }

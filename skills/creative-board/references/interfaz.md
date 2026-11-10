@@ -175,8 +175,26 @@ Con el hogar en contexto, cada línea lleva el origen después de la pantalla (`
 BL-014 · …`; `contexto` para un prototipo, `producto` para un comentario sin origen), y una ronda trae solo los
 comentarios que esta sesión atiende.
 
-Con `--json`: `{"ahora": [resumen…], "rondas": [{"id", "enviada", "comentarios": [resumen…]}]}`, donde cada resumen
-es `{"id", "camino", "estado", "ancla_tipo", "pantalla", "tamano", "origen", "carril", "item", "trabajo", "texto"}`.
+Además entrega, como tipos propios y distinguibles de un comentario:
+
+- **Respuestas de la persona** (`contrato.md` §5.4, «Responder»): una por cada comentario `en-trabajo` de esta sesión al
+  que la persona contestó desde el visor. Salen **una sola vez** (después de imprimir, `esperar` anota
+  `tomado.hilo_visto`) y solo a quien lo tiene tomado; llevan el comentario y su hilo completo, para que se la pases al
+  agente que lo atendió:
+  ```
+  CB-k3f9-w7qz · respuesta de la persona · agente agente-form-reserva · tomado por orq-20261111-a3f2 · «Sí, quita también el otro.»
+    comentario: «Este botón se pierde contra el fondo…»
+    [2026-11-11T14:09:51Z] agente agente-form-reserva: ¿Quieres quitar también el otro?
+    [2026-11-11T14:12:03Z] builder Ana: Sí, quita también el otro.
+  ```
+  Una respuesta a un comentario `resuelto` lo deja `reabierto` y llega como un reabierto más.
+- **Aprobaciones de carril** (`contrato.md` §8.1): una línea por solicitud `pedida` de un origen que atiendes:
+  `AP-taah-jrs1 · aprobación · carril BL-021 · web · rama feat/… · agrega 1, cambia 2 pantallas · 3 comentarios abiertos`.
+  Hay que `tomar-aprobacion` antes de volver a esperar.
+
+Con `--json`: `{"ahora": [resumen…], "rondas": [{"id", "enviada", "comentarios": [resumen…]}], "respuestas": [{…resumen,
+"tomado", "respuestas": [entradas nuevas], "hilo": [todo el hilo]}], "aprobaciones": [la solicitud completa]}`, donde cada
+resumen es `{"id", "camino", "estado", "ancla_tipo", "pantalla", "tamano", "origen", "carril", "item", "trabajo", "texto"}`.
 
 Códigos: 0 si hay envíos; 5 si pasó `--tiempo` sin ninguno (sin `--tiempo`, espera sin límite); 4 si no está activado.
 
@@ -190,7 +208,8 @@ hay que `tomar` antes de volver a `esperar`, o el comando termina de inmediato c
 cb.py pendientes [--camino ahora|ronda] [--todos] [--origen ID …]
 ```
 
-Lista lo pendiente de entrega, con el mismo formato que `esperar`, sin bloquear. Con `--todos` agrega dos grupos: los
+Lista lo pendiente de entrega, con el mismo formato que `esperar` (incluidas respuestas de la persona y aprobaciones de
+carril, que no se consumen aquí; con `--por`, solo las respuestas de lo que esa sesión tiene tomado), sin bloquear. Con `--todos` agrega dos grupos: los
 `en-trabajo` (con quién los tomó y a qué agente fueron) y los que esperan al builder (`resuelto` y `ya-no-aplica` sin
 confirmar). Sin pendientes imprime `sin pendientes` y termina con 0. Lista solo lo que esta sesión atiende; con el
 hogar en contexto agrega una última línea con lo que espera en otros destinos (`otros destinos: panel 2 · contexto 1`),
@@ -247,6 +266,9 @@ dónde quedó el cambio. Sin `--estado`, sirve para dejar una nota o una pregunt
 
 Códigos: 0; 3 si `--estado` no se permite desde el estado actual; 4 si el comentario no existe.
 
+La persona responde por el visor, no por este comando (`POST /api/comentarios/<id>/accion`, acción `responder`); su
+entrada del hilo lleva `rol: builder`.
+
 ### `mover`
 
 ```
@@ -261,6 +283,24 @@ estado, repitiendo el estado actual.
 
 Códigos: 0; 2 si el estado pedido es `enviado`, `reabierto`, `verificado` o `en-trabajo` (este último es de `tomar`);
 3 si la transición no corresponde al estado actual o al rol; 4 si no existe.
+
+### `aprobaciones`, `tomar-aprobacion` y `resolver-aprobacion`
+
+```
+cb.py aprobaciones [AP-ID] [--todas] [--por ID]
+cb.py tomar-aprobacion AP-ID --por ID
+cb.py resolver-aprobacion AP-ID --por ID --estado hecha|rechazada [--nota "texto"] [--commit HASH]
+```
+
+La solicitud de aprobar un carril (`contrato.md` §8.1). `aprobaciones` lista las `pedida` y `tomada` de lo que esta
+sesión atiende (`--todas` suma las cerradas); con un `AP-ID`, la muestra completa: rama, commit, worktree, pantallas y
+comentarios abiertos. `tomar-aprobacion` pasa `pedida` a `tomada`, una sola vez; la misma sesión que repite recibe
+`tomada (sin cambios)`. `resolver-aprobacion` cierra una tomada por esa misma sesión: `hecha` cuando la rama quedó
+integrada a la principal, `rechazada` con `--nota` obligatoria (la persona la lee en el carril). **El comando no ejecuta
+git:** integrar la rama lo hace el orquestador, según el modo de entrega de su perfil, antes de marcarla `hecha`.
+
+Códigos: 0; 2 si falta la nota al rechazar o el identificador es inválido; 3 si ya la tomó otra sesión, no está en el
+estado que corresponde, no la tomaste tú, o es de otro destino; 4 si no existe.
 
 ### `chequeo`
 
@@ -390,11 +430,12 @@ lienzo; cualquier otra se rechaza con 403. Las respuestas son JSON.
 | `GET /api/eventos` | Flujo de eventos del servidor (`text/event-stream`). Emite `cambio` con `{tipo: pantalla\|comentario\|ronda\|mapa\|carril\|origen\|posiciones\|tablero, id}` cuando un archivo cambia en disco, lo haya escrito quien lo haya escrito. `tablero` avisa que cambió la rama del repo de contexto: el lienzo recarga todo y lo dice. |
 | `POST /api/comentarios` | Crea un comentario. Recibe `texto`, `camino`, `ancla` y `contexto` sin `copia`; genera `id`, fija `origen` y `trabajo` a partir de la pantalla del ancla, completa `commit`, `rama` y `sucio` con los del checkout del origen que mostraba la pantalla, y `tablero_rama`, y responde el comentario creado. |
 | `POST /api/comentarios/<id>/copia` | Guarda la copia del comentario. Recibe el HTML y los recursos; los escribe según `contrato.md` §7. |
-| `POST /api/comentarios/<id>/accion` | Acciones del builder: `editar` (solo en borrador), `cambiar-camino`, `adelantar`, `descartar`, `verificar`, `reabrir`, `confirmar-no-aplica`. Aquí viven las transiciones que solo el builder puede hacer. |
+| `POST /api/comentarios/<id>/accion` | Acciones del builder: `editar` (solo en borrador), `cambiar-camino`, `adelantar`, `descartar`, `verificar`, `reabrir`, `confirmar-no-aplica` y `responder` (agrega al hilo; en `resuelto` o `ya-no-aplica` sin confirmar lo reabre; rechaza `borrador` y los terminales: `contrato.md` §5.4). Aquí viven las transiciones que solo el builder puede hacer. |
 | `POST /api/comentarios/<id>/vigencia` | Guarda la marca que el lienzo calculó al cargar la pantalla. |
 | `POST /api/rondas` | Envía la ronda con los borradores que el builder confirmó. Responde la ronda creada. |
 | `POST /api/visita` | Actualiza `visita.json`: pantallas vistas, posición del lienzo, cierre de la visita. |
 | `POST /api/posiciones` | Guarda el orden manual (`contrato.md` §10). Recibe `{"mover": {"<id>@<tamano>": {"x", "y"}}, "quitar": ["<id>@<tamano>"], "quitar_todo": false}`, los tres opcionales; mezcla solo esas claves en `posiciones.json` del hogar (compartido y versionado; claves ordenadas, una entrada por línea) y responde el archivo completo. Es la única escritura de ese archivo; con el archivo ilegible responde 409. |
+| `POST /api/aprobaciones` · `POST /api/aprobaciones/<AP-ID>/retirar` | Pide aprobar un carril (`{"origen", "carril"}`; el servidor calcula el resumen y guarda la solicitud) o la retira mientras nadie la tomó. **No ejecuta git.** Responden la solicitud; 404 si el carril no existe, 409 si ya tiene una activa o no está `pedida`. El estado de las solicitudes va en `GET /api/estado` (`aprobaciones`: la última de cada carril, sin las retiradas). |
 | `POST /api/carriles/<id>/abrir` · `/cerrar` | Levanta o apaga el servidor de un carril. Con el hogar en contexto, el cuerpo lleva `{"origen": "<id>"}`, porque el `id` de un carril es único solo dentro de su origen; sin cuerpo vale `app`. |
 | `POST /api/origenes/<id>/abrir` · `/cerrar` | Levanta o apaga la base de un origen de tipo app (la que no cupo en el tope al abrir, o la que el builder quiere apagar). Abrir una base en `error` apaga primero el servidor anterior. Una app que tarda más que «Espera de arranque» queda en `error` mientras no responde y pasa sola a `vivo` cuando responde. |
 | `GET /api/ping` | Responde `{visor, pid, dir}`; `cb.py abrir` lo usa para saber que el visor está listo y es el de este tablero. |

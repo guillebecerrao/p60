@@ -35,3 +35,18 @@
 #panel-carriles .nota, #panel-carriles pre { flex-basis: 100%; margin: 0; }
 #panel-carriles pre { white-space: pre-wrap; font: 11px ui-monospace, Menlo, monospace; color: var(--suave); max-height: 120px; overflow: auto; }
 #panel-carriles .vacio { color: var(--suave); margin: 0; }
+
+/* Aprobar un carril: estado en su cabecera y confirmación (contrato.md §8.1). */
+.estado-carril.aprobado { color: var(--navegacion); border-color: var(--navegacion); }
+.ap-fondo { position: fixed; inset: 0; z-index: 45; background: #000a; display: grid; place-items: center; }
+.ap-caja { width: min(480px, calc(100% - 24px)); max-height: 86vh; overflow: auto; background: var(--panel); border: 1px solid var(--linea);
+  border-radius: 12px; padding: 14px 16px; box-shadow: 0 10px 40px #000a; color: var(--texto); }
+.ap-caja h3 { margin: 0 0 8px; font-size: 15px; overflow-wrap: anywhere; }
+.ap-linea { margin: 8px 0; }
+.ap-det { margin-top: 2px; color: var(--suave); font-size: 12px; overflow-wrap: anywhere; }
+.ap-error { color: var(--error); margin: 8px 0 0; }
+.ap-error[hidden] { display: none; }
+.ap-acciones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.ap-acciones button { padding: 4px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); }
+.ap-acciones button.on { background: var(--navegacion); border-color: var(--navegacion); color: #0b1020; }
+.ap-acciones button:disabled { opacity: .5; }
