@@ -1193,13 +1193,18 @@ Reglas:
      lo acomodado.
    - **Una pantalla nueva nunca mueve una acomodada.** Aparece marcada como nueva (por `visita.json`), igual que
      hasta ahora.
+   - **Legibilidad con orden manual.** Al soltar una pantalla encima de otra, el visor la corre a la derecha lo justo. El
+     rótulo de una tarjeta se acorta si la vecina de la derecha empieza antes. Las bandas de flujo se ocultan y cada
+     pantalla muestra su flujo con una insignia y un marco del color del flujo. Las conexiones se dibujan en ángulo recto,
+     por el hueco entre dos pantallas o por un carril bajo todas, sin cruzar ninguna pantalla ni su rótulo; si no hay un
+     camino así van como curva. Una etiqueta nunca cae dentro de una pantalla.
 4. **Volver al orden automático.** El visor ofrece quitar las entradas de un flujo o todas. Es la única forma en que
    una entrada se borra.
 5. **Entradas sin pantalla.** Una clave cuya pantalla no existe en la rama actual del tablero, o está retirada, se
    ignora y se conserva: puede ser de otra rama (§12).
-6. **Carriles.** La clave nombra la pantalla, no el carril. La versión de una pantalla en un carril se dibuja en
-   relación con la pantalla de la base y la sigue cuando se mueve. Una pantalla que solo existe en un carril también
-   se puede acomodar, y conserva su lugar cuando la rama se integra. Conexiones y pines de comentarios siguen a la
+6. **Carriles.** La clave nombra la pantalla, no el carril. Las tarjetas de un carril **no se mueven**: se quedan dentro de la
+   banda de su carril, que siempre las envuelve y baja lo justo para quedar bajo todo lo de la base. Una pantalla que solo
+   existe en un carril se puede acomodar cuando su rama se integra y pasa a la base. Los pines de comentarios siguen a su
    pantalla.
 7. **Dos pestañas a la vez.** Cada movimiento envía solo las claves que cambió; el servidor las mezcla en el archivo
    y gana la última escritura de cada clave.

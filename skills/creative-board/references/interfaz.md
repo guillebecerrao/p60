@@ -450,9 +450,9 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
 - **`ver` y la copia ausente.** `copia_absoluta` es `null` y se dice «la copia se hizo en otra máquina» solo con el hogar
   en contexto; en modo de respaldo se mantiene la ruta de siempre, con el aviso «el archivo no está».
 - **Gesto para mover una pantalla.** Se arrastra desde su cabecera o su rótulo; arrastrar el resto del lienzo mueve la
-  vista. Se puede mover una pantalla de la base y una que solo existe en un carril; la versión de un carril sigue a la
-  de la base. Con alguna pantalla acomodada, las conexiones se dibujan como curvas entre los bordes de las pantallas
-  (pueden cruzar otras pantallas) y las bandas de los flujos se ocultan.
+  vista. Solo se mueven las pantallas de la base: las tarjetas de un carril se quedan en la banda de su carril.
+  Con alguna pantalla acomodada, las bandas de flujo se ocultan (cada pantalla lleva su flujo en una insignia y un marco
+  de color) y las conexiones se redibujan en ángulo recto evitando las pantallas (`contrato.md` §10).
 - **`POST /api/carriles/vista`.** `vistos` admite `base`, `base:<origen>` y `<origen>/<id>` además del `id` del carril.
 - **`estado`.** Con el hogar en contexto agrega `sin_ruta`, `solo_en_carril` y `sin_archivo` (listas de `id` de
   pantalla), que dicen dónde se dibuja cada pantalla (`contrato.md` §8).

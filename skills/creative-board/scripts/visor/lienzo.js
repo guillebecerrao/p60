@@ -236,7 +236,7 @@
   // Las posiciones son del equipo (`posiciones.json` del hogar, versionado; solo las escribe el visor). Una pantalla con entrada se
   // dibuja ahí; una sin entrada la ubica el lienzo: junto a su flujo si ese flujo ya tiene pantallas acomodadas, o en el
   // orden automático, debajo de todo lo acomodado. Una pantalla nueva nunca mueve una acomodada.
-  var GAP_NUEVA = 260;        // entre una pantalla nueva y la que la precede en su flujo
+  var GAP_NUEVA = 700;        // entre una pantalla nueva y la que la precede en su flujo
   function posClave(c) { return c.p.id + '@' + c.t; }
   function choca(a, b, margen) {
     return a.x < b.x + b.w + margen && b.x < a.x + a.w + margen && a.y < b.y + b.h + margen && b.y < a.y + a.h + margen;
@@ -249,16 +249,12 @@
     var base = lay.cards.filter(function (c) { return !c.carril; }), baseClaves = {};
     base.forEach(function (c) { baseClaves[posClave(c)] = c; });
     var hayBase = base.some(function (c) { return pos[posClave(c)]; });
-    var solas = lay.cards.filter(function (c) {                  // solo existen en un carril: también se acomodan
-      return c.carril && c.carril.rol !== 'integrada' && !baseClaves[posClave(c)] && pos[posClave(c)];
-    });
-    if (!hayBase && !solas.length) return;                        // nadie acomodó nada (o son claves de otra rama)
+    if (!hayBase) return;                                          // nadie acomodó nada (o son claves de otra rama)
     var delta = {};
     base.forEach(function (c) {
       var q = pos[posClave(c)];
       if (q) { delta[posClave(c)] = { dx: q.x - c.ax, dy: q.y - c.ay }; c.x = q.x; c.y = q.y; c.acomodada = true; }
     });
-    solas.forEach(function (c) { var q = pos[posClave(c)]; c.x = q.x; c.y = q.y; c.acomodada = true; });
     if (hayBase) {
       lay.manual = true;
       var ids = estado.mapa.flujos.map(function (f) { return f.id; });
@@ -287,40 +283,102 @@
       }
       lay.bandas = lay.bandas.filter(function (b) { return /carril/.test(b.clase || ''); });   // las bandas de flujo no tienen sentido
     }
-    // Carriles: la versión de una pantalla en un carril sigue a la de la base; el resto queda bajo todo lo de la base.
-    var carril = lay.cards.filter(function (c) { return c.carril && !c.acomodada; });
-    carril.forEach(function (c) { var d = delta[posClave(c)]; if (d) { c.x += d.dx; c.y += d.dy; } });
-    if (hayBase && carril.length) {
+    // Carriles: sus tarjetas no se mueven (la banda del carril siempre las envuelve). Las bandas de carril bajan lo justo
+    // para quedar bajo todo lo de la base, y sus tarjetas con ellas.
+    var bandasCarril = lay.bandas.filter(function (b) { return /carril/.test(b.clase || ''); });
+    if (bandasCarril.length) {
       var baseAbajo = Math.max.apply(null, base.map(function (c) { return c.y + c.h; }));
-      var tope = Math.min.apply(null, carril.map(function (c) { return c.y; })) - CAB_H;
-      var empuje = Math.max(0, baseAbajo + SEP_BANDAS - tope);
-      carril.forEach(function (c) { c.y += empuje; });
-      lay.bandas.forEach(function (b) { if (/carril/.test(b.clase || '')) b.y += empuje; });
+      var empuje = Math.max(0, baseAbajo + SEP_BANDAS - Math.min.apply(null, bandasCarril.map(function (b) { return b.y; })));
+      lay.cards.forEach(function (c) { if (c.carril) c.y += empuje; });
+      bandasCarril.forEach(function (b) { b.y += empuje; });
     }
+    // El rótulo de una tarjeta no puede montarse sobre el de la vecina de la derecha: se acorta hasta donde empieza ella.
+    base.forEach(function (c) {
+      var lim = Infinity;
+      base.forEach(function (o) { if (o !== c && o.x > c.x && Math.abs(o.y - c.y) < 420) lim = Math.min(lim, o.x - c.x - 40); });
+      c.anchoRotulo = Math.max(260, Math.min(lim, (c.anchoGrupo || c.w) + HUECO_G - 90));
+    });
     var xs = lay.cards.map(function (c) { return c.x; }), ys = lay.cards.map(function (c) { return c.y - CAB_H; });
     lay.minx = Math.min(0, Math.min.apply(null, xs) - MARGEN);
     lay.miny = Math.min(0, Math.min.apply(null, ys) - PAD_BANDA);
     lay.ancho = Math.max(lay.ancho, Math.max.apply(null, lay.cards.map(function (c) { return c.x + c.w; })) + MARGEN);
     lay.alto = Math.max(lay.alto, Math.max.apply(null, lay.cards.map(function (c) { return c.y + c.h; })) + PAD_BANDA);
-    if (hayBase) trazarLibres(lay);
+    trazarLibres(lay);
   }
 
-  // Con las pantallas fuera del orden de filas, las conexiones ya no pueden ir por los corredores: van como curvas desde
-  // el borde de una pantalla al de la otra, y siguen a las pantallas cuando se mueven.
+  // Con las pantallas fuera del orden de filas, las conexiones no pueden ir por los corredores. Cada una prueba, en orden,
+  // un trazado en ángulo recto que no cruce ninguna pantalla (ni su rótulo): por el hueco entre dos pantallas puestas
+  // lado a lado, o por un carril horizontal bajo todas, entrando por abajo. Si ninguno sirve, va como curva. La
+  // etiqueta nunca cae dentro de una pantalla.
+  function rectDe(c) { return { x1: c.x - 30, x2: c.x + c.w + 30, y1: c.y - (c.principal ? 420 : 40), y2: c.y + c.h + 30 }; }
+  function segToca(p, q, R) {
+    var x1 = Math.min(p.x, q.x), x2 = Math.max(p.x, q.x), y1 = Math.min(p.y, q.y), y2 = Math.max(p.y, q.y);
+    return x1 < R.x2 && x2 > R.x1 && y1 < R.y2 && y2 > R.y1;
+  }
   function trazarLibres(lay) {
+    var rects = lay.cards.map(function (c) { return { c: c, r: rectDe(c) }; });
+    var abajoDeTodo = Math.max.apply(null, lay.cards.map(function (c) { return c.y + c.h; }));
+    var salidas = {}, carrilesUsados = 0;
+    function libre(pts, a, b) {
+      for (var i = 0; i < pts.length - 1; i++) {
+        for (var k = 0; k < rects.length; k++) {
+          if (rects[k].c === a || rects[k].c === b) continue;
+          if (segToca(pts[i], pts[i + 1], rects[k].r)) return false;
+        }
+      }
+      return true;
+    }
+    function etiquetaLibre(x, y, we) {                            // caja de la etiqueta, en el peor caso de zoom lejano
+      var h2 = MEDIA_ETIQUETA * 1.1;
+      return !rects.some(function (o) { return x - we / 2 < o.r.x2 && x + we / 2 > o.r.x1 && y - h2 < o.r.y2 && y + h2 > o.r.y1; });
+    }
+    function ubicarEtiqueta(r, pts) {
+      var we = anchoEtiqueta(textoEtiqueta(r)), cand = [];
+      for (var i = 0; i < pts.length - 1; i++) {
+        var p = pts[i], q = pts[i + 1], largo = Math.hypot(q.x - p.x, q.y - p.y);
+        for (var t = 0; t <= 1.001; t += Math.max(0.04, 120 / (largo || 1))) cand.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t, m: Math.abs(t - 0.5) - largo / 4000 });
+      }
+      cand.sort(function (u, v) { return u.m - v.m; });
+      for (var k = 0; k < cand.length; k++) if (etiquetaLibre(cand[k].x, cand[k].y, we)) return cand[k];
+      return null;
+    }
     (lay.rutas || []).forEach(function (r) {
       var ka = r.p.id + '@' + r.A.g.cards[0].t, kb = r.dest.id + '@' + r.B.g.cards[0].t;
       var a = lay.cards.filter(function (c) { return !c.carril && c.key === ka; })[0];
       var b = lay.cards.filter(function (c) { return !c.carril && c.key === kb; })[0];
+      r.curva = undefined;
       if (!a || !b) { r.pts = null; return; }
-      var sx, sy, ex, ey, c1, c2, k = 260;
-      if (b.x > a.x + a.w + 100) { sx = a.x + a.w; sy = a.y + a.h / 2; ex = b.x; ey = b.y + b.h / 2; c1 = [sx + k, sy]; c2 = [ex - k, ey]; }
-      else if (b.x + b.w < a.x - 100) { sx = a.x; sy = a.y + a.h / 2; ex = b.x + b.w; ey = b.y + b.h / 2; c1 = [sx - k, sy]; c2 = [ex + k, ey]; }
-      else if (b.y >= a.y) { sx = a.x + a.w / 2; sy = a.y + a.h; ex = b.x + b.w / 2; ey = b.y; c1 = [sx, sy + k]; c2 = [ex, ey - k]; }
-      else { sx = a.x + a.w / 2; sy = a.y; ex = b.x + b.w / 2; ey = b.y + b.h; c1 = [sx, sy - k]; c2 = [ex, ey + k]; }
-      r.curva = 'M' + sx + ',' + sy + ' C' + c1[0] + ',' + c1[1] + ' ' + c2[0] + ',' + c2[1] + ' ' + ex + ',' + ey;
-      r.pts = [{ x: sx, y: sy }, { x: ex, y: ey }];
-      r.etiqueta = { x: (sx + 3 * c1[0] + 3 * c2[0] + ex) / 8, y: (sy + 3 * c1[1] + 3 * c2[1] + ey) / 8 };
+      var cand = [], n = salidas[ka] = (salidas[ka] || 0) + 1, off = Math.min(a.w / 2 - 60, Math.ceil(n / 2) * 70) * (n % 2 ? -1 : 1) * (n === 1 ? 0 : 1);
+      if (b.x > a.x + a.w + 120 || b.x + b.w < a.x - 120) {        // lado a lado: por el hueco entre las dos
+        var der = b.x > a.x, sx = der ? a.x + a.w : a.x, ex = der ? b.x : b.x + b.w, xm = (sx + ex) / 2, sy = a.y + a.h / 2 + off / 2, ey = b.y + b.h / 2;
+        cand.push([{ x: sx, y: sy }, { x: xm, y: sy }, { x: xm, y: ey }, { x: ex, y: ey }]);
+      }
+      var sxb = a.x + a.w / 2 + off, exb = b.x + b.w / 2 + off / 2;  // por un carril bajo todas, entrando por abajo
+      [Math.max(a.y + a.h, b.y + b.h) + 170, abajoDeTodo + 170 + carrilesUsados * 190].forEach(function (L) {
+        cand.push([{ x: sxb, y: a.y + a.h }, { x: sxb, y: L }, { x: exb, y: L }, { x: exb, y: b.y + b.h }]);
+      });
+      var ruta = cand.filter(function (pts) { return libre(pts, a, b); })[0];
+      if (ruta && ruta[1].y > abajoDeTodo) carrilesUsados++;
+      if (ruta) {
+        var lugar = ubicarEtiqueta(r, ruta);
+        r.pts = ruta; r.etiqueta = lugar || { x: (ruta[1].x + ruta[2].x) / 2, y: (ruta[1].y + ruta[2].y) / 2 };
+        return;
+      }
+      var sx2, sy2, ex2, ey2, c1, c2, k2 = 260;                     // sin camino simple: curva, con la etiqueta fuera de las pantallas
+      if (b.x > a.x + a.w + 100) { sx2 = a.x + a.w; sy2 = a.y + a.h / 2; ex2 = b.x; ey2 = b.y + b.h / 2; c1 = [sx2 + k2, sy2]; c2 = [ex2 - k2, ey2]; }
+      else if (b.x + b.w < a.x - 100) { sx2 = a.x; sy2 = a.y + a.h / 2; ex2 = b.x + b.w; ey2 = b.y + b.h / 2; c1 = [sx2 - k2, sy2]; c2 = [ex2 + k2, ey2]; }
+      else if (b.y >= a.y) { sx2 = a.x + a.w / 2; sy2 = a.y + a.h; ex2 = b.x + b.w / 2; ey2 = b.y; c1 = [sx2, sy2 + k2]; c2 = [ex2, ey2 - k2]; }
+      else { sx2 = a.x + a.w / 2; sy2 = a.y; ex2 = b.x + b.w / 2; ey2 = b.y + b.h; c1 = [sx2, sy2 - k2]; c2 = [ex2, ey2 + k2]; }
+      r.curva = 'M' + sx2 + ',' + sy2 + ' C' + c1[0] + ',' + c1[1] + ' ' + c2[0] + ',' + c2[1] + ' ' + ex2 + ',' + ey2;
+      r.pts = [{ x: sx2, y: sy2 }, { x: ex2, y: ey2 }];
+      var puntos = [];
+      for (var t = 0; t <= 1.001; t += 0.04) {
+        var u = 1 - t;
+        puntos.push({ x: u * u * u * sx2 + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * ex2, y: u * u * u * sy2 + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * ey2, m: Math.abs(t - 0.5) });
+      }
+      puntos.sort(function (p1, p2) { return p1.m - p2.m; });
+      var we2 = anchoEtiqueta(textoEtiqueta(r));
+      r.etiqueta = puntos.filter(function (p) { return etiquetaLibre(p.x, p.y, we2); })[0] || puntos[0];
     });
   }
 
@@ -542,7 +600,7 @@
     if (!ficha.principal) return;
     r.appendChild(h('span', { clase: 'nombre', texto: p.nombre, title: p.id }));
     if (clase) r.appendChild(h('span', { clase: 'insignia clase ' + clase.clase, texto: clase.texto, title: clase.ayuda }));
-    if (S.layout && S.layout.manual && p.flujo) { var fl = S.estado.mapa.flujos.filter(function (x) { return x.id === p.flujo; })[0]; if (fl) r.appendChild(h('span', { clase: 'insignia flujo', texto: fl.nombre, title: 'Flujo de la pantalla' })); }
+    if (S.layout && S.layout.manual && p.flujo) { var fl = S.estado.mapa.flujos.filter(function (x) { return x.id === p.flujo; })[0]; if (fl) { var inf = h('span', { clase: 'insignia flujo', texto: fl.nombre, title: 'Flujo de la pantalla' }); inf.style.color = inf.style.borderColor = colorDeFlujo(p.flujo); r.appendChild(inf); } }
     if (enContexto()) { var oi = infoOrigen(origenDe(p)); r.appendChild(h('span', { clase: 'insignia origen', texto: oi ? oi.nombre : (origenDe(p) || 'sin origen'), title: 'Origen de la pantalla: ' + (origenDe(p) || '—') })); }
     if (p.estado.nombre !== 'normal') r.appendChild(h('span', { clase: 'insignia estado', texto: p.estado.nombre, title: 'Estado de la pantalla' + (p.estado.nota ? ': ' + p.estado.nota : '') }));
     if (ficha.carril) r.appendChild(h('span', { clase: 'insignia carril ' + ficha.carril.rol, texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'rama ' + ficha.carril.id,
@@ -654,9 +712,18 @@
     if (ficha && ficha.iframe) { S.activa = ficha; ficha.el.classList.add('activa'); pintarCabecera(ficha); }
   }
 
+  function colorDeFlujo(id) {
+    var n = 0;
+    for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 360;
+    return 'hsl(' + n + ', 70%, 62%)';
+  }
+
   function ubicar(ficha, c) {
     ficha.w = c.w; ficha.h = c.h; ficha.principal = !!c.principal;
-    ficha.rotulo.style.setProperty('--ancho-grupo', ((c.anchoGrupo || c.w) + HUECO_G - 90) + 'px');   // puede asomarse al hueco
+    ficha.rotulo.style.setProperty('--ancho-grupo', (c.anchoRotulo || ((c.anchoGrupo || c.w) + HUECO_G - 90)) + 'px');   // puede asomarse al hueco
+    var cf = S.layout && S.layout.manual && c.p.flujo ? colorDeFlujo(c.p.flujo) : null;      // con orden manual, el flujo se ve por su color
+    ficha.el.classList.toggle('con-flujo', !!cf);
+    if (cf) ficha.el.style.setProperty('--flujo', cf); else ficha.el.style.removeProperty('--flujo');
     ficha.el.classList.toggle('angosta', c.w < 700);
     var s = ficha.el.style;
     s.left = c.x + 'px'; s.top = c.y + 'px'; s.width = c.w + 'px'; s.height = c.h + 'px';
@@ -807,8 +874,7 @@
   var movimiento = null;         // una pantalla que se está arrastrando
   // Se puede mover una pantalla de la base y una que solo existe en un carril; la versión de un carril sigue a la de la base.
   function puedeMoverse(c) {
-    if (!c.carril) return true;
-    return c.carril.rol !== 'integrada' && !S.layout.cards.some(function (k) { return !k.carril && posClave(k) === posClave(c); });
+    return !c.carril;                // las tarjetas de un carril se quedan en su banda
   }
   escenario.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 && e.button !== 1) return;
@@ -850,6 +916,16 @@
     m.ficha.el.classList.remove('moviendo');
     if (!m.movido) return;
     var q = S.estado.posiciones.pantallas[m.clave], mover = {};
+    var cm = S.layout.cards.filter(function (k) { return k.key === m.ficha.key; })[0];
+    if (cm) {                                       // si queda encima de otra pantalla, se corre a la derecha lo justo
+      for (var n = 0; n < 30; n++) {
+        var otro = S.layout.cards.filter(function (o) {
+          return o !== cm && choca({ x: q.x, y: q.y - 300, w: cm.w, h: cm.h + 300 }, { x: o.x, y: o.y - 300, w: o.w, h: o.h + 300 }, 160);
+        })[0];
+        if (!otro) break;
+        q.x = Math.round(otro.x + otro.w + 600);
+      }
+    }
     mover[m.clave] = q;
     post('/api/posiciones', { mover: mover }).then(function (r) { return r.json(); })
       .then(function (p) { if (p && p.pantallas) { S.estado.posiciones = p; redistribuir(); } })

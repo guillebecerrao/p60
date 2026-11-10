@@ -193,3 +193,5 @@ button.chip:hover { border-color: #55555f; }
 #panel-orden .nota { margin: 0; color: var(--suave); }
 #panel-orden button { padding: 3px 9px; border-radius: 5px; background: var(--panel); border: 1px solid var(--linea); font-size: 11px; text-align: left; }
 #panel-orden button:disabled { opacity: .45; }
+.tarjeta.con-flujo { box-shadow: 0 0 0 calc(5px * var(--ls)) var(--flujo); }
+.insignia.flujo { background: transparent; }
