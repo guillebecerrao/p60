@@ -63,7 +63,8 @@
   };
   var alEstado = [];              // otras piezas agregan funciones aquí
   var alMensaje = {};             // mensajes de las pantallas: tipo → función(ficha, mensaje)
-  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, h: h, $: $, refrescar: refrescar };
+  var alLayout = [];              // funciones(lay, estado) que agregan tarjetas y bandas al layout (carriles.js)
+  window.CB = { S: S, alEstado: alEstado, alMensaje: alMensaje, alLayout: alLayout, h: h, $: $, refrescar: refrescar };
 
   var escenario = $('escenario'), mundo = $('mundo');
 
@@ -174,7 +175,9 @@
       ancho = Math.max(ancho, banda.ancho);
       y = cy - HUECO_Y + SEP_BANDAS;
     });
-    return { cards: cards, bandas: bandas, ancho: ancho, alto: Math.max(0, y - SEP_BANDAS) };
+    var lay = { cards: cards, bandas: bandas, ancho: ancho, alto: Math.max(0, y - SEP_BANDAS) };
+    alLayout.forEach(function (f) { f(lay, estado); });       // carriles: tarjetas con `carril` y sus bandas
+    return lay;
   }
 
   // ---- tarjetas ------------------------------------------------------------------------------------------------
@@ -189,7 +192,11 @@
 
   function servidorBase() { return S.estado.carriles.base.servidor; }
 
+  // Servidor de una tarjeta: el de su carril, o el de la base (la «integrada» de un carril lleva el de la base).
+  function servidorDe(ficha) { return ficha.carril ? ficha.carril.servidor : servidorBase(); }
+
   function puertoDe(ficha) {
+    if (ficha.carril) { var sc = ficha.carril.servidor; return sc.estado === 'vivo' ? sc.intermediario : null; }
     if (ficha.p.origen.tipo === 'prototipo') return S.estado.prototipos ? S.estado.prototipos.intermediario : null;
     var s = servidorBase();
     return s.estado === 'vivo' ? s.intermediario : null;
@@ -208,7 +215,7 @@
   }
 
   function crearFicha(c) {
-    var ficha = { key: c.key, p: c.p, t: c.t, visible: false, iframe: null, origen: null, estadoCarga: 'espera',
+    var ficha = { key: c.key, p: c.p, t: c.t, carril: c.carril || null, visible: false, iframe: null, origen: null, estadoCarga: 'espera',
                   preparado: false, alto: null, titulo: null, paso: null, sig: null, espera: null };
     ficha.cabecera = h('div', { clase: 'cabecera' });
     ficha.marco = h('div', { clase: 'marco' });
@@ -227,6 +234,7 @@
     c.appendChild(h('span', { clase: 'nombre', texto: p.nombre }));
     c.appendChild(h('span', { clase: 'id', texto: ficha.key + ' · ' + tam.ancho + '×' + tam.alto }));
     if (p.estado.nombre !== 'normal') c.appendChild(h('span', { clase: 'insignia', texto: p.estado.nombre }));
+    if (ficha.carril) c.appendChild(h('span', { clase: 'insignia carril', texto: ficha.carril.rol === 'integrada' ? 'integrada' : 'carril ' + ficha.carril.id }));
     if (p.item) c.appendChild(h('span', { clase: 'insignia item', texto: p.item }));
     if (S.nuevas.has(ficha.key)) {
       c.appendChild(h('span', { clase: 'insignia nueva', texto: 'nueva', title: 'Clic para quitar la marca',
@@ -259,8 +267,10 @@
     } else if (ficha.estadoCarga === 'lista') {
       cub.hidden = true; return;
     } else if (!ficha.iframe) {
-      var s = servidorBase();
-      if (p.origen.tipo === 'prototipo' || s.estado === 'vivo') { titulo = 'pendiente'; detalle = 'se carga al entrar en la vista'; }
+      var s = servidorDe(ficha);
+      if (ficha.carril && ficha.carril.rol !== 'integrada' && s.estado === 'apagado') { titulo = 'carril apagado'; detalle = s.aviso || 'ábrelo en la cabecera de su banda'; }
+      else if (s.estado === 'en-construccion') { titulo = 'en construcción'; detalle = s.error || 'este carril no puede correr aislado'; }
+      else if (p.origen.tipo === 'prototipo' || s.estado === 'vivo') { titulo = 'pendiente'; detalle = 'se carga al entrar en la vista'; }
       else if (s.estado === 'levantando') { titulo = 'levantando la app…'; detalle = 'puerto ' + s.puerto; }
       else if (s.estado === 'error') { titulo = 'la app no responde'; detalle = (s.error || '').slice(-300); error = true; }
       else { titulo = 'la app está apagada'; }
@@ -331,7 +341,11 @@
         if (!primera) ficha.el.classList.add('entrando');
       }
       vistos.add(c.key);
-      ficha.p = c.p; ficha.t = c.t;
+      ficha.p = c.p; ficha.t = c.t; ficha.carril = c.carril || null;
+      if (ficha.carril && ficha.iframe) {       // un carril que se apagó o cambió de puerto: la pantalla cargada ya no vale
+        var sc = ficha.carril.servidor;
+        if (sc.estado === 'apagado' || sc.estado === 'en-construccion' || (sc.intermediario && ficha.origen !== 'http://127.0.0.1:' + sc.intermediario)) descargar(ficha);
+      }
       ubicar(ficha, c);
       var sig = firma(ficha);
       if (ficha.sig !== null && ficha.sig !== sig && ficha.iframe) descargar(ficha);   // cambió su origen o sus pasos
@@ -608,7 +622,7 @@
       vacio.hidden = false;
     } else {
       var lay = calcularLayout(estado);
-      marcarNuevas(lay.cards.map(function (c) { return c.key; }), estado);
+      marcarNuevas(lay.cards.filter(function (c) { return !c.carril; }).map(function (c) { return c.key; }), estado);
       S.layout = lay;
       reconciliar(lay, primera);
       dibujarBandas(lay);
@@ -630,7 +644,7 @@
   addEventListener('pagehide', function () {
     if (!S.estado) return;
     var vistas = [];
-    S.tarjetas.forEach(function (f) { if (f.estadoCarga === 'lista' || !f.p.estado.reproducible) vistas.push(f.key); });
+    S.tarjetas.forEach(function (f) { if (!f.carril && (f.estadoCarga === 'lista' || !f.p.estado.reproducible)) vistas.push(f.key); });
     var v = S.vista;
     post('/api/visita', { vistas: vistas, lienzo: { x: v.x, y: v.y, zoom: v.z }, cierre: true }, { keepalive: true }).catch(function () {});
   });
