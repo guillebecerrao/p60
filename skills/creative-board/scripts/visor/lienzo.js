@@ -14,6 +14,7 @@
    - `alMensaje[...]` es la tabla de mensajes que llegan de las pantallas.
    - `alEstado` es la lista de funciones que se llaman cada vez que llega un estado nuevo del servidor.
    - `alLayout` es la lista de funciones(lay, estado) que agregan bandas bajo las de la base con `CB.agregarBanda`.
+   - `CB.herramienta(nombre)` cambia la herramienta del puntero y `CB.alHerramienta` avisa cada cambio (ver «vista»).
    - `window.CB` expone lo necesario a otros archivos de `visor/`. */
 (function () {
   'use strict';
@@ -78,6 +79,8 @@
     clavesPrevias: null,          // claves de la última vez, para detectar las que llegan después
     completas: new Set(),         // claves cuya pantalla se muestra a página completa
     activa: null,                 // ficha que captura el mouse
+    herramienta: 'seleccionar',   // 'seleccionar': arrastrar una pantalla la mueve · 'mano': arrastrar siempre mueve la vista
+    espacio: false,               // barra espaciadora presionada: mano mientras dure
     vistaFijada: false,           // true cuando ya se restauró o ajustó la vista
     refrescando: false, pendiente: false, temporizador: null, guardaVista: null,
   };
@@ -617,6 +620,7 @@
     var c = ficha.cabecera;
     pintarRotulo(ficha);
     c.textContent = '';
+    if (!ficha.carril) c.appendChild(h('span', { clase: 'asa', texto: '⠿', title: 'Arrastra la pantalla para moverla', 'aria-hidden': 'true' }));
     c.appendChild(h('span', { clase: 'tam', texto: NOMBRE_TAMANO[ficha.t] || ficha.t, title: ficha.key }));
     c.appendChild(h('span', { clase: 'medida', texto: tam.ancho + '×' + tam.alto }));
     if (S.nuevas.has(ficha.key)) {
@@ -725,6 +729,7 @@
     ficha.el.classList.toggle('con-flujo', !!cf);
     if (cf) ficha.el.style.setProperty('--flujo', cf); else ficha.el.style.removeProperty('--flujo');
     ficha.el.classList.toggle('angosta', c.w < 700);
+    ficha.el.classList.toggle('movible', puedeMoverse(c));
     var s = ficha.el.style;
     s.left = c.x + 'px'; s.top = c.y + 'px'; s.width = c.w + 'px'; s.height = c.h + 'px';
     if (ficha.iframe) { ficha.iframe.style.width = c.w + 'px'; ficha.iframe.style.height = c.h + 'px'; }
@@ -870,8 +875,43 @@
   }
   window.CB.irA = irA;
 
+  // Herramienta del puntero. Con «seleccionar» (la de entrada, tecla V), arrastrar una pantalla la mueve y arrastrar el
+  // lienzo vacío mueve la vista. Con «mano» (tecla H, o la barra espaciadora o el botón del medio mientras duren),
+  // arrastrar siempre mueve la vista. En modo comentar, también: ahí las pantallas no se mueven.
+  var alHerramienta = [];
+  function pintarHerramienta() { escenario.classList.toggle('mano', S.herramienta === 'mano' || S.espacio); }
+  function herramienta(nombre) {
+    if ((nombre === 'seleccionar' || nombre === 'mano') && nombre !== S.herramienta) {
+      S.herramienta = nombre;
+      pintarHerramienta();
+      alHerramienta.forEach(function (f) { f(nombre); });
+    }
+    return S.herramienta;
+  }
+  window.CB.herramienta = herramienta;
+  window.CB.alHerramienta = alHerramienta;
+
+  // Avisos breves sobre el lienzo, y la pista de la primera visita (se va al mover una pantalla o al cerrarla).
+  var avisoT = null, PISTA_VISTA = 'cb:pista-mover';
+  function avisar(texto) {
+    var a = $('aviso');
+    a.textContent = texto; a.hidden = false;
+    clearTimeout(avisoT);
+    avisoT = setTimeout(function () { a.hidden = true; }, 4200);
+  }
+  function pistaVista() { try { return !!localStorage.getItem(PISTA_VISTA); } catch (_) { return true; } }
+  function cerrarPista() {
+    $('pista').hidden = true;
+    try { localStorage.setItem(PISTA_VISTA, '1'); } catch (_) { /* sin almacenamiento: vuelve a salir */ }
+  }
+  $('pista-cerrar').onclick = cerrarPista;
+  alEstado.push(function () {
+    if (!pistaVista() && S.layout && S.layout.cards.some(puedeMoverse)) $('pista').hidden = false;
+  });
+
   var arrastre = null;
   var movimiento = null;         // una pantalla que se está arrastrando
+  var intento = null;            // se presionó sobre una pantalla que no se mueve (la de un carril)
   // Se puede mover una pantalla de la base y una que solo existe en un carril; la versión de un carril sigue a la de la base.
   function puedeMoverse(c) {
     return !c.carril;                // las tarjetas de un carril se quedan en su banda
@@ -879,15 +919,18 @@
   escenario.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 && e.button !== 1) return;
     if (S.activa && !e.target.closest('.tarjeta.activa')) activar(null);        // clic fuera: suelta la pantalla
-    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, .tarjeta.activa .marco')) return;
-    // Mover una pantalla: se arrastra desde su cabecera o su rótulo; en el resto del lienzo, el arrastre mueve la vista.
-    var asa = e.button === 0 && !e.target.closest('.insignia') ? e.target.closest('.cabecera, .rotulo') : null;
-    var tj = asa && asa.closest('.tarjeta'), fm = tj && S.tarjetas.get(tj.getAttribute('data-clave'));
+    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, #avisos, .tarjeta.activa .marco')) return;
+    if (e.button === 1) e.preventDefault();                                     // sin el desplazamiento automático del botón del medio
+    // Mover una pantalla: con la herramienta de selección se arrastra la pantalla entera (su imagen, su cabecera o su
+    // rótulo); en el lienzo vacío, o con la mano, el arrastre mueve la vista.
+    var conMano = e.button === 1 || S.herramienta === 'mano' || S.espacio || mundo.classList.contains('comentando');
+    var tj = conMano ? null : e.target.closest('.tarjeta'), fm = tj && S.tarjetas.get(tj.getAttribute('data-clave'));
     var cm = fm && S.layout && S.layout.cards.filter(function (k) { return k.key === fm.key; })[0];
     if (cm && puedeMoverse(cm)) {
       movimiento = { ficha: fm, clave: posClave(cm), x0: cm.x, y0: cm.y, px: e.clientX, py: e.clientY, movido: false, id: e.pointerId };
       return;
     }
+    if (cm) { intento = { ficha: fm, px: e.clientX, py: e.clientY }; return; }   // la de un carril: no se mueve, y se dice
     arrastre = { x: e.clientX - S.vista.x, y: e.clientY - S.vista.y, px: e.clientX, py: e.clientY, movido: false, id: e.pointerId };
   });
   // El puntero se captura recién cuando el gesto se mueve: capturarlo al presionar se lleva el clic y el doble clic
@@ -895,7 +938,15 @@
   function capturar(id) { try { escenario.setPointerCapture(id); } catch (_) { /* sin puntero activo */ } }
   var cuadro = null;
   escenario.addEventListener('pointermove', function (e) {
-    if ((movimiento || arrastre) && !e.buttons) return soltar();                   // se soltó fuera de la ventana
+    if ((movimiento || arrastre || intento) && !e.buttons) return soltar();        // se soltó fuera de la ventana
+    if (intento) {
+      if (Math.hypot(e.clientX - intento.px, e.clientY - intento.py) < 6) return;
+      var fi = intento.ficha; intento = null;
+      fi.el.classList.add('negada');
+      setTimeout(function () { fi.el.classList.remove('negada'); }, 450);
+      avisar('Las pantallas de un carril no se mueven: se quedan en la banda de su carril. Las de los flujos sí.');
+      return;
+    }
     if (movimiento) {
       var dx = (e.clientX - movimiento.px) / S.vista.z, dy = (e.clientY - movimiento.py) / S.vista.z;
       if (!movimiento.movido && Math.hypot(dx, dy) * S.vista.z < 4) return;       // un clic no mueve nada
@@ -915,20 +966,26 @@
     aplicarVista();
   });
   function soltar() {
-    arrastre = null; escenario.classList.remove('arrastrando');
+    arrastre = null; intento = null; escenario.classList.remove('arrastrando');
     if (!movimiento) return;
     var m = movimiento; movimiento = null;
     m.ficha.el.classList.remove('moviendo');
     if (!m.movido) return;
+    cerrarPista();                                  // ya la movió: la pista cumplió
     var q = S.estado.posiciones.pantallas[m.clave], mover = {};
     var cm = S.layout.cards.filter(function (k) { return k.key === m.ficha.key; })[0];
-    if (cm) {                                       // si queda encima de otra pantalla, se corre a la derecha lo justo
+    // Si queda encima de otra pantalla acomodada, se corre a la derecha lo justo. Solo cuentan las acomodadas: las libres
+    // (su pareja de tamaños, el resto de su flujo) se reubican solas a su lado, y las de un carril van en su banda. Antes
+    // contaban todas, con un margen mayor que el hueco entre los tamaños de una pareja: cualquier pantalla soltada
+    // «chocaba» con su propia pareja y saltaba, de vecina en vecina, hasta el final de la fila, fuera de la vista.
+    if (cm) {
       for (var n = 0; n < 30; n++) {
         var otro = S.layout.cards.filter(function (o) {
-          return o !== cm && choca({ x: q.x, y: q.y - 300, w: cm.w, h: cm.h + 300 }, { x: o.x, y: o.y - 300, w: o.w, h: o.h + 300 }, 160);
+          return o !== cm && o.acomodada && !o.carril &&
+            choca({ x: q.x, y: q.y - 300, w: cm.w, h: cm.h + 300 }, { x: o.x, y: o.y - 300, w: o.w, h: o.h + 300 }, 100);
         })[0];
         if (!otro) break;
-        q.x = Math.round(otro.x + otro.w + 600);
+        q.x = Math.round(otro.x + otro.w + HUECO_PAR);
       }
     }
     mover[m.clave] = q;
@@ -983,11 +1040,21 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') return activar(null);
     if (S.activa || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
     var c = centroEscenario();
     if (e.key === '+' || e.key === '=') acercarEn(1.25, c.x, c.y);
     else if (e.key === '-') acercarEn(0.8, c.x, c.y);
     else if (e.key === '0') ajustar();
+    else if (e.key === 'v' || e.key === 'V') { herramienta('seleccionar'); avisar('Seleccionar: arrastra una pantalla para moverla. H cambia a la mano.'); }
+    else if (e.key === 'h' || e.key === 'H') { herramienta('mano'); avisar('Mano: arrastrar mueve la vista. V vuelve a seleccionar y mover pantallas.'); }
+    else if (e.key === ' ' && !e.target.closest('button, a')) {              // barra espaciadora: mano mientras dure
+      e.preventDefault();
+      if (!S.espacio) { S.espacio = true; pintarHerramienta(); }
+    }
   });
+  function soltarEspacio() { if (S.espacio) { S.espacio = false; pintarHerramienta(); } }
+  document.addEventListener('keyup', function (e) { if (e.key === ' ') soltarEspacio(); });
+  window.addEventListener('blur', soltarEspacio);
 
   // ---- mensajes de las pantallas ----------------------------------------------------------------------------------------
   alMensaje['cb:lista'] = function (ficha, m) {
@@ -1121,7 +1188,7 @@
   }
 
   // ---- volver al orden automático (contrato.md §10, regla 4): de todo el tablero o de un flujo ----------------------------------
-  var btnOrden = h('button', { id: 'btn-orden', clase: 'chip', texto: 'Orden', title: 'Orden de las pantallas: arrástralas desde su cabecera; aquí vuelves al orden automático' });
+  var btnOrden = h('button', { id: 'btn-orden', clase: 'chip', texto: 'Orden', title: 'Orden de las pantallas: arrastra una pantalla para moverla; aquí vuelves al orden automático' });
   var panelOrden = h('aside', { id: 'panel-orden', hidden: '' });
   ['pointerdown', 'wheel', 'dblclick'].forEach(function (ev) { panelOrden.addEventListener(ev, function (e) { e.stopPropagation(); }, { passive: true }); });
   var barra = $('btn-errores').parentNode;
@@ -1140,10 +1207,10 @@
       if (p.retirada) return;
       p.tamanos.forEach(function (t) { if (pos[p.id + '@' + t]) { total++; var f = p.flujo || ''; (porFlujo[f] = porFlujo[f] || []).push(p.id + '@' + t); } });
     });
-    btnOrden.textContent = 'Orden' + (total ? ' · ' + total + ' acomodadas' : ' · automático');
+    btnOrden.textContent = 'Orden' + (total ? ' · ' + total + (total === 1 ? ' acomodada' : ' acomodadas') : ' · automático');
     panelOrden.textContent = '';
     panelOrden.appendChild(h('h3', { texto: 'Orden de las pantallas' }));
-    panelOrden.appendChild(h('p', { clase: 'nota', texto: 'Arrastra una pantalla desde su cabecera. Una pantalla nueva aparece junto a su flujo sin mover las que acomodaste. El orden es del equipo: queda en posiciones.json del tablero y se commitea con él.' }));
+    panelOrden.appendChild(h('p', { clase: 'nota', texto: 'Arrastra una pantalla para moverla. Una pantalla nueva aparece junto a su flujo sin mover las que acomodaste. El orden es del equipo: queda en posiciones.json del tablero y se commitea con él.' }));
     var todas = h('button', { texto: 'Volver al orden automático: todo el tablero', onclick: function () { quitarPosiciones({ quitar_todo: true }); } });
     if (!total) todas.disabled = true;
     panelOrden.appendChild(todas);

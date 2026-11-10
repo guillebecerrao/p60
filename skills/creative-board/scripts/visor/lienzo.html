@@ -43,6 +43,14 @@
     <div id="capa-etiquetas"></div>
   </div>
 
+  <div id="avisos">
+    <div id="pista" hidden>
+      <span><b>Arrastra una pantalla para moverla.</b> Con dos dedos te desplazas por el lienzo y con la pinza acercas.</span>
+      <button id="pista-cerrar">Entendido</button>
+    </div>
+    <div id="aviso" role="status" hidden></div>
+  </div>
+
   <div id="vacio" hidden>
     <h2>El mapa está vacío</h2>
     <p>Agrega la primera pantalla como un archivo <code>creative-board/pantallas/&lt;id&gt;.json</code>
@@ -60,7 +68,7 @@
     <span><i class="muestra prototipo"></i>prototipo</span>
     <span><i class="muestra inerte"></i>sin pantalla viva</span>
     <i class="sep"></i>
-    <span class="ayuda">Dos dedos o rueda: mover la vista. Pinza o Ctrl/⌘ + rueda: acercar. Doble clic en una pantalla para usarla; Esc la suelta.</span>
+    <span class="ayuda" title="Dos dedos o la rueda mueven la vista; la pinza o Ctrl/⌘ + rueda acercan. Arrastrar una pantalla la mueve; arrastrar el lienzo vacío, o con la barra espaciadora, mueve la vista. V: seleccionar y mover pantallas. H: mano. Doble clic en una pantalla para usarla; Esc la suelta.">Dos dedos mueven la vista y la pinza acerca. Arrastra una pantalla para moverla; doble clic para usarla.</span>
   </footer>
 </main>
 <script src="/visor/lienzo.js"></script>

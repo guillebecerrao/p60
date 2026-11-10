@@ -458,8 +458,13 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
 - **Moverse por el lienzo.** Dos dedos en el trackpad, o la rueda, desplazan la vista en cualquier dirección (Mayús + rueda,
   de lado). La pinza y Ctrl/⌘ + rueda acercan hacia el cursor. Arrastrar con clic también mueve la vista. Sobre una
   pantalla en modo «usar», el desplazamiento es de la pantalla; la pinza sigue acercando el lienzo (`cb:rueda`).
-- **Gesto para mover una pantalla.** Se arrastra desde su cabecera o su rótulo; arrastrar el resto del lienzo mueve la
-  vista. Solo se mueven las pantallas de la base: las tarjetas de un carril se quedan en la banda de su carril.
+- **Gesto para mover una pantalla.** Con la herramienta de selección (la de entrada; tecla V) se arrastra la pantalla
+  entera: su imagen, su cabecera o su rótulo. Que se puede mover lo dicen el cursor, un asa en la cabecera, el contorno
+  al pasar por encima y una pista en la primera visita. Arrastrar el lienzo vacío mueve la vista; con la mano (tecla H,
+  o la barra espaciadora o el botón del medio mientras duren) y en modo comentar, arrastrar siempre mueve la vista.
+  Solo se mueven las pantallas de la base: las tarjetas de un carril se quedan en la banda de su carril, y al intentar
+  arrastrarlas el lienzo lo dice. Al soltar, solo una pantalla acomodada cuenta como «otra pantalla encima»: las libres
+  se reubican solas (`contrato.md` §10).
   Con alguna pantalla acomodada, las bandas de flujo se ocultan (cada pantalla lleva su flujo en una insignia y un marco
   de color) y las conexiones se redibujan en ángulo recto evitando las pantallas (`contrato.md` §10).
 - **`POST /api/carriles/vista`.** `vistos` admite `base`, `base:<origen>` y `<origen>/<id>` además del `id` del carril.

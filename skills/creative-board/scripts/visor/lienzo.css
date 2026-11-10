@@ -49,9 +49,10 @@ button.chip:hover { border-color: #55555f; }
 .grupo button:hover { border-color: #55555f; }
 #btn-zoom { min-width: 62px; font-variant-numeric: tabular-nums; }
 
-#escenario { position: absolute; inset: 44px 0 0 0; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
-#escenario.arrastrando { cursor: grabbing; }
-#mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+#escenario { position: absolute; inset: 44px 0 0 0; overflow: hidden; cursor: default; touch-action: none; outline: none; }
+#escenario.mano { cursor: grab; }                 /* herramienta mano, barra espaciadora: arrastrar mueve la vista */
+#escenario.arrastrando, #escenario.arrastrando .tarjeta { cursor: grabbing; }
+#mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; user-select: none; -webkit-user-select: none; }
 #capa-bandas, #capa-tarjetas, #capa-etiquetas { position: absolute; left: 0; top: 0; }
 #conexiones { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; }
 
@@ -175,7 +176,7 @@ button.chip:hover { border-color: #55555f; }
 
 @keyframes aparece { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .tarjeta.entrando { animation: aparece .35s ease-out; }
-@media (prefers-reduced-motion: reduce) { .tarjeta.entrando { animation: none; } #capa-lineas path, .etiqueta-conexion { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .tarjeta.entrando, .tarjeta.negada { animation: none; } #capa-lineas path, .etiqueta-conexion { transition: none; } }
 @media (max-width: 1100px) { #leyenda .ayuda { display: none; } }
 @media (max-width: 720px) { #titulo { display: none; } }
 
@@ -184,9 +185,36 @@ button.chip:hover { border-color: #55555f; }
 .insignia.clase.sin-repo, .insignia.clase.sin-ruta, .insignia.clase.sin-archivo { color: var(--aviso); border-color: var(--aviso); }
 .insignia.origen { color: #9ec1ff; border-color: #3a4a6d; }
 
-/* Orden manual: la pantalla se arrastra desde su cabecera. */
-.cabecera, .rotulo { cursor: grab; }
-.tarjeta.moviendo { cursor: grabbing; z-index: 3; opacity: .92; }
+/* Orden manual: con la herramienta de selección, la pantalla entera se arrastra. Que se puede mover lo dicen el cursor,
+   el asa de su cabecera y el contorno al pasar por encima. Las de un carril no se mueven: no llevan nada de eso, y al
+   intentarlo lo dicen (`.negada` y el aviso). */
+.tarjeta.movible { cursor: move; }
+#escenario.mano .tarjeta.movible, #mundo.comentando .tarjeta.movible { cursor: inherit; }
+#escenario:not(.mano):not(.arrastrando) #mundo:not(.comentando) .tarjeta.movible:hover:not(.activa):not(.nueva):not(.moviendo) {
+  outline: calc(2px * var(--ls)) solid var(--navegacion); outline-offset: calc(9px * var(--ls)); }
+.asa { flex: none; width: 12px; text-align: center; color: #7c7c88; font-size: 14px; line-height: 1; }
+.tarjeta.movible:hover .asa { color: var(--texto); }
+#escenario.mano .asa, #mundo.comentando .asa { visibility: hidden; }
+.tarjeta.moviendo { cursor: grabbing; z-index: 3; opacity: .92; outline: calc(2px * var(--ls)) solid var(--navegacion);
+  outline-offset: calc(9px * var(--ls)); box-shadow: 0 0 0 calc(1px * var(--ls)) #ffffff1f, 0 30px 90px #000c; }
+.tarjeta.moviendo .asa { color: var(--navegacion); }
+@keyframes niega { 20%, 60% { translate: calc(-5px * var(--ls)) 0; } 40%, 80% { translate: calc(5px * var(--ls)) 0; } }
+.tarjeta.negada { outline: calc(2px * var(--ls)) dashed var(--aviso); outline-offset: calc(9px * var(--ls)); animation: niega .4s ease-in-out; }
+
+/* Avisos sobre el lienzo: la pista de la primera visita y los avisos breves. Arriba y al centro; no reciben el mouse
+   salvo en sus botones, y en modo comentar ceden el lugar a la ayuda de ese modo. */
+#avisos { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 12; display: flex; flex-direction: column;
+  align-items: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); pointer-events: none; }
+#mundo.comentando ~ #avisos { display: none; }
+#pista, #aviso { pointer-events: auto; cursor: default; display: flex; align-items: center; gap: 12px; padding: 7px 8px 7px 14px;
+  background: #0e0e12f2; border: 1px solid var(--linea); border-radius: 999px; color: var(--suave); font-size: 12.5px;
+  box-shadow: 0 6px 24px #0008; }
+#pista { border-color: #4a64ad; }
+#pista b { color: var(--texto); font-weight: 600; }
+#pista button { flex: none; padding: 3px 11px; border-radius: 999px; background: var(--navegacion); border: 1px solid var(--navegacion);
+  color: #0b1020; font-size: 12px; font-weight: 600; }
+#aviso { padding: 7px 14px; color: var(--texto); border-color: #7a5a10; }
+#pista[hidden], #aviso[hidden] { display: none; }
 .insignia.flujo { color: #c9d4ff; border-color: #3a4a6d; }
 #panel-orden { position: fixed; top: 44px; right: 12px; z-index: 40; width: 330px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
 #panel-orden[hidden] { display: none; }
