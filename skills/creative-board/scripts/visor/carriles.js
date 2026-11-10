@@ -16,8 +16,6 @@
   if (!CB) return;                                  // lienzo.js no cargó o se redirigió
   var h = CB.h, $ = CB.$, S = CB.S;
 
-  // Mismas medidas que `lienzo.js` (unidades del mundo = píxeles CSS de las pantallas).
-  var HUECO_X = 200, HUECO_Y = 320, TITULO_Y = 560, SEP_BANDAS = 460, ANCHO_MAX_BANDA = 9000;
   var AVISO_VISTA_MS = 5000;
 
   var TEXTO_ESTADO = { apagado: 'apagado', levantando: 'levantando…', vivo: 'vivo', error: 'con error', 'en-construccion': 'en construcción' };
@@ -50,52 +48,23 @@
 
   function claveDe(c, col, t) { return c.id + ':' + (col.rol === 'integrada' ? '=' : '') + col.p.id + '@' + t; }
 
+  // Una banda por carril, debajo de las de la base. La distribución (parejas de tamaños, filas, alturas) la hace
+  // `CB.agregarBanda`, igual que para los flujos; aquí solo se dice qué columnas lleva y con qué servidor.
   function layoutCarriles(lay, estado) {
-    var capa = $('capa-carriles');
-    capa.textContent = '';
     if (!estado.mapa) return;
-    var T = estado.mapa.tamanos, ordenT = Object.keys(T);
     var servidorBase = estado.carriles.base.servidor;
-    var y = lay.cards.length ? lay.alto + SEP_BANDAS : 0;
-
     carriles(estado).forEach(function (c) {
       var r = pantallasDe(c, estado);
       if (!r.columnas.length) return;                 // sin pantallas que mostrar: solo aparece en el panel
-
-      // columnas; si la banda se pasa de ancho, sigue en otra fila (igual que los flujos de la base)
-      var trozos = [], actual = [], w = 0;
-      r.columnas.forEach(function (col) {
-        var cw = Math.max.apply(null, col.p.tamanos.map(function (t) { return T[t] ? T[t].ancho : 0; }));
-        if (actual.length && w + HUECO_X + cw > ANCHO_MAX_BANDA) { trozos.push(actual); actual = []; w = 0; }
-        w += (actual.length ? HUECO_X : 0) + cw;
-        actual.push({ col: col, cw: cw });
+      CB.agregarBanda(lay, {
+        nombre: etiqueta(c), clase: 'carril', controles: control(c, r.omitidas),
+        n: r.columnas.filter(function (k) { return k.rol === 'carril'; }).length,
+        columnas: r.columnas.map(function (col) {
+          var integrada = col.rol === 'integrada';
+          return { p: col.p, clave: function (t) { return claveDe(c, col, t); },
+                   carril: { id: c.id, item: c.item, rol: col.rol, servidor: integrada ? servidorBase : c.servidor } };
+        }),
       });
-      trozos.push(actual);
-
-      var banda = { nombre: etiqueta(c), n: r.columnas.filter(function (k) { return k.rol === 'carril'; }).length, y: y, ancho: 0 };
-      var cy = y + TITULO_Y;
-      trozos.forEach(function (trozo) {
-        var xs = [], x = 0;
-        trozo.forEach(function (k) { xs.push(x); x += k.cw + HUECO_X; });
-        banda.ancho = Math.max(banda.ancho, x - HUECO_X);
-        ordenT.filter(function (t) { return trozo.some(function (k) { return k.col.p.tamanos.indexOf(t) >= 0 && T[t]; }); })
-          .forEach(function (t) {
-            var filaAlto = 0;
-            trozo.forEach(function (k, i) {
-              if (k.col.p.tamanos.indexOf(t) < 0 || !T[t]) return;
-              var integrada = k.col.rol === 'integrada';
-              var ref = { id: c.id, item: c.item, rol: k.col.rol, servidor: integrada ? servidorBase : c.servidor };
-              lay.cards.push({ key: claveDe(c, k.col, t), p: k.col.p, t: t, x: xs[i], y: cy, w: T[t].ancho, h: T[t].alto, carril: ref });
-              filaAlto = Math.max(filaAlto, T[t].alto);
-            });
-            cy += filaAlto + HUECO_Y;
-          });
-      });
-      lay.bandas.push(banda);
-      lay.ancho = Math.max(lay.ancho, banda.ancho);
-      dibujarControl(capa, c, banda, r.omitidas);
-      y = cy - HUECO_Y + SEP_BANDAS;
-      lay.alto = y - SEP_BANDAS;
     });
   }
   CB.alLayout.push(layoutCarriles);
@@ -123,16 +92,15 @@
       title: s.error || (s.puerto ? 'servidor :' + s.puerto + ' · intermediario :' + s.intermediario : '') });
   }
 
-  function dibujarControl(capa, c, banda, omitidas) {
+  // Controles del carril: van en la cabecera de su banda, bajo el nombre (los ubica `lienzo.js`).
+  function control(c, omitidas) {
     var d = h('div', { clase: 'carril-ctl' },
       h('span', { clase: 'rama', texto: 'rama ' + c.rama }), chipDe(c), botonDe(c));
     if (c.origen_pantallas === 'rutas') d.appendChild(h('span', { clase: 'nota', texto: 'anterior a Creative Board: pantallas por comparación de rutas' }));
     if (omitidas) d.appendChild(h('span', { clase: 'nota', texto: omitidas + ' prototipo' + (omitidas === 1 ? '' : 's') + ' sin mostrar' }));
     if (c.servidor.aviso && c.servidor.estado !== 'vivo') d.appendChild(h('span', { clase: 'nota aviso', texto: c.servidor.aviso }));
     if (c.aviso) d.appendChild(h('span', { clase: 'nota aviso', texto: c.aviso }));
-    d.style.left = '0px';
-    d.style.top = (banda.y + TITULO_Y - 330) + 'px';     // sobre el título de la banda, que es lo que va a su altura
-    capa.appendChild(d);
+    return d;
   }
 
   // ---- panel «Carriles» de la barra -----------------------------------------------------------------------------------

@@ -1,28 +1,40 @@
-/* Creative Board: estilos del lienzo. Sin build. Las etiquetas (títulos, cabeceras, conexiones) se dibujan en el
-   «mundo» pero con tamaño constante en pantalla: `--ls` es el factor inverso del zoom (lo fija lienzo.js). */
+/* Creative Board: estilos del lienzo. Sin build.
+
+   Jerarquía que se lee de un vistazo: flujo (banda con su nombre a la izquierda) › pantalla (rótulo sobre la
+   pareja de tamaños) › tamaño (cabecera de cada tarjeta). Las conexiones viajan por el corredor bajo cada fila.
+
+   Los textos se dibujan en el «mundo» pero con tamaño constante en pantalla: `--ls` es el factor inverso del
+   zoom para rótulos y títulos, y `--le` el de las etiquetas y el grosor de las conexiones (los fija lienzo.js,
+   con un tope cada uno: más lejos que eso, el texto ya se achica con el resto). */
 :root {
-  --fondo: #17171b;
+  --fondo: #131317;
+  --banda: #1a1a20;
   --panel: #1f1f25;
   --linea: #34343d;
   --texto: #ececf1;
-  --suave: #9a9aa6;
-  --acento: #ff3d7f;
+  --suave: #a0a0ad;
+  --acento: #ff3d7f;          /* comentarios */
   --ok: #4ade80;
   --aviso: #ffb020;
   --error: #ff6b6b;
   --navegacion: #7aa2ff;
+  --prototipo: #b79cff;
+  --inerte: #8a8a98;          /* pantallas sin versión viva */
   --ls: 1;
+  --le: 1;
+  --lp: 1;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--fondo); color: var(--texto);
   font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--navegacion); outline-offset: 2px; }
 code { font: 12px ui-monospace, Menlo, monospace; background: #0003; padding: 1px 5px; border-radius: 4px; }
 
 #barra { position: fixed; inset: 0 0 auto 0; height: 44px; z-index: 20; display: flex; align-items: center; gap: 8px;
-  padding: 0 14px; background: #101014; border-bottom: 1px solid var(--linea); }
+  padding: 0 14px; background: #0e0e12; border-bottom: 1px solid var(--linea); }
 #barra .espacio { flex: 1; }
-#titulo { font-size: 14px; margin-right: 6px; }
+#titulo { font-size: 14px; margin-right: 6px; white-space: nowrap; }
 .chip { padding: 3px 9px; border-radius: 999px; background: var(--panel); border: 1px solid var(--linea); color: var(--suave);
   font-size: 12px; white-space: nowrap; }
 .chip.vivo { color: var(--ok); }
@@ -30,68 +42,113 @@ code { font: 12px ui-monospace, Menlo, monospace; background: #0003; padding: 1p
 .chip.error, .chip.aviso { color: var(--error); border-color: #6b2b2b; }
 .chip.desconectado { color: var(--error); }
 button.chip { cursor: pointer; }
+button.chip:hover { border-color: #55555f; }
 .grupo { display: flex; gap: 4px; }
-.grupo button { padding: 5px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); }
+.grupo button { padding: 5px 10px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); white-space: nowrap; }
 .grupo button:hover { border-color: #55555f; }
-#btn-zoom { min-width: 62px; }
+#btn-zoom { min-width: 62px; font-variant-numeric: tabular-nums; }
 
-#escenario { position: absolute; inset: 44px 0 0 0; overflow: hidden; cursor: grab; touch-action: none; outline: none;
-  background-image: radial-gradient(#ffffff0d 1px, transparent 1px); background-size: 28px 28px; }
+#escenario { position: absolute; inset: 44px 0 0 0; overflow: hidden; cursor: grab; touch-action: none; outline: none; }
 #escenario.arrastrando { cursor: grabbing; }
 #mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
 #capa-bandas, #capa-tarjetas, #capa-etiquetas { position: absolute; left: 0; top: 0; }
 #conexiones { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; }
 
-/* Títulos de flujo: tamaño constante en pantalla, anclados abajo a la izquierda. */
-.banda-titulo { position: absolute; transform-origin: 0 100%; transform: scale(var(--ls)); white-space: nowrap;
-  font-size: 20px; font-weight: 650; color: var(--texto); }
-.banda-titulo small { font-weight: 400; color: var(--suave); font-size: 12px; margin-left: 8px; }
-.banda-linea { position: absolute; height: calc(2px * var(--ls)); background: #ffffff14; }
+/* Flujo: una banda con el nombre a la izquierda y la fila de pantallas a la derecha. */
+.banda { position: absolute; background: var(--banda); border-radius: 56px; box-shadow: inset 0 0 0 calc(1px * var(--ls)) #ffffff0f; }
+.banda-cabecera { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: scale(var(--ls));
+  width: calc(var(--ancho-titulo) / var(--ls)); padding: 14px 12px 12px 16px; }
+.banda-titulo { font-size: 20px; line-height: 1.15; font-weight: 680; letter-spacing: -.01em; color: var(--texto); overflow-wrap: anywhere; }
+.banda-cuenta { margin-top: 3px; font-size: 12px; color: var(--suave); }
+.banda-regla { position: absolute; top: 56px; bottom: 56px; width: calc(1px * var(--ls)); background: #ffffff14; }
 
 /* Tarjeta de una pantalla (<id>@<tamano>). El tamaño es el real: el iframe mide lo que dice el mapa. */
-.tarjeta { position: absolute; background: #ffffff; border-radius: 3px; box-shadow: 0 6px 30px #0009; z-index: 1; }
+.tarjeta { position: absolute; background: #ffffff; border-radius: 4px; z-index: 1;
+  box-shadow: 0 0 0 calc(1px * var(--ls)) #ffffff1f, 0 10px 40px #000a; }
 .tarjeta.nueva { outline: calc(3px * var(--ls)) solid var(--acento); outline-offset: calc(3px * var(--ls)); }
 .tarjeta.activa { outline: calc(3px * var(--ls)) solid var(--navegacion); outline-offset: calc(3px * var(--ls)); z-index: 2; }
-.marco { position: absolute; inset: 0; overflow: hidden; border-radius: 3px; background: #fff; }
+.marco { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; background: #fff; }
 .marco iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; }
 .tarjeta.activa .marco iframe { pointer-events: auto; }
-.cabecera { position: absolute; left: 0; bottom: 100%; padding-bottom: calc(6px * var(--ls)); display: flex; align-items: center;
-  gap: 6px; white-space: nowrap; transform-origin: 0 100%; transform: scale(var(--ls)); font-size: 12px; color: var(--texto);
+
+/* Lo que no es una pantalla viva de la app lleva un marco de trazos y su rótulo: prototipo, no reproducible y en
+   construcción. El trazo y el texto lo dicen; el color solo acompaña. */
+.tarjeta.prototipo::after, .tarjeta.no-reproducible::after, .tarjeta.en-construccion::after { content: ""; position: absolute;
+  inset: calc(-6px * var(--ls)); border: calc(2px * var(--ls)) dashed var(--inerte); border-radius: calc(5px * var(--ls)); pointer-events: none; }
+.tarjeta.prototipo::after { border-color: var(--prototipo); }
+.tarjeta.en-construccion::after { border-color: var(--aviso); }
+.tarjeta.prototipo, .tarjeta.no-reproducible, .tarjeta.en-construccion { box-shadow: none; }
+
+/* Rótulo de la pantalla: una vez por pareja, sobre las cabeceras de sus tamaños. */
+.rotulo { position: absolute; left: 0; bottom: calc(100% + 34px * var(--ls)); transform-origin: 0 100%; transform: scale(var(--ls));
+  width: calc(var(--ancho-grupo) / var(--ls)); display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden;
+  height: 24px; color: var(--texto); }
+.rotulo[hidden] { display: none; }
+.rotulo .nombre { font-size: 15px; font-weight: 650; letter-spacing: -.005em; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 3ch; }
+.rotulo .id { color: #7c7c88; font: 11px ui-monospace, Menlo, monospace; overflow: hidden; text-overflow: ellipsis; flex: 0 2 auto; }
+.rotulo .insignia { flex: none; }
+.rotulo .insignia.estado { flex: 0 1000 auto; min-width: 6ch; overflow: hidden; text-overflow: ellipsis; }   /* cede antes que el nombre */
+
+/* Cabecera de cada tamaño: nombre del tamaño, medida y acciones. */
+.cabecera { position: absolute; left: 0; bottom: 100%; padding-bottom: 10px; height: 34px; display: flex; align-items: center;
+  gap: 6px; white-space: nowrap; transform-origin: 0 100%; transform: scale(var(--ls)); font-size: 12px; color: var(--suave);
   width: calc(100% / var(--ls)); overflow: hidden; }
-.cabecera .nombre { font-weight: 600; font-size: 13px; }
-.cabecera .id { overflow: hidden; text-overflow: ellipsis; }
-/* Con zoom muy bajo solo queda el nombre: no caben botones ni insignias. */
-#mundo.lejos .cabecera > :not(.nombre) { display: none; }
-.cabecera .id { color: var(--suave); }
-.cabecera button { padding: 1px 7px; border-radius: 5px; background: var(--panel); border: 1px solid var(--linea); font-size: 11px; }
+.cabecera .tam { color: var(--texto); font-weight: 550; }
+.cabecera .medida { font-variant-numeric: tabular-nums; margin-right: 2px; }
+.cabecera button { padding: 1px 7px; border-radius: 5px; background: var(--panel); border: 1px solid var(--linea); font-size: 11px; color: var(--texto); }
 .cabecera button:hover { border-color: #55555f; }
 .cabecera button.on { background: var(--navegacion); border-color: var(--navegacion); color: #0b1020; }
-.insignia { padding: 0 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--linea); color: var(--suave); }
+/* Al alejar no caben botones ni detalles: queda el nombre de la pantalla con su clase y su estado, y el tamaño. */
+#mundo.lejos .cabecera > :not(.tam) { display: none; }
+#mundo.lejos .rotulo .id, #mundo.lejos .rotulo .item { display: none; }
+
+.insignia { padding: 0 7px; border-radius: 999px; font-size: 11px; line-height: 17px; border: 1px solid var(--linea); color: var(--suave); }
+.insignia.estado { color: var(--texto); border-color: #55555f; }
 .insignia.nueva { background: var(--acento); border-color: var(--acento); color: #fff; cursor: pointer; }
 .insignia.cambio { background: var(--aviso); border-color: var(--aviso); color: #231a00; }
-.insignia.item { color: var(--texto); }
+.insignia.item { color: var(--suave); }
 .insignia.paso { background: var(--error); border-color: var(--error); color: #fff; }
+.insignia.clase { font-weight: 650; border-style: dashed; }
+.insignia.clase.prototipo { background: var(--prototipo); border-color: var(--prototipo); border-style: solid; color: #1b1035; }
+.insignia.clase.no-reproducible { color: var(--texto); border-color: var(--inerte); }
+.insignia.clase.en-construccion { color: var(--aviso); border-color: var(--aviso); }
 
 /* Cubierta: cargando, app levantando, no reproducible. Se dibuja sobre la pantalla, no sobre el mundo. */
-.cubierta { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 6%;
-  background: #24242b; color: var(--suave); border-radius: 3px; }
-.cubierta > div { max-width: 80%; transform: scale(var(--ls)); transform-origin: center; }
+.cubierta { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; overflow: hidden;
+  background: #24242b; color: var(--suave); border-radius: 4px; }
+.cubierta > div { width: calc(84% / var(--ls)); transform: scale(var(--ls)); transform-origin: center; }
 .cubierta b { color: var(--texto); display: block; margin-bottom: 4px; font-size: 14px; }
 .cubierta pre { text-align: left; white-space: pre-wrap; font: 11px ui-monospace, Menlo, monospace; max-height: 200px; overflow: hidden; }
 .cubierta.error b { color: var(--error); }
 .cubierta[hidden] { display: none; }
+/* En un tamaño angosto no cabe la salida del servidor; y de lejos, ni el texto: lo dicen el rayado y el rótulo. */
+.tarjeta.angosta .cubierta pre, #mundo.lejos .cubierta pre { display: none; }
+#mundo.lejos .tarjeta.angosta .cubierta > div { display: none; }
+/* Sin pantalla viva: fondo rayado, para que no parezca una pantalla que está cargando. */
+.tarjeta.no-reproducible .cubierta { background: repeating-linear-gradient(135deg, #202027 0 calc(9px * var(--ls)), #2a2a33 0 calc(18px * var(--ls))); }
+.tarjeta.en-construccion .cubierta { background: repeating-linear-gradient(135deg, #25211a 0 calc(9px * var(--ls)), #3a2f14 0 calc(18px * var(--ls))); }
 
-/* Conexiones */
-#capa-lineas path { fill: none; stroke-width: calc(2.2px * var(--ls)); stroke-linecap: round; }
+/* Conexiones: salen con un punto y llegan con una flecha. Cada tipo tiene su trazo, su punta y su signo. */
+#capa-lineas path { fill: none; stroke-width: calc(2px * var(--le)); stroke-linecap: round; stroke-linejoin: round; transition: opacity .12s; }
 #capa-lineas path.navegacion { stroke: var(--navegacion); }
-#capa-lineas path.cambio-estado { stroke: var(--aviso); stroke-dasharray: calc(9px * var(--ls)) calc(6px * var(--ls)); }
-#capa-lineas path.error { stroke: var(--error); stroke-dasharray: calc(3px * var(--ls)) calc(5px * var(--ls)); }
-.etiqueta-conexion { position: absolute; z-index: 4; transform: translate(-50%, -50%) scale(var(--ls)); transform-origin: center;
-  background: #101014e6; border: 1px solid var(--linea); color: var(--texto); border-radius: 6px; padding: 1px 7px; font-size: 11px;
-  white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
-.etiqueta-conexion.navegacion { border-color: #3d5599; }
-.etiqueta-conexion.cambio-estado { border-color: #7a5a10; }
-.etiqueta-conexion.error { border-color: #7a3030; }
+#capa-lineas path.cambio-estado { stroke: var(--aviso); stroke-dasharray: calc(10px * var(--le)) calc(7px * var(--le)); }
+#capa-lineas path.error { stroke: var(--error); stroke-dasharray: calc(.1px * var(--le)) calc(6px * var(--le)); }
+#capa-lineas path.foco { stroke-width: calc(3.6px * var(--le)); }
+#mundo.enfocando #capa-lineas path:not(.foco) { opacity: .16; }
+#mundo.enfocando .etiqueta-conexion:not(.foco) { opacity: .35; }
+.etiqueta-conexion { position: absolute; z-index: 4; transform: translate(-50%, -50%) scale(var(--le)); transform-origin: center;
+  display: flex; align-items: center; gap: 5px; height: 20px; max-width: 190px; padding: 0 8px 0 6px;
+  background: var(--fondo); border: 1px solid; border-radius: 6px; color: var(--texto); font-size: 11px; white-space: nowrap;
+  cursor: default; transition: opacity .12s; }
+.etiqueta-conexion span { overflow: hidden; text-overflow: ellipsis; }
+.etiqueta-conexion.navegacion { border-color: #4a64ad; }
+.etiqueta-conexion.cambio-estado { border-color: #94701a; border-style: dashed; }
+.etiqueta-conexion.error { border-color: #a04444; border-style: dotted; }
+.etiqueta-conexion.foco { border-color: currentColor; }
+.signo { flex: none; font-style: normal; font-weight: 700; font-size: 11px; line-height: 1; width: 11px; text-align: center; }
+.signo::before { content: "→"; color: var(--navegacion); }
+.cambio-estado > .signo::before { content: "◐"; color: var(--aviso); }
+.error > .signo::before { content: "✕"; color: var(--error); }
 
 /* Vacío, errores y leyenda */
 #vacio { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); max-width: 460px; text-align: center; color: var(--suave); }
@@ -101,14 +158,22 @@ button.chip { cursor: pointer; }
 #panel-errores h3 { margin: 0 0 6px; font-size: 13px; color: var(--error); }
 #panel-errores li { margin: 4px 0; color: var(--suave); }
 #panel-errores li b { color: var(--texto); font-weight: 600; }
-#leyenda { position: absolute; left: 12px; bottom: 10px; z-index: 10; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
-  padding: 5px 12px; background: #101014d9; border: 1px solid var(--linea); border-radius: 8px; color: var(--suave); font-size: 11.5px; }
+#leyenda { position: absolute; left: 12px; bottom: 10px; z-index: 10; display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap;
+  max-width: calc(100% - 24px); padding: 5px 12px; background: #0e0e12e6; border: 1px solid var(--linea); border-radius: 8px;
+  color: var(--suave); font-size: 11.5px; }
+#leyenda > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+#leyenda .sep { width: 1px; height: 14px; background: var(--linea); }
 #leyenda .ayuda { color: #7c7c88; }
-.trazo { display: inline-block; width: 22px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 4px; }
+.trazo { display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
 .trazo.navegacion { border-color: var(--navegacion); }
 .trazo.cambio-estado { border-color: var(--aviso); border-top-style: dashed; }
 .trazo.error { border-color: var(--error); border-top-style: dotted; }
+.muestra { display: inline-block; width: 16px; height: 11px; border-radius: 2px; border: 1.5px dashed var(--inerte); }
+.muestra.prototipo { border-color: var(--prototipo); background: #fff; }
+.muestra.inerte { background: repeating-linear-gradient(135deg, #202027 0 3px, #34343d 0 6px); }
 
 @keyframes aparece { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 .tarjeta.entrando { animation: aparece .35s ease-out; }
-@media (max-width: 720px) { #leyenda .ayuda { display: none; } #titulo { display: none; } }
+@media (prefers-reduced-motion: reduce) { .tarjeta.entrando { animation: none; } #capa-lineas path, .etiqueta-conexion { transition: none; } }
+@media (max-width: 1100px) { #leyenda .ayuda { display: none; } }
+@media (max-width: 720px) { #titulo { display: none; } }
