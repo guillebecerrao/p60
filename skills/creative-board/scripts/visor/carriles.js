@@ -82,11 +82,17 @@
       .then(function () { CB.refrescar(); });
   }
 
+  // Interruptor de encendido: muestra el estado del servidor de la rama (apagado, levantando, vivo, error).
+  var AYUDA_SERVIDOR = 'Levanta la app de esta rama en un servidor de desarrollo en tu máquina, en su propio puerto. Consume memoria: del orden de cientos de MB, según la app. Apágalo cuando termines.';
   function botonDe(c) {
-    var s = c.servidor.estado;
-    if (s === 'vivo' || s === 'levantando') return h('button', { texto: 'Apagar', title: 'Apaga el servidor de desarrollo de esta rama y libera la memoria que usaba', onclick: function () { cerrar(c); } });
-    return h('button', { clase: 'on', texto: s === 'apagado' ? 'Encender' : 'Reintentar',
-      title: 'Levanta la app de esta rama en un servidor de desarrollo en tu máquina, en su propio puerto. Consume memoria: del orden de cientos de MB, según la app. Apágalo cuando termines.', onclick: function () { abrir(c); } });
+    var s = c.servidor.estado, encendido = s === 'vivo' || s === 'levantando';
+    var sw = h('button', { clase: 'interruptor' + (encendido ? ' on' : '') + (s === 'levantando' ? ' levantando' : ''), role: 'switch', 'aria-checked': encendido ? 'true' : 'false',
+      'aria-label': 'Servidor de la rama ' + c.rama, title: encendido ? 'Apaga el servidor de desarrollo de esta rama y libera la memoria que usaba' : AYUDA_SERVIDOR,
+      onclick: function () { encendido ? cerrar(c) : abrir(c); } }, h('span', { clase: 'perilla' }));
+    var texto = { apagado: 'Apagado', levantando: 'Levantando…', vivo: 'Vivo', error: 'Error', 'en-construccion': 'En construcción', 'sin-repo': 'Sin repo' }[s] || s;
+    var d = h('span', { clase: 'srv ' + s, title: AYUDA_SERVIDOR }, sw, h('span', { clase: 'srv-txt', texto: texto }));
+    if (s === 'error') d.appendChild(h('button', { clase: 'reintentar', texto: 'Reintentar', title: 'Vuelve a levantar el servidor de esta rama', onclick: function () { abrir(c); } }));
+    return d;
   }
 
   function chipDe(c) {
@@ -141,7 +147,7 @@
     } });
     var caja = h('div', { clase: 'ap-caja', role: 'dialog', 'aria-label': 'Aprobar carril' },
       h('h3', { texto: 'Aprobar ' + etiqueta(c) }),
-      h('p', { clase: 'ap-linea', texto: 'Le pides al orquestador que integre la rama ' + c.rama + ' a la rama principal, en local, y te quedes con su última versión. No despliega ni hace push: producción es una autorización aparte.' }),
+      h('p', { clase: 'ap-linea', texto: 'Al aprobar, el orquestador integrará la rama ' + c.rama + ' a la rama principal, en local. No despliega ni hace push: producción es una autorización aparte.' }),
       lista('Agrega', c.pantallas.agrega || [], c, estado),
       lista('Cambia', c.pantallas.cambia || [], c, estado),
       h('div', { clase: 'ap-linea' }, h('b', { texto: 'Comentarios abiertos en esta rama: ' + abiertos.length }),
@@ -164,7 +170,7 @@
   // Qué muestra el carril de su aprobación, y con qué botón.
   function aprobacion(c, a) {
     if (!a || a.estado === 'rechazada') {
-      var cont = [h('button', { clase: 'on', texto: a ? 'Aprobar de nuevo' : 'Aprobar', title: 'Pide al orquestador integrar esta rama a la principal (local; no despliega)', onclick: function () { confirmarAprobar(c); } })];
+      var cont = [h('button', { clase: 'on aprobar', texto: a ? 'Aprobar de nuevo' : 'Aprobar', title: 'Pide al orquestador integrar esta rama a la principal (local; no despliega)', onclick: function () { confirmarAprobar(c); } })];
       if (a) cont.unshift(h('span', { clase: 'nota aviso', texto: 'Aprobación rechazada: ' + ((a.cierre && a.cierre.nota) || 'sin motivo') }));
       return cont;
     }
@@ -174,11 +180,38 @@
     return [h('span', { clase: 'estado-carril aprobado', texto: 'integrada: el carril se retira solo', title: 'El orquestador dio la solicitud por hecha' })];
   }
 
+  // ---- comentarios de la rama (contrato.md §8.2) ---------------------------------------------------------------------
+  // El servidor entrega `c.comentarios` (ids): los del carril por `contexto.carril` o por commits de la rama en su hilo.
+  function comentariosDe(c, estado) {
+    var ids = c.comentarios || [], todos = {};
+    (estado.comentarios || []).forEach(function (x) { todos[x.id] = x; });
+    var lista = ids.map(function (i) { return todos[i]; }).filter(Boolean);
+    var abierto = !!(S.abiertosCarril && S.abiertosCarril[c.origen + '/' + c.id]);
+    var caja = h('div', { clase: 'carril-coms' });
+    var btn = h('button', { clase: 'coms-n', texto: lista.length + (lista.length === 1 ? ' comentario' : ' comentarios'), 'aria-expanded': abierto ? 'true' : 'false',
+      title: 'Comentarios que esta rama atendió o en los que se comentó',
+      onclick: function () { S.abiertosCarril = S.abiertosCarril || {}; S.abiertosCarril[c.origen + '/' + c.id] = !abierto; CB.refrescar(); } });
+    if (!lista.length) btn.disabled = true;
+    caja.appendChild(btn);
+    if (abierto && lista.length) {
+      var ul = h('ul', { clase: 'coms-lista' });
+      lista.forEach(function (x) {
+        ul.appendChild(h('li', {}, h('button', { clase: 'com-ir', title: 'Ir al comentario y a su pantalla', onclick: function () { if (CB.abrirComentario) CB.abrirComentario(x); } },
+          h('span', { clase: 'com-estado', texto: CB.nombreEstadoComentario ? CB.nombreEstadoComentario(x) : x.estado }),
+          h('span', { clase: 'com-texto', texto: (x.texto || '').slice(0, 90) + ((x.texto || '').length > 90 ? '…' : '') }))));
+      });
+      caja.appendChild(ul);
+    }
+    return caja;
+  }
+
   // Controles del carril: van en la cabecera de su banda, bajo el nombre (los ubica `lienzo.js`).
   function control(c, omitidas, estado) {
     var d = h('div', { clase: 'carril-ctl' },
-      h('span', { clase: 'rama', texto: 'rama ' + c.rama }), chipDe(c), botonDe(c));
-    aprobacion(c, aprobacionDe(estado, c)).forEach(function (e) { d.appendChild(e); });
+      h('span', { clase: 'rama', texto: 'rama ' + c.rama }), botonDe(c), comentariosDe(c, estado));
+    var ap = h('div', { clase: 'carril-aprobar' });
+    aprobacion(c, aprobacionDe(estado, c)).forEach(function (e) { ap.appendChild(e); });
+    d.appendChild(ap);
     if (c.origen_pantallas === 'rutas') d.appendChild(h('span', { clase: 'nota', texto: 'anterior a Creative Board: pantallas por comparación de rutas' }));
     if (omitidas) d.appendChild(h('span', { clase: 'nota', texto: omitidas + ' prototipo' + (omitidas === 1 ? '' : 's') + ' sin mostrar' }));
     if (c.servidor.aviso && c.servidor.estado !== 'vivo') d.appendChild(h('span', { clase: 'nota aviso', texto: c.servidor.aviso }));
@@ -212,7 +245,7 @@
     lista.forEach(function (c) {
       var n = c.pantallas.agrega.length, m = c.pantallas.cambia.length;
       var li = h('li', {}, h('b', { texto: etiqueta(c) }), h('span', { clase: 'det', texto: ' · ' + c.rama + ' · ' + n + ' nuevas, ' + m + ' cambiadas' }),
-        chipDe(c), botonDe(c));
+        botonDe(c));
       if (c.servidor.aviso && c.servidor.estado !== 'vivo') li.appendChild(h('div', { clase: 'nota aviso', texto: c.servidor.aviso }));
       if (c.servidor.error && c.servidor.estado !== 'vivo') li.appendChild(h('pre', { texto: c.servidor.error.slice(-400) }));
       if (c.item && !n && !m) li.appendChild(h('div', { clase: 'nota', texto: 'Sin pantallas nuevas ni cambiadas por ahora.' }));

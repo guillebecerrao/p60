@@ -50,3 +50,25 @@
 .ap-acciones button { padding: 4px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); }
 .ap-acciones button.on { background: var(--navegacion); border-color: var(--navegacion); color: #0b1020; }
 .ap-acciones button:disabled { opacity: .5; }
+
+/* Interruptor de encendido del servidor del carril (BL-033): estado, no acción. */
+.srv { display: inline-flex; align-items: center; gap: 6px; }
+.interruptor { position: relative; width: 30px; height: 17px; padding: 0 !important; border-radius: 999px !important; background: #2a2a33 !important; border: 1px solid var(--linea) !important; cursor: pointer; }
+.interruptor .perilla { position: absolute; top: 2px; left: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--suave); transition: left .15s; }
+.interruptor.on { background: #17402a !important; border-color: #2d6b45 !important; }
+.interruptor.on .perilla { left: 15px; background: var(--ok); }
+.interruptor.levantando { background: #3a2e0c !important; border-color: #7a5a10 !important; }
+.interruptor.levantando .perilla { background: var(--aviso); animation: parpadeo 1s infinite; }
+@keyframes parpadeo { 50% { opacity: .35; } }
+.srv.vivo .srv-txt { color: var(--ok); } .srv.levantando .srv-txt { color: var(--aviso); } .srv.error .srv-txt { color: var(--error); }
+.carril-ctl .reintentar { border-color: #6b2b2b; color: var(--error); }
+/* «Aprobar»: la decisión, aparte del interruptor y con más peso. */
+.carril-aprobar { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 2px; padding-top: 6px; border-top: 1px solid var(--linea); }
+.carril-ctl button.aprobar { padding: 5px 16px; font-size: 12px; font-weight: 600; }
+/* Contador de comentarios de la rama y su lista. */
+.carril-coms { position: relative; }
+.carril-ctl .coms-n { background: none; border: 0; padding: 0; color: var(--navegacion); text-decoration: underline; cursor: pointer; }
+.carril-ctl .coms-n:disabled { color: var(--suave); text-decoration: none; cursor: default; }
+.coms-lista { list-style: none; margin: 4px 0 0; padding: 6px; display: flex; flex-direction: column; gap: 4px; position: absolute; left: 0; top: 100%; z-index: 30; width: 300px; max-height: 240px; overflow: auto; background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; box-shadow: 0 10px 40px #000a; }
+.carril-ctl .com-ir { width: 100%; display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 4px 8px; font-size: 12px; }
+.com-estado { flex: none; color: var(--aviso); font-size: 11px; } .com-texto { color: var(--texto); overflow-wrap: anywhere; }

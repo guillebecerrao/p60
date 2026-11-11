@@ -193,6 +193,36 @@ def _rel_cb(repo, dir_cb):
         return Path("creative-board")
 
 
+def commits_de_rama(worktree, base_ref):
+    """Commits completos que la rama tiene y la base no (`git rev-list base..HEAD`); vacío si no se pueden leer."""
+    if not base_ref:
+        return []
+    salida = cb().git("rev-list", "--max-count=2000", base_ref + "..HEAD", cwd=worktree)
+    return (salida or "").split()
+
+
+def comentarios_del_carril(comentarios, carril):
+    """Ids de los comentarios que pertenecen a un carril (contrato.md §8.2): `contexto.carril` es su `id`, o algún
+    `commit` registrado en su hilo está entre los commits de la rama que la base no tiene. Una sola fuente: el
+    comentario; lo demás se deriva de git."""
+    commits = carril.get("commits_rama") or []
+    ids = []
+    for c in comentarios:
+        ctx = c.get("contexto") or {}
+        if c.get("origen") not in (None, carril.get("origen")):
+            continue
+        propio = ctx.get("carril") == carril["id"]
+        if not propio and commits:
+            for m in c.get("hilo") or []:
+                k = m.get("commit") if isinstance(m, dict) else None
+                if isinstance(k, str) and len(k) >= 7 and any(x.startswith(k) for x in commits):
+                    propio = True
+                    break
+        if propio:
+            ids.append(c["id"])
+    return ids
+
+
 def archivos_cambiados(worktree, base_ref):
     """Rutas (relativas a la raíz del repo) que la rama cambió desde que se separó de la base, más los cambios sin
     commitear del worktree. Devuelve {ruta: 'A'|'M'|'D'}."""
@@ -422,6 +452,8 @@ class Carriles:
                                                            "pid": None, "ultimo_uso": None}
                 if detalle:
                     c["pantallas_detalle"] = d.get("detalle", [])
+                else:
+                    c.pop("commits_rama", None)
                     if d.get("aviso_pantallas"):
                         c["aviso"] = d["aviso_pantallas"]
                 salida.append(c)
@@ -494,7 +526,7 @@ class Carriles:
                     res = calcular_pantallas(repo, ctx.dir, wt, base, perfil, tamanos, rutas, car["item"],
                                              origen=o.id, hogar=v.hogar if en_ctx else None)
                     self.cache[wt] = (huella, res)
-                nuevos.append(dict(car, origen=o.id, pantallas={"agrega": res["agrega"], "cambia": res["cambia"]},
+                nuevos.append(dict(car, origen=o.id, commits_rama=commits_de_rama(wt, base), pantallas={"agrega": res["agrega"], "cambia": res["cambia"]},
                                    origen_pantallas=res["origen_pantallas"], detalle=res["detalle"],
                                    aviso_pantallas=res["aviso"]))
         vistos = {n["worktree"] for n in nuevos}

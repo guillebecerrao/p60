@@ -898,6 +898,13 @@ Cada carril:
 | `servidor.ultimo_uso` | sí | fecha o `null` | Última vez que una pantalla suya estuvo a la vista. |
 | `servidor.error` | no | texto | Últimas líneas de la salida, si `estado` es `error`. |
 
+**8.2 Qué comentarios son de un carril.** Una sola fuente: el comentario. `GET /api/estado` agrega a cada carril
+`comentarios`: los `id` de los comentarios que le pertenecen. Un comentario pertenece a un carril si (a) su
+`contexto.carril` es el `id` del carril, o (b) algún `commit` registrado en su hilo (`responder --commit`) es de la
+rama del carril y no de la base (`git rev-list <base>..HEAD` del worktree; el commit puede venir abreviado, desde 7
+caracteres). Se deriva siempre de git, sin guardar nada más: cuando la rama se integra, el carril desaparece. La
+cabecera del carril los cuenta («N comentarios») y los lista con su estado. En `.local/carriles.json` no van.
+
 **Qué pantallas muestra un carril.** Hay dos formas de calcularlo, según dónde viven los archivos de pantalla (§2.4):
 
 - **`origen_pantallas: mapa`** — solo en modo de respaldo, cuando la rama trae `creative-board/pantallas/`.

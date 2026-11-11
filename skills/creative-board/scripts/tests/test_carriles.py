@@ -494,5 +494,28 @@ class TestRutas(Escenario):
         self.assertTrue(any(p.pattern.startswith(r"^/api/carriles") for p, _ in cb.RUTAS_POST))   # cb.py las registró
 
 
+class TestComentariosDelCarril(Escenario):
+    """contrato.md §8.2: `contexto.carril` o commits del hilo que están en la rama y no en la base."""
+
+    def test_asociacion(self):
+        a = self.wts / "a"
+        en_rama = sh("git", "rev-parse", "HEAD", cwd=a)
+        en_base = sh("git", "rev-parse", "HEAD", cwd=self.repo)
+        commits = cb_carriles.commits_de_rama(a, "main")
+        self.assertIn(en_rama, commits)
+        self.assertNotIn(en_base, commits)
+        car = {"id": "BL-001", "origen": "app", "commits_rama": commits}
+        def com(i, carril=None, *cs):
+            return {"id": i, "contexto": {"carril": carril}, "hilo": [{"commit": k} for k in cs]}
+        cs = [com("propio", "BL-001"), com("otro", "BL-009"), com("por-commit", None, en_rama),
+              com("abreviado", None, en_rama[:7]), com("de-la-base", None, en_base), com("sin-nada")]
+        self.assertEqual(cb_carriles.comentarios_del_carril(cs, car), ["propio", "por-commit", "abreviado"])
+        self.assertEqual(cb_carriles.comentarios_del_carril(cs, dict(car, commits_rama=[])), ["propio"])   # sin git: solo el campo
+        self.assertEqual(cb_carriles.comentarios_del_carril([dict(cs[0], origen="web")], car), [])
+
+    def test_sin_base_no_hay_commits(self):
+        self.assertEqual(cb_carriles.commits_de_rama(self.wts / "a", None), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

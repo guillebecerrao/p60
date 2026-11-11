@@ -694,6 +694,8 @@
     pintarPines();
   }
   function abrirDetalle(id) { C.abierto = id; C.vista = 'detalle'; pintarPanel(); }
+  CB.abrirComentario = function (c) { abrirDetalle(c.id); irAComentario(c); };      // lo usa la cabecera de un carril (carriles.js)
+  CB.nombreEstadoComentario = function (c) { return NOMBRE_ESTADO[c.estado] || c.estado; };
 
   // ---------------------------------------------------------------------------------------------------------
   // Enviar ronda: revisión previa (contrato.md §6)

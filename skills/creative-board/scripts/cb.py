@@ -1839,6 +1839,9 @@ class Visor:
         commit = self.commit_actual()
         with self.lock_carriles:
             carriles = self.carriles_estado(detalle=True)
+        for car in carriles.get("carriles", []):
+            car["comentarios"] = _CARRILES.comentarios_del_carril(list(comentarios.values()), car) if _CARRILES else []
+            car.pop("commits_rama", None)
         prototipos = None
         con_proto = {H.origen_de_pantalla(p, self.hogar) for p in pantallas
                      if p["origen"]["tipo"] == "prototipo" and p["retirada"] is None}
