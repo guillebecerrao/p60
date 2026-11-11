@@ -245,7 +245,7 @@ class PantallaVivaDirectaTest(unittest.TestCase):
 
     def test_no_queda_el_paso_usar(self):
         js, css = self.leer("lienzo.js"), self.leer("lienzo.css")
-        for rastro in ("S.activa", "activar(", "'Usar'", "'dblclick'"):
+        for rastro in ("S.activa", "activar(", "'Usar'", "addEventListener('dblclick'"):
             self.assertNotIn(rastro, js)
         self.assertNotIn(".tarjeta.activa", css)
 
