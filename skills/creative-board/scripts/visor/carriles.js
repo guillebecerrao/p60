@@ -104,7 +104,13 @@
   // ---- aprobar un carril (contrato.md §8.1) --------------------------------------------------------------------------------
   // La última solicitud de este carril (el servidor ya descarta las retiradas): pedida, tomada, hecha o rechazada.
   function aprobacionDe(estado, c) {
-    return ((estado && estado.aprobaciones) || []).filter(function (a) { return a.carril === c.id && (a.origen || 'app') === (c.origen || 'app'); })[0] || null;
+    // Una aprobación ya cerrada (hecha o rechazada) solo cuenta si la rama no avanzó después: con commits nuevos, el
+    // carril vuelve a ofrecer «Aprobar» para lo que falta integrar.
+    return ((estado && estado.aprobaciones) || []).filter(function (a) {
+      if (a.carril !== c.id || (a.origen || 'app') !== (c.origen || 'app')) return false;
+      var cerrada = a.estado === 'hecha' || a.estado === 'rechazada';
+      return !(cerrada && c.commit && a.commit && a.commit !== c.commit);
+    })[0] || null;
   }
 
   function nombreDePantalla(c, id, estado) {
