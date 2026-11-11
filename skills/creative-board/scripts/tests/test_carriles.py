@@ -525,6 +525,9 @@ class TestComentariosDelCarril(Escenario):
         self.assertIn("Ver en la rama", js)
         self.assertIn("cb:desplazar", js)
         self.assertIn("cb:desplazar", (v / "pantalla_comentarios.js").read_text())
+        # la burbuja con contador muestra los comentarios de la pantalla; comentar es una acción aparte
+        self.assertIn("+ Comentar esta pantalla", js)
+        self.assertIn("C.pantallaFiltro = ficha.key", js)
 
     def test_sin_base_no_hay_commits(self):
         self.assertEqual(cb_carriles.commits_de_rama(self.wts / "a", None), [])

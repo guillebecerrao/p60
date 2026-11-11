@@ -159,7 +159,7 @@
       var flujos = (S.estado && S.estado.mapa && S.estado.mapa.flujos) || [];
       abrirCompositor({ ancla: { tipo: 'lienzo' }, flujos: flujos });
     } });
-  btnBandeja.onclick = function () { C.vista = C.vista === 'bandeja' ? null : 'bandeja'; pintarPanel(); };
+  btnBandeja.onclick = function () { C.pantallaFiltro = null; C.vista = C.vista === 'bandeja' ? null : 'bandeja'; pintarPanel(); };
   btnRonda.onclick = abrirRevisionRonda;
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
@@ -199,14 +199,19 @@
         var r = porRama[k];
         cab.appendChild(h('button', { clase: 'cb-en-rama', texto: r.n + (r.n === 1 ? ' comentario' : ' comentarios') + ' en ' + r.id,
           title: 'Comentarios hechos en la rama ' + r.id + ': el elemento puede no existir en esta versión. Se abren en la bandeja; desde ahí vas a la tarjeta de la rama.',
-          onclick: function () { C.carrilFiltro = { id: r.id, origen: r.origen }; C.vista = 'bandeja'; C.pestana = 'comentarios'; pintarPanel(); } }));
+          onclick: function () { C.pantallaFiltro = null; C.carrilFiltro = { id: r.id, origen: r.origen }; C.vista = 'bandeja'; C.pestana = 'comentarios'; pintarPanel(); } }));
       });
     }
-    var n = comentarios().filter(function (c) { return esDeFicha(c, ficha) && !esCerrado(c); }).length;
-    cab.appendChild(h('button', { texto: '💬' + (n ? ' ' + n : ''), title: 'Comentar esta pantalla completa',
+    var n = comentarios().filter(function (c) { return delaFicha(c, ficha); }).length;
+    // Con comentarios, el botón los muestra (bandeja filtrada por esta pantalla); comentar la pantalla es una acción aparte dentro
+    // del panel. Sin comentarios, sigue comentando la pantalla, con el texto que lo dice.
+    cab.appendChild(h('button', { texto: '💬' + (n ? ' ' + n : ''),
+      title: n ? 'Ver los ' + n + (n === 1 ? ' comentario' : ' comentarios') + ' de esta pantalla' : 'Comentar pantalla',
+      'aria-label': n ? 'Ver ' + n + ' comentarios de esta pantalla' : 'Comentar pantalla',
       onclick: function () {
         setModo(false);
-        abrirCompositor({ ancla: { tipo: 'pantalla', pantalla: ficha.p.id, tamano: ficha.t }, ficha: ficha });
+        if (n) { C.pantallaFiltro = ficha.key; C.carrilFiltro = null; C.vista = 'bandeja'; C.pestana = 'comentarios'; pintarPanel(); }
+        else comentarPantalla(ficha);
       } }));
   });
 
@@ -505,7 +510,15 @@
     return h('span', { clase: 'cb-vig v-' + m, texto: t });
   }
 
+  function delaFicha(c, ficha) { return (esDeFicha(c, ficha) && !esCerrado(c)) || atendidoEn(c, ficha); }
+  function comentarPantalla(ficha) {
+    setModo(false);
+    abrirCompositor({ ancla: { tipo: 'pantalla', pantalla: ficha.p.id, tamano: ficha.t }, ficha: ficha });
+  }
   function filtrar(lista) {
+    var pf = C.pantallaFiltro && S.tarjetas.get(C.pantallaFiltro);
+    if (pf) return lista.filter(function (c) { return delaFicha(c, pf); })
+      .sort(function (a, b) { return a.creado < b.creado ? 1 : (a.creado > b.creado ? -1 : (a.id < b.id ? 1 : -1)); });
     return lista.filter(function (c) {
       var cf = C.carrilFiltro;
       if (cf && !(c.contexto && c.contexto.carril === cf.id && (!cf.origen || c.origen === cf.origen))) return false;
@@ -615,6 +628,18 @@
       h('button', { clase: C.pestana === 'retiradas' ? 'on' : '', texto: 'Retiradas' + (C.retiradas.length ? ' · ' + C.retiradas.length : ''), onclick: function () { C.pestana = 'retiradas'; pintarPanel(); } }));
     panel.appendChild(cab); panel.appendChild(tabs);
     if (C.pestana === 'retiradas') return pintarRetiradas();
+    var pf = C.pantallaFiltro && S.tarjetas.get(C.pantallaFiltro);
+    if (C.pantallaFiltro && !pf) C.pantallaFiltro = null;
+    if (pf) {
+      panel.appendChild(h('div', { clase: 'cb-filtro-rama' }, h('span', { texto: 'Pantalla ' + pf.p.id + '@' + pf.t + (pf.carril && pf.carril.rol !== 'integrada' ? ' · rama ' + pf.carril.id : '') + ' · ' }),
+        h('button', { texto: 'ver todos', onclick: function () { C.pantallaFiltro = null; pintarPanel(); } })));
+      panel.appendChild(h('div', { clase: 'cb-filtro' }, h('button', { clase: 'on', texto: '+ Comentar esta pantalla', onclick: function () { comentarPantalla(pf); } })));
+      var lp = filtrar(todos), cp = h('div', { clase: 'cb-lista' });
+      lp.forEach(function (c) { cp.appendChild(filaComentario(c)); });
+      if (!lp.length) cp.appendChild(h('p', { clase: 'cb-vacio', texto: 'Esta pantalla ya no tiene comentarios abiertos.' }));
+      panel.appendChild(cp);
+      return;
+    }
     var sel = h('select', { onchange: function () { C.filtro = sel.value; pintarPanel(); } });
     [['abiertos', 'Abiertos y por verificar'], ['espera', 'Esperan tu revisión'], ['cerrados', 'Cerrados'], ['todos', 'Todos']].forEach(function (o) {
       sel.appendChild(h('option', { value: o[0], texto: o[1] }));
