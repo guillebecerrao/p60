@@ -71,4 +71,5 @@
 .carril-ctl .coms-n:disabled { color: var(--suave); text-decoration: none; cursor: default; }
 .coms-lista { list-style: none; margin: 4px 0 0; padding: 6px; display: flex; flex-direction: column; gap: 4px; position: absolute; left: 0; top: 100%; z-index: 30; width: 300px; max-height: 240px; overflow: auto; background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; box-shadow: 0 10px 40px #000a; }
 .carril-ctl .com-ir { width: 100%; display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 4px 8px; font-size: 12px; }
+.com-num { flex: none; font-weight: 700; margin-right: 4px; }
 .com-estado { flex: none; color: var(--aviso); font-size: 11px; } .com-texto { color: var(--texto); overflow-wrap: anywhere; }

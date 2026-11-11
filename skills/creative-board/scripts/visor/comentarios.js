@@ -47,7 +47,14 @@
   function esperaAlBuilder(c) { return c.estado === 'resuelto' || (c.estado === 'ya-no-aplica' && ultimoRol(c) !== 'builder'); }
   function esAbierto(c) { return ABIERTOS.indexOf(c.estado) >= 0; }
   function esCerrado(c) { return c.estado === 'verificado' || (c.estado === 'ya-no-aplica' && ultimoRol(c) === 'builder'); }
-  function numero(c) { return /^\d+$/.test(c.id.slice(3)) ? String(parseInt(c.id.slice(3), 10)) : c.id.slice(3); }
+  // Número corto del tablero (BL-035): derivado al vuelo de la lista; el id CB-… queda en el tooltip.
+  var numeros = { firma: '', mapa: {} };
+  function numero(c) {
+    var l = comentarios(), firma = l.map(function (x) { return x.id + x.creado; }).join('|');
+    if (numeros.firma !== firma) numeros = { firma: firma, mapa: CBNumeracion.numerar(l) };
+    return '#' + (numeros.mapa[c.id] || '?');
+  }
+  CB.numeroDe = numero;
   function recorta(t, n) { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; }
 
   function describirAncla(a) {
@@ -355,7 +362,7 @@
       var extra = atendido ? ' atendido' + (aprox ? ' aprox' : '') : '';
       var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + extra + (C.destacado === c.id ? ' destacado' : '') + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
         title: (atendido ? 'Atendido en esta rama' + (aprox ? ' (posición aproximada: el elemento no se encontró aquí)' : '') + ' · ' : '') +
-               'CB-' + numero(c) + ' · ' + NOMBRE_ESTADO[c.estado] + ' — ' + recorta(c.texto, 90),
+               numero(c) + ' · ' + c.id + ' · ' + NOMBRE_ESTADO[c.estado] + ' — ' + recorta(c.texto, 90),
         onclick: function (e) { e.stopPropagation(); if (atendido && CB.abrirComentario) CB.abrirComentario(c); else abrirDetalle(c.id); } });
       if (marca === 'ancla-perdida' && !atendido) {                  // sube al nivel de la pantalla: pila en la esquina
         pin.style.left = (w - 18 - perdidos * 28) + 'px'; pin.style.top = '18px';
@@ -462,7 +469,7 @@
       var fin = function (motivo) {
         var envio = (c.camino === 'ahora' && c.estado === 'borrador') ? api('/api/comentarios/' + c.id + '/accion', { accion: 'adelantar' }) : Promise.resolve(null);
         return envio.then(function () {
-          aviso('CB-' + numero(c) + ' ' + (c.camino === 'ahora' ? 'enviado' : 'guardado en borrador') + (motivo ? ' · sin copia: ' + motivo : ''), motivo ? 'error' : '');
+          aviso(numero(c) + ' ' + (c.camino === 'ahora' ? 'enviado' : 'guardado en borrador') + (motivo ? ' · sin copia: ' + motivo : ''), motivo ? 'error' : '');
           CB.refrescar();
           return { ok: true };
         });
@@ -600,7 +607,7 @@
   function filaComentario(c) {
     var fila = h('div', { clase: 'cb-fila-c' + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), tabindex: '0',
       onclick: function () { abrirDetalle(c.id); irAComentario(c); } },
-      h('div', { clase: 'cb-l1' }, h('b', { texto: c.id }), insigniaEstado(c), h('span', { clase: 'cb-camino-ins', texto: c.camino }), insigniaVigencia(c)),
+      h('div', { clase: 'cb-l1' }, h('b', { texto: numero(c), title: c.id }), insigniaEstado(c), h('span', { clase: 'cb-camino-ins', texto: c.camino }), insigniaVigencia(c)),
       h('div', { clase: 'cb-l2', texto: recorta(c.texto, 110) }),
       h('div', { clase: 'cb-l3', texto: describirAncla(c.ancla) + destinoDe(c) }));
     return fila;
@@ -676,7 +683,7 @@
     ta.addEventListener('input', function () { C.respuestas[c.id] = ta.value; });
     var boton = h('button', { clase: 'cb-primario', texto: reabre ? 'Reabrir con tu respuesta' : 'Responder' });
     function enviar() {
-      if (!ta.value.trim()) return;
+      if (!ta.value.trim()) { if (reabre) { ta.classList.add('cb-pide-texto'); ta.focus(); aviso('Cuéntale al agente qué falta para reabrir el comentario', 'error'); } return; }
       boton.disabled = true; ta.blur();
       api('/api/comentarios/' + c.id + '/accion', { accion: 'responder', texto: ta.value }).then(function (r) {
         if (r.ok) delete C.respuestas[c.id]; else aviso(r.datos.error || 'no se pudo responder', 'error');
@@ -696,7 +703,7 @@
     if (!c) { C.vista = 'bandeja'; return pintarBandeja(); }
     panel.appendChild(h('div', { clase: 'cb-cab' },
       h('button', { clase: 'cb-x', texto: '←', title: 'Volver a la bandeja', onclick: function () { C.vista = 'bandeja'; pintarPanel(); } }),
-      h('b', { texto: c.id }), insigniaEstado(c),
+      h('b', { texto: numero(c), title: c.id }), insigniaEstado(c),
       h('button', { clase: 'cb-x', texto: '×', title: 'Cerrar', onclick: function () { C.vista = null; pintarPanel(); } })));
     var cuerpo = h('div', { clase: 'cb-detalle' });
     cuerpo.appendChild(h('div', { clase: 'cb-l3', texto: describirAncla(c.ancla) + ' · camino ' + c.camino + (c.autor ? ' · ' + c.autor : '') }));
@@ -722,6 +729,8 @@
     // acciones del builder tras el trabajo
     if (esperaAlBuilder(c)) {
       var caja = h('div', { clase: 'cb-fila' });
+      if (c.estado === 'resuelto') caja.appendChild(h('button', { clase: 'cb-primario cb-no-esta-bien', texto: 'No está bien', title: 'Falta algo: cuéntale qué y el comentario se reabre y vuelve al agente',
+        onclick: function () { var ta = panel.querySelector('.cb-respuesta textarea'); if (!ta) return; ta.classList.add('cb-pide-texto'); ta.placeholder = '¿Qué falta? Cuéntaselo al agente y envía para reabrir…'; ta.scrollIntoView({ block: 'nearest' }); ta.focus(); } }));
       if (c.estado === 'resuelto') caja.appendChild(h('button', { clase: 'cb-primario', texto: '✓ Verificar', title: 'Comprobé el resultado: cierra el comentario', onclick: function () { api('/api/comentarios/' + c.id + '/accion', { accion: 'verificar' }).then(function (r) { if (!r.ok) aviso(r.datos.error, 'error'); CB.refrescar(); }); } }));
       else caja.appendChild(h('button', { clase: 'cb-primario', texto: 'Confirmar que no aplica', onclick: function () { api('/api/comentarios/' + c.id + '/accion', { accion: 'confirmar-no-aplica' }).then(CB.refrescar); } }));
       cuerpo.appendChild(caja);
@@ -794,7 +803,7 @@
         chk.checked = !!incluidos[c.id];
         chk.onchange = function () { incluidos[c.id] = chk.checked; pintar(); };
         var fila = h('div', { clase: 'cb-fila-c rev' + (cambio ? ' cambio' : '') },
-          h('div', { clase: 'cb-l1' }, h('label', { 'for': 'cb-inc-' + c.id }, chk, h('b', { texto: ' ' + c.id })), insigniaVigencia(c)),
+          h('div', { clase: 'cb-l1' }, h('label', { 'for': 'cb-inc-' + c.id }, chk, h('b', { texto: ' ' + numero(c), title: c.id })), insigniaVigencia(c)),
           h('div', { clase: 'cb-l3', texto: describirAncla(c.ancla) }));
         var texto = h('div', { clase: 'cb-l2', texto: c.texto });
         fila.appendChild(texto);
