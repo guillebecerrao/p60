@@ -353,7 +353,7 @@
         marca = (res && res.marca) || 'vigente';
       }
       var extra = atendido ? ' atendido' + (aprox ? ' aprox' : '') : '';
-      var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + extra + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
+      var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + extra + (C.destacado === c.id ? ' destacado' : '') + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
         title: (atendido ? 'Atendido en esta rama' + (aprox ? ' (posición aproximada: el elemento no se encontró aquí)' : '') + ' · ' : '') +
                'CB-' + numero(c) + ' · ' + NOMBRE_ESTADO[c.estado] + ' — ' + recorta(c.texto, 90),
         onclick: function (e) { e.stopPropagation(); if (atendido && CB.abrirComentario) CB.abrirComentario(c); else abrirDetalle(c.id); } });
@@ -522,13 +522,51 @@
     el.textContent = texto; el.hidden = false;
     clearTimeout(avisoCarril.t); avisoCarril.t = setTimeout(function () { el.hidden = true; }, 6000);
   }
-  function irAComentario(c) {
+  // BL-036: dos destinos posibles. «En la rama»: la pantalla del carril que atendió el comentario (regla de BL-030) si está en el
+  // tablero. «Donde se comentó»: la tarjeta donde se hizo. Los dos terminan desplazando la pantalla hasta el elemento anclado.
+  function claveRama(c) {
     var a = c.ancla;
-    var clave = claveDeComentario(c);
+    if (!a || !a.pantalla || !a.tamano) return null;
+    var lista = (S.estado && S.estado.carriles && S.estado.carriles.carriles) || [], k = null;
+    lista.forEach(function (x) {
+      if (k || (c.origen && x.origen && x.origen !== c.origen) || (x.comentarios || []).indexOf(c.id) < 0) return;
+      var clave = (x.origen && x.origen !== 'app' ? x.origen + '/' : '') + x.id + ':' + a.pantalla + '@' + a.tamano;
+      if (S.tarjetas.has(clave)) k = clave;
+    });
+    return k;
+  }
+  function destinosDe(c) {
+    var rama = claveRama(c), donde = claveDeComentario(c);
+    if (!donde && c.ancla.pantalla && c.ancla.tamano && S.tarjetas.has(c.ancla.pantalla + '@' + c.ancla.tamano)) donde = c.ancla.pantalla + '@' + c.ancla.tamano;
+    if (!rama || rama === donde) return { rama: null, donde: rama || donde, unico: true };
+    return { rama: rama, donde: donde, unico: !donde };
+  }
+  function yDeDestino(c, ficha) {
+    var res = ficha.cbRes && ficha.cbRes[c.id], a = c.ancla, v = c.contexto && c.contexto.vista;
+    if (res && res.caja && res.marca !== 'ancla-perdida' && !res.fijo) return res.caja.y;
+    if (v && typeof v.scroll_y === 'number' && v.scroll_y > 0) return v.scroll_y;
+    if (a.caja && typeof a.caja.y === 'number') return a.caja.y;
+    return null;
+  }
+  function desplazarHasta(c, clave, intento) {
+    var f = S.tarjetas.get(clave);
+    if (!f || (c.ancla.tipo !== 'elemento' && c.ancla.tipo !== 'region')) return;
+    intento = intento || 0;
+    var listo = f.estadoCarga === 'lista' && f.iframe && f.cbListo && (f.cbRes && f.cbRes[c.id] || intento > 6 || !anclasDe(f).some(function (x) { return x.id === c.id; }));
+    if (!listo) { if (intento < 30) setTimeout(function () { desplazarHasta(c, clave, intento + 1); }, 300); return; }
+    var y = yDeDestino(c, f);
+    if (y !== null) enviarAFicha(f, { type: 'cb:desplazar', y: Math.max(0, Math.round(y - 80)) });
+    C.destacado = c.id; pintarPinesDe(f);
+    setTimeout(function () { if (C.destacado === c.id) { C.destacado = null; pintarPinesDe(f); } }, 2800);
+  }
+  function irAComentario(c, destino) {
+    var a = c.ancla, d = destinosDe(c);
+    var clave = destino === 'rama' ? d.rama : (destino === 'donde' ? d.donde : (d.rama || d.donde));
     if (clave) {
       CB.irA(clave);
       var f = S.tarjetas.get(clave), sv = f && f.carril && f.carril.rol !== 'integrada' ? f.carril.servidor : null;
       if (sv && sv.estado !== 'vivo') avisoCarril('El carril ' + f.carril.id + ' no está abierto: ábrelo en la cabecera de su banda para ver el comentario en su pantalla.');
+      else desplazarHasta(c, clave);
     } else if (c.contexto && c.contexto.carril && a.pantalla) avisoCarril('El carril ' + c.contexto.carril + ' no está abierto y esa pantalla aún no está en la base.');
     else if (a.pantalla && a.tamano) CB.irA(a.pantalla + '@' + a.tamano);
     else if (a.tipo === 'conexion') {
@@ -694,7 +732,13 @@
     var ctx = c.contexto, links = h('div', { clase: 'cb-fila' });
     if (enlaceCopia(ctx.copia)) links.appendChild(h('a', { href: enlaceCopia(ctx.copia), target: '_blank', rel: 'noopener', texto: 'Ver copia original ↗', title: 'Lo que viste al comentar; abre sin el servidor de desarrollo' }));
     else if (ctx.copia_error) links.appendChild(h('span', { clase: 'cb-sub', texto: 'sin copia: ' + ctx.copia_error }));
-    if (c.ancla.pantalla) links.appendChild(h('button', { texto: 'Ir a la pantalla', onclick: function () { irAComentario(c); } }));
+    if (c.ancla.pantalla) {
+      var dd = destinosDe(c);
+      if (dd.rama && dd.donde) {
+        links.appendChild(h('button', { texto: 'Ver en la rama', title: 'Lleva a la pantalla del carril que atendió el comentario, hasta el elemento', onclick: function () { irAComentario(c, 'rama'); } }));
+        links.appendChild(h('button', { texto: 'Ver donde se comentó', title: 'Lleva a la pantalla donde se hizo el comentario', onclick: function () { irAComentario(c, 'donde'); } }));
+      } else links.appendChild(h('button', { texto: 'Ir a la pantalla', onclick: function () { irAComentario(c); } }));
+    }
     cuerpo.appendChild(links);
     cuerpo.appendChild(h('div', { clase: 'cb-l3', texto: 'rama ' + ctx.rama + ' · ' + ctx.commit.slice(0, 7) + (ctx.sucio ? ' · con cambios sin commitear' : '') + (ctx.url ? ' · ' + ctx.url : '') }));
     var caja_r = cajaRespuesta(c);

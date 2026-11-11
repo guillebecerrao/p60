@@ -5,6 +5,7 @@
 
    lienzo → pantalla   cb:modo { comentar }        entra o sale del modo comentar: la app deja de reaccionar a los clics
                        cb:ubicar { anclas }        reubica anclas guardadas contra el documento vivo
+                       cb:desplazar { y }          desplaza la pantalla hasta esa posición de la página
                        cb:copiar { comentario }    arma la copia de lo que está a la vista
    pantalla → lienzo   cb:elegido { ancla | caja, cerca, vista, url }   el builder señaló un elemento o dibujó una región
                        cb:ubicado { resultados }   por ancla: id, marca, detalle, selector, caja
@@ -223,6 +224,11 @@
       selector: ahora.selector, caja: ahora.caja, fijo: esFijo(el),
     };
   }
+
+  cb.mensajes['cb:desplazar'] = function (m) {       // «Ir a la pantalla» del panel: lleva la vista hasta el comentario
+    var y = Number(m.y);
+    if (isFinite(y)) window.scrollTo({ top: Math.max(0, y), left: window.scrollX, behavior: 'smooth' });
+  };
 
   cb.mensajes['cb:ubicar'] = function (m) {
     var resultados = (Array.isArray(m.anclas) ? m.anclas : []).map(function (a) {

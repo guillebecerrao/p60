@@ -122,3 +122,7 @@ textarea { resize: vertical; }
 .cb-pin.atendido.aprox { opacity: .7; border-style: dashed; }
 .cb-caja.atendido { border-style: dotted; }
 .cb-caja.atendido.aprox { display: none; }
+
+/* BL-036: el pin al que llega «Ir a la pantalla» pulsa un momento */
+.cb-pin.destacado { animation: cb-pulso .7s ease-in-out 4; }
+@keyframes cb-pulso { 50% { box-shadow: 0 0 0 8px #ff3d7f66; } }
