@@ -810,7 +810,7 @@
   var NOMBRE_TIPO = { navegacion: 'navegación', 'cambio-estado': 'cambio de estado', error: 'error' };
 
   // Cada flecha nace del elemento que la dispara (`desde.selector`), medido por la propia pantalla (pantalla.js, cb:cajas),
-  // y baja hasta el borde de la tarjeta para seguir su ruta. Sin elemento (o sin medir aún) sale del borde, como siempre.
+  // y sale derecho hacia el borde por donde sale su ruta (disparador.js, conSalida). Sin elemento (o sin medir aún) sale del borde.
   function dibujarConexiones(lay) {
     var lineas = $('capa-lineas'), etiquetas = $('capa-etiquetas');
     lineas.textContent = ''; etiquetas.textContent = '';

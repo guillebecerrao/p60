@@ -36,13 +36,26 @@
     return { modo: 'perdida', texto: texto, ayuda: AYUDA_NO_ENCONTRADO, aviso: true };
   }
 
-  // Camino de la flecha: del elemento baja hasta el borde inferior de la tarjeta y sigue por la ruta de siempre.
+  // Camino de la flecha: del elemento sale derecho hacia el borde por donde ya salía la ruta de siempre (pts[0]), a la
+  // altura del elemento (o a su misma x si la ruta sale por arriba o por abajo). Si el primer tramo de la ruta corre en
+  // esa misma dirección, se desplaza a la altura del elemento para no volver atrás; si no, se desliza por el borde.
   function conSalida(pts, punto, tarjeta) {
     if (!punto || !pts || !pts.length) return pts;
-    var borde = tarjeta.y + tarjeta.h, ini = { x: punto.x, y: punto.y }, bajada = { x: punto.x, y: borde };
-    var r = [ini];
-    if (Math.abs(bajada.y - ini.y) > 0.5) r.push(bajada);
-    r = r.concat(pts);
+    var p0 = pts[0], cerca = function (a, b) { return Math.abs(a - b) < 1; };
+    var lateral = cerca(p0.x, tarjeta.x) || cerca(p0.x, tarjeta.x + tarjeta.w);
+    var vertical = cerca(p0.y, tarjeta.y) || cerca(p0.y, tarjeta.y + tarjeta.h);
+    var r = [{ x: punto.x, y: punto.y }];
+    if (lateral || vertical) {
+      var eje = lateral ? 'y' : 'x', otro = lateral ? 'x' : 'y';          // eje que se mantiene = posición del elemento
+      var borde = {}; borde[otro] = p0[otro]; borde[eje] = punto[eje];
+      r.push(borde);
+      var p1 = pts[1];
+      if (p1 && pts.length > 2 && cerca(p1[eje], p0[eje])) {              // primer tramo paralelo: se corre a la altura
+        var q = {}; q[otro] = p1[otro]; q[eje] = punto[eje];
+        r.push(q);
+        r = r.concat(pts.slice(2));
+      } else r = r.concat(pts);
+    } else r = r.concat(pts);
     return r.filter(function (p, i) { return !i || Math.abs(p.x - r[i - 1].x) > 0.5 || Math.abs(p.y - r[i - 1].y) > 0.5; });
   }
 

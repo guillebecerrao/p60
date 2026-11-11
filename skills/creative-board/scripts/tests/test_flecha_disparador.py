@@ -56,13 +56,22 @@ class Disparador(unittest.TestCase):
         auto = js("D.describir({id:'c2',desde:null},null,true,%s)" % self.TARJETA)
         self.assertEqual((auto["modo"], auto["texto"], auto["aviso"]), ("automatica", "automática", False))
 
-    def test_camino_baja_al_borde_y_sigue_la_ruta(self):
+    def test_camino_por_abajo_sale_derecho_hacia_abajo(self):
         pts = "[{x:1195,y:1000},{x:1195,y:1100},{x:2000,y:1100}]"
         r = js("D.conSalida(%s,{x:1070,y:320},%s)" % (pts, self.TARJETA))
         self.assertEqual(r[0], {"x": 1070, "y": 320})
-        self.assertEqual(r[1], {"x": 1070, "y": 1000})        # borde inferior de la tarjeta
-        self.assertEqual(r[2:], json.loads(pts.replace("x:", '"x":').replace("y:", '"y":')))
+        self.assertEqual(r[1], {"x": 1070, "y": 1000})        # borde inferior, bajo el elemento
+        self.assertEqual(r[2:], [{"x": 1070, "y": 1100}, {"x": 2000, "y": 1100}])   # sin volver hacia atrás
         self.assertEqual(js("D.conSalida(%s,null,%s)" % (pts, self.TARJETA)), json.loads(pts.replace("x:", '"x":').replace("y:", '"y":')))
+
+    def test_camino_por_el_costado_sale_a_la_altura_del_elemento(self):
+        # la ruta de siempre sale por el borde derecho a y=600, va a un pasillo x=1500 y sube al destino
+        pts = "[{x:1390,y:600},{x:1500,y:600},{x:1500,y:250},{x:1700,y:250}]"
+        r = js("D.conSalida(%s,{x:1200,y:800},%s)" % (pts, self.TARJETA))
+        self.assertEqual(r, [{"x": 1200, "y": 800}, {"x": 1390, "y": 800}, {"x": 1500, "y": 800},
+                             {"x": 1500, "y": 250}, {"x": 1700, "y": 250}])
+        ys = [p["y"] for p in r[:3]]
+        self.assertTrue(all(y == 800 for y in ys))           # no baja al borde inferior de la tarjeta
 
     def test_selectores_distintos(self):
         p = "{conexiones:[{desde:{selector:'#a'}},{desde:null},{desde:{selector:'#a'}},{desde:{selector:'.b'}}]}"
