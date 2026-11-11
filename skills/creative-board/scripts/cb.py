@@ -1108,7 +1108,7 @@ class ManejadorIntermediario(http.server.BaseHTTPRequestHandler):
         if ruta == "/__cb/pantalla.js":
             config = {"lienzo_origen": self.inter.visor.origen_lienzo(),
                       "bloquear": self.inter.visor.bloqueador.para_script()}
-            fuente = (DIR_VISOR / "pantalla.js").read_bytes()
+            fuente = (DIR_VISOR / "scrollpareja.js").read_bytes() + b"\n;\n" + (DIR_VISOR / "pantalla.js").read_bytes()
             extra = DIR_VISOR / "pantalla_comentarios.js"          # pieza «Comentarios»: señalar, ubicar y copiar
             if extra.is_file():
                 fuente += b"\n;\n" + extra.read_bytes()

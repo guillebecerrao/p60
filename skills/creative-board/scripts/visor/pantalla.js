@@ -292,6 +292,43 @@
     window.addEventListener('resize', medirPronto);
   }
 
+  // Scroll sincronizado con la tarjeta hermana (BL-037). Emite el ancla visible en el borde superior, a lo más una vez por
+  // cuadro; lo que provoca el lienzo se marca (`esperado`) y no se reemite. Solo el desplazamiento del documento.
+  if (padre && window.CBScrollPareja) {
+    var SP = window.CBScrollPareja, esperado = null, pendienteScroll = false, limpiar = 0;
+    var maxScroll = function () { return Math.max(0, Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) - window.innerHeight); };
+    var anclas = function () {
+      var y0 = window.pageYOffset || 0, r = [], els = document.querySelectorAll('[id]');
+      for (var i = 0; i < els.length && r.length < 400; i++) {
+        var b = els[i].getBoundingClientRect();
+        if (b.height >= 40 && els[i] !== document.body) r.push({ id: els[i].id, top: b.top + y0, h: b.height });
+      }
+      return r;
+    };
+    window.addEventListener('scroll', function () {
+      var y = window.pageYOffset || 0;
+      if (esperado !== null) { var mio = Math.abs(y - esperado) <= 2; esperado = null; if (mio) return; }
+      if (pendienteScroll) return;
+      pendienteScroll = true;
+      requestAnimationFrame(function () {
+        pendienteScroll = false;
+        var a = SP.ancla(anclas(), window.pageYOffset || 0, maxScroll());
+        enviar({ type: 'cb:scroll-pareja', id: a.id, f: a.f, p: a.p });
+      });
+    }, { passive: true });
+    cb.mensajes['cb:scroll-de-pareja'] = function (m) {
+      if (!SP.valido(m)) return;
+      var hallado = null, el = null;
+      if (m.id) { try { el = document.getElementById(m.id); } catch (e) {} }
+      if (el) { var b = el.getBoundingClientRect(); hallado = { top: b.top + (window.pageYOffset || 0), h: b.height }; }
+      var max = maxScroll(), y = SP.destino({ id: m.id, f: m.f, p: m.p }, hallado, max);
+      if (y === null || Math.abs(y - (window.pageYOffset || 0)) <= 1) return;
+      esperado = y;
+      window.scrollTo({ top: y, left: window.pageXOffset || 0, behavior: 'instant' });
+      clearTimeout(limpiar); limpiar = setTimeout(function () { esperado = null; }, 250);
+    };
+  }
+
   function lista() {
     enviar({ type: 'cb:lista', url: location.pathname + location.search, titulo: document.title,
              alto: Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0) });

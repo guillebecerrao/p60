@@ -1120,6 +1120,22 @@
     S.vista.x -= dx; S.vista.y -= dy;
     aplicarVista();
   };
+  // Scroll sincronizado entre las tarjetas hermanas, solo en «Vista» y con pantalla viva (BL-037). La preferencia es local.
+  var CLAVE_PAREJA = 'cb:scroll-pareja';
+  var parejaActiva = (function () { try { return localStorage.getItem(CLAVE_PAREJA) !== '0'; } catch (_) { return true; } })();
+  var enVista = function (f) { return f && f.iframe && f.estadoCarga === 'lista' && !S.completas.has(f.key); };
+  alMensaje['cb:scroll-pareja'] = function (ficha, m) {
+    if (!parejaActiva || !enVista(ficha) || !CBScrollPareja.valido(m)) return;
+    var otra = CBScrollPareja.hermana(Array.from(S.tarjetas.values()), ficha);
+    if (!enVista(otra)) return;
+    try { otra.iframe.contentWindow.postMessage({ type: 'cb:scroll-de-pareja', id: m.id, f: m.f, p: m.p }, otra.origen); } catch (e) {}
+  };
+  var btnPareja = h('button', { id: 'btn-pareja', clase: 'herr', 'aria-pressed': String(parejaActiva),
+    title: 'Desplazar una pantalla desplaza también a su hermana de otro tamaño', onclick: function () {
+      parejaActiva = !parejaActiva; btnPareja.setAttribute('aria-pressed', String(parejaActiva));
+      try { localStorage.setItem(CLAVE_PAREJA, parejaActiva ? '1' : '0'); } catch (_) {}
+    } }, h('b', { texto: '⇅', 'aria-hidden': 'true' }), h('span', { clase: 'nombre', texto: 'Scroll en pareja' }));
+  $('herramientas-extra').appendChild(btnPareja);
   // Con la barra espaciadora presionada dentro de una pantalla, su script avisa para que el lienzo pase a mano.
   alMensaje['cb:espacio'] = function (ficha, m) {
     if (m.abajo) { if (!S.espacio) { S.espacio = true; pintarHerramienta(); } } else soltarEspacio();
