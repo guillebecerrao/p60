@@ -10,6 +10,8 @@
                             cb:preparada { ok, paso_fallido }    terminó de aplicar los pasos del estado
         lienzo → pantalla   cb:preparar { pasos }                aplica los pasos (contrato.md §4)
         pantalla → lienzo   cb:rueda { dy, x, y }                pinza sobre la pantalla: el lienzo acerca su vista
+        pantalla → lienzo   cb:pan { dx, dy, shift }             rueda sobre una pantalla sin nada que desplazar: el lienzo se mueve
+        pantalla → lienzo   cb:espacio { abajo }                 barra espaciadora (presionada o soltada) dentro de la pantalla: el lienzo pasa a mano
         lienzo → pantalla   cb:cajas { selectores }              pide medir los elementos que disparan transiciones (BL-029)
         pantalla → lienzo   cb:cajas-listas { cajas }            selector → {x,y,w,h} en la ventana de la pantalla, o null
 
@@ -212,6 +214,39 @@
       e.preventDefault();
       enviar({ type: 'cb:rueda', dy: e.deltaY * (e.deltaMode === 1 ? 16 : 1), x: e.clientX, y: e.clientY });
     }, { passive: false, capture: true });
+    // La pantalla recibe la rueda directamente. Si no hay nada que desplazar en esa dirección (página completa, o una
+    // página que cabe entera), la rueda se le pasa al lienzo para que no quede bloqueado; si lo hay, se desplaza la
+    // pantalla y, al llegar al final, el desplazamiento no se encadena al lienzo (overscroll-behavior).
+    var puedeDesplazar = function (el, vertical) {
+      for (; el && el.nodeType === 1; el = el.parentElement) {
+        var s = getComputedStyle(el), o = vertical ? s.overflowY : s.overflowX;
+        var raiz = el === document.documentElement || el === document.body;
+        if (!raiz && o !== 'auto' && o !== 'scroll') continue;
+        var cabe = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+        if (raiz && (o === 'hidden')) continue;
+        if (cabe > 1) return true;
+      }
+      return false;
+    };
+    window.addEventListener('wheel', function (e) {
+      if (e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+      var dx = e.deltaX * k, dy = e.deltaY * k, vertical = Math.abs(dy) >= Math.abs(dx) && !e.shiftKey;
+      if (puedeDesplazar(e.target, vertical)) return;
+      e.preventDefault();
+      enviar({ type: 'cb:pan', dx: dx, dy: dy, shift: !!e.shiftKey });
+    }, { passive: false });
+    // Mantener la barra espaciadora mueve el lienzo aunque el puntero esté sobre la pantalla: el foco puede estar aquí
+    // dentro, así que se le avisa al lienzo. No se toca donde la barra es parte de usar la página (campos, botones).
+    var espacio = function (e, abajo) {
+      if (e.key !== ' ' && e.code !== 'Space') return;
+      var t = e.target;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON|A|SUMMARY)$/.test(t.tagName))) return;
+      if (abajo) e.preventDefault();
+      enviar({ type: 'cb:espacio', abajo: abajo });
+    };
+    window.addEventListener('keydown', function (e) { espacio(e, true); }, true);
+    window.addEventListener('keyup', function (e) { espacio(e, false); }, true);
   }
 
   // Cajas de los elementos que disparan transiciones (BL-029). Se miden en la ventana de la pantalla (lo que se ve en

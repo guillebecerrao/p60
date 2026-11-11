@@ -79,7 +79,6 @@
     nuevas: new Set(),            // claves marcadas «nueva»
     clavesPrevias: null,          // claves de la última vez, para detectar las que llegan después
     completas: new Set(),         // claves cuya pantalla se muestra a página completa
-    activa: null,                 // ficha que captura el mouse
     herramienta: 'seleccionar',   // modo del puntero: 'seleccionar' (arrastrar una pantalla la mueve), 'mano' (arrastrar mueve
                                   // la vista) o el que registre otra pieza ('comentar', de comentarios.js)
     espacio: false,               // barra espaciadora presionada: mano mientras dure
@@ -575,9 +574,6 @@
     ficha.marco = h('div', { clase: 'marco' });
     ficha.cubierta = h('div', { clase: 'cubierta' }, h('div'));
     ficha.el = h('div', { clase: 'tarjeta', 'data-clave': c.key }, ficha.marco, ficha.cubierta, ficha.cabecera, ficha.rotulo);
-    ficha.el.addEventListener('dblclick', function (e) {
-      if (!e.target.closest('.cabecera, .rotulo')) activar(ficha);
-    });
     return ficha;
   }
 
@@ -633,8 +629,6 @@
       c.appendChild(h('span', { clase: 'insignia paso', texto: 'no se pudo reproducir el estado: paso ' + ficha.paso }));
     }
     if (p.estado.reproducible) {
-      c.appendChild(h('button', { texto: ficha === S.activa ? 'Soltar' : 'Usar', clase: ficha === S.activa ? 'on' : '',
-        title: 'La pantalla recibe el mouse y el teclado (doble clic)', onclick: function () { activar(ficha === S.activa ? null : ficha); } }));
       c.appendChild(h('button', { texto: '↻', title: 'Recargar esta pantalla', onclick: function () { recargar(ficha); } }));
       var completa = S.completas.has(ficha.key);
       if (ficha.alto || completa) {
@@ -713,11 +707,6 @@
     redistribuir();
   }
 
-  function activar(ficha) {
-    if (S.activa) { S.activa.el.classList.remove('activa'); var anterior = S.activa; S.activa = null; pintarCabecera(anterior); }
-    if (ficha && ficha.iframe) { S.activa = ficha; ficha.el.classList.add('activa'); pintarCabecera(ficha); }
-  }
-
   function colorDeFlujo(id) {
     var n = 0;
     for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 360;
@@ -764,7 +753,6 @@
     S.tarjetas.forEach(function (ficha, clave) {
       if (vistos.has(clave)) return;
       observador.unobserve(ficha.el);
-      if (S.activa === ficha) S.activa = null;
       descargar(ficha);
       ficha.el.remove();
       S.tarjetas.delete(clave);
@@ -1009,9 +997,8 @@
   }
   escenario.addEventListener('pointerdown', function (e) {
     if (e.button !== 0 && e.button !== 1) return;
-    if (S.activa && !e.target.closest('.tarjeta.activa')) activar(null);        // clic fuera: suelta la pantalla
     if (!$('atajos').hidden && !e.target.closest('#atajos, #btn-atajos')) alternarAtajos(false);
-    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, #avisos, #herramientas, #zoom, #atajos, .tarjeta.activa .marco')) return;
+    if (e.target.closest('button, a, input, #panel-errores, #panel-orden, #leyenda, #avisos, #herramientas, #zoom, #atajos')) return;
     if (e.button === 1) e.preventDefault();                                     // sin el desplazamiento automático del botón del medio
     // Mover una pantalla: con la herramienta de selección se arrastra la pantalla entera (su imagen, su cabecera o su
     // rótulo); en el lienzo vacío, o con la mano, el arrastre mueve la vista.
@@ -1026,7 +1013,7 @@
     arrastre = { x: e.clientX - S.vista.x, y: e.clientY - S.vista.y, px: e.clientX, py: e.clientY, movido: false, id: e.pointerId };
   });
   // El puntero se captura recién cuando el gesto se mueve: capturarlo al presionar se lleva el clic y el doble clic
-  // (el navegador los entrega al elemento que captura), y «doble clic para usar» dejaba de funcionar con un mouse real.
+  // (el navegador los entrega al elemento que captura).
   function capturar(id) { try { escenario.setPointerCapture(id); } catch (_) { /* sin puntero activo */ } }
   var cuadro = null;
   escenario.addEventListener('pointermove', function (e) {
@@ -1096,15 +1083,15 @@
   escenario.addEventListener('pointerup', soltar);
   escenario.addEventListener('pointercancel', soltar);
   // Moverse como en una herramienta de diseño: dos dedos (o la rueda) desplazan la vista en cualquier dirección; la pinza,
-  // que el navegador entrega como rueda con Ctrl, y Ctrl/⌘ + rueda acercan hacia el cursor. Una pantalla en modo «usar»
-  // recibe ella la rueda (es otro documento): ahí el desplazamiento es de la pantalla y no llega a este manejador.
+  // que el navegador entrega como rueda con Ctrl, y Ctrl/⌘ + rueda acercan hacia el cursor. Una pantalla viva es otro
+  // documento y recibe ella la rueda: si tiene qué desplazar, se desplaza ella y no llega a este manejador; si no (una
+  // pantalla de página completa), su script avisa con `cb:pan` y el lienzo se mueve (BL-031).
   function acercarConRueda(deltaY, cx, cy) {
     var d = Math.max(-60, Math.min(60, deltaY));
     acercarEn(Math.exp(-d * 0.01), cx, cy);
   }
   escenario.addEventListener('wheel', function (e) {
     if (e.target.closest('#panel-errores')) return;          // el panel de errores se desplaza solo
-    if (e.target.closest('.tarjeta.activa') && !e.ctrlKey && !e.metaKey) return;  // sobre una pantalla en uso: solo ella se mueve (BL-031)
     e.preventDefault();                                      // ni zoom de página ni «atrás» con el gesto horizontal
     var r = escenario.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) return acercarConRueda(e.deltaY * (e.deltaMode === 1 ? 16 : 1), e.clientX - r.left, e.clientY - r.top);
@@ -1115,13 +1102,25 @@
   }, { passive: false });
   // Fuera del lienzo (barra, paneles) la pinza tampoco debe agrandar la página entera.
   document.addEventListener('wheel', function (e) { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
-  // La pinza sobre una pantalla que recibe el mouse (modo «usar» o comentar) ocurre dentro de ella: su script la frena y
+  // La pinza sobre una pantalla viva ocurre dentro de ella: su script la frena y
   // la avisa con `cb:rueda`, para que se acerque el lienzo y no la página (interfaz.md §4).
   alMensaje['cb:rueda'] = function (ficha, m) {
     var dy = Number(m.dy), x = Number(m.x), y = Number(m.y);
     if (!isFinite(dy) || !isFinite(x) || !isFinite(y) || !ficha.iframe) return;
     var f = ficha.iframe.getBoundingClientRect(), r = escenario.getBoundingClientRect();
     acercarConRueda(dy, f.left + x * S.vista.z - r.left, f.top + y * S.vista.z - r.top);
+  };
+  // Una pantalla viva sin nada que desplazar (página completa, o la que cabe entera) le pasa la rueda al lienzo.
+  alMensaje['cb:pan'] = function (ficha, m) {
+    var dx = Number(m.dx), dy = Number(m.dy);
+    if (!isFinite(dx) || !isFinite(dy)) return;
+    if (m.shift && !dx) { dx = dy; dy = 0; }
+    S.vista.x -= dx; S.vista.y -= dy;
+    aplicarVista();
+  };
+  // Con la barra espaciadora presionada dentro de una pantalla, su script avisa para que el lienzo pase a mano.
+  alMensaje['cb:espacio'] = function (ficha, m) {
+    if (m.abajo) { if (!S.espacio) { S.espacio = true; pintarHerramienta(); } } else soltarEspacio();
   };
   // Safari no entrega la pinza como rueda sino como gesto: mismo resultado, acercar hacia donde están los dedos.
   var gesto = null;
@@ -1139,8 +1138,8 @@
   $('btn-zoom').onclick = function () { var c = centroEscenario(); acercarEn(1 / S.vista.z, c.x, c.y); };
   $('btn-ajustar').onclick = ajustar;
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { alternarAtajos(false); return activar(null); }
-    if (S.activa || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Escape') return alternarAtajos(false);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
     var c = centroEscenario();
     if (e.key === '+' || e.key === '=') acercarEn(1.25, c.x, c.y);
@@ -1157,7 +1156,8 @@
   });
   function soltarEspacio() { if (S.espacio) { S.espacio = false; pintarHerramienta(); } }
   document.addEventListener('keyup', function (e) { if (e.key === ' ') soltarEspacio(); });
-  window.addEventListener('blur', soltarEspacio);
+  // El foco pasa de este documento a una pantalla (y de vuelta) sin que la ventana lo pierda: ahí la barra sigue valiendo.
+  window.addEventListener('blur', function () { setTimeout(function () { if (!document.hasFocus()) soltarEspacio(); }, 0); });
 
   // ---- mensajes de las pantallas ----------------------------------------------------------------------------------------
   alMensaje['cb:cajas-listas'] = function (ficha, m) {
