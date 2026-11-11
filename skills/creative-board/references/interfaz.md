@@ -508,6 +508,13 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
   el puntero esté sobre una pantalla (mientras tanto sus marcos no reciben el puntero; `cb:espacio` avisa cuando el foco está
   dentro de ella). La pinza sigue acercando el lienzo (`cb:rueda`). Una pantalla que muestra su copia guardada no es
   interactiva. Las pantallas se mueven arrastrando su cabecera.
+- **Scroll en pareja (BL-037).** Al desplazar una pantalla en «Vista», su hermana (misma pantalla, mismo carril, otro tamaño)
+  también en «Vista» se desplaza a la parte equivalente, en ambos sentidos. La pantalla informa `cb:scroll-pareja {id, f, p}`:
+  el elemento con `id` más específico que cruza su borde superior, la fracción `f` ya recorrida y la proporción `p` del
+  desplazamiento total; el lienzo se lo reenvía a la hermana como `cb:scroll-de-pareja` y ella se lleva ese elemento a su
+  borde (sin ancla común, por proporción). El scroll provocado se marca y no se reemite; se emite a lo más una vez por cuadro.
+  No aplica a «Página completa» ni a pantallas de copia guardada. El botón «Scroll en pareja» de la barra de herramientas lo
+  apaga (encendido por defecto); la preferencia queda en `localStorage` del navegador. La lógica pura es `visor/scrollpareja.js`.
 - **Barra de herramientas.** Flota abajo y al centro del lienzo, con los modos del tablero y su atajo de una tecla:
   Seleccionar (V), Mover la vista (H), Comentar (C) y Comentar el lienzo (L). El modo activo va relleno y con su nombre
   escrito; al pasar el cursor por un botón se ven su nombre, su tecla y para qué sirve. «Enviar ronda · N» aparece en la
