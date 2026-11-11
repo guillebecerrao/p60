@@ -261,5 +261,23 @@ class PantallaVivaDirectaTest(unittest.TestCase):
             self.assertIn("alMensaje['%s']" % m, js)
 
 
+    def test_topes_de_la_rueda(self):
+        """Safari no respeta overscroll-behavior: en el tope se frena a mano; sin nada que desplazar, va al lienzo."""
+        import re
+        import shutil
+        import subprocess
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("sin node")
+        m = re.search(r"cb\.decidirRueda = (function.*?\n?\};)", self.leer("pantalla.js"), re.S)
+        self.assertTrue(m, "falta cb.decidirRueda")
+        prog = "var f=%s\nconsole.log([f(true,true),f(false,true),f(false,false)].join())" % m.group(1).rstrip(";")
+        r = subprocess.run([node, "-e", prog], capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "nativa,frenar,lienzo", r.stderr)
+
+    def test_el_lienzo_ignora_la_rueda_de_una_pantalla_viva(self):
+        self.assertIn("e.target.tagName === 'IFRAME'", self.leer("lienzo.js"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
