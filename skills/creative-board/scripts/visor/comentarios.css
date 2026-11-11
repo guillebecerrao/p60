@@ -19,8 +19,8 @@
 
 /* Pines sobre cada pantalla: dentro del marco, tamaño constante en pantalla (--lp, con tope: al alejar no tapan la pantalla). */
 .cb-pines { position: absolute; inset: 0; pointer-events: none; z-index: 6; overflow: hidden; }
-.cb-pin { position: absolute; pointer-events: auto; width: 22px; height: 22px; border-radius: 50% 50% 50% 4px; padding: 0; border: 2px solid #fff;
-  background: var(--acento); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 2px 8px #0009;
+.cb-pin { position: absolute; pointer-events: auto; min-width: 22px; height: 22px; box-sizing: border-box; border-radius: 50% 50% 50% 4px; padding: 0 4px; border: 2px solid #fff;
+  background: var(--acento); color: #fff; font-size: 10px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 2px 8px #0009;
   transform-origin: 0 100%; transform: translate(-2px, -100%) scale(var(--lp)); cursor: pointer; }
 .cb-pin.cambio { background: var(--aviso); color: #231a00; }
 .cb-pin.perdida { background: #70707c; border-style: dashed; }
@@ -126,3 +126,4 @@ textarea { resize: vertical; }
 /* BL-036: el pin al que llega «Ir a la pantalla» pulsa un momento */
 .cb-pin.destacado { animation: cb-pulso .7s ease-in-out 4; }
 @keyframes cb-pulso { 50% { box-shadow: 0 0 0 8px #ff3d7f66; } }
+.cb-pide-texto { outline: 2px solid var(--aviso, #d9a400); outline-offset: 1px; }

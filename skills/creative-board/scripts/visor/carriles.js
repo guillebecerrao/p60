@@ -197,6 +197,7 @@
       var ul = h('ul', { clase: 'coms-lista' });
       lista.forEach(function (x) {
         ul.appendChild(h('li', {}, h('button', { clase: 'com-ir', title: 'Ir al comentario y a su pantalla', onclick: function () { if (CB.abrirComentario) CB.abrirComentario(x); } },
+          h('span', { clase: 'com-num', title: x.id, texto: CB.numeroDe ? CB.numeroDe(x) : x.id }),
           h('span', { clase: 'com-estado', texto: CB.nombreEstadoComentario ? CB.nombreEstadoComentario(x) : x.estado }),
           h('span', { clase: 'com-texto', texto: (x.texto || '').slice(0, 90) + ((x.texto || '').length > 90 ? '…' : '') }))));
       });
