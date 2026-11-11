@@ -6,6 +6,10 @@ Versiones del framework P60. Cada versión es un tag `vX.Y.Z` en GitHub; `instal
 
 Cambios integrados que todavía no tienen versión ni tag. No llegan con `install.sh` ni con `p60 self-update`.
 
+## v2.5.0 — 2026-11-10
+
+**Creative Board** (skill nueva, en `draft`): un tablero local donde ves las pantallas reales de tu producto como flujos conectados, comentas sobre lo que ves y esos comentarios llegan a los agentes que construyen con `orquestar-pb`. Es una apuesta: se probó en un producto real chico y falta uno con flujos complejos.
+
 - **Creative Board: comentarios numerados y «No está bien» junto a Verificar** (BL-035, BL-040): la bandeja, los pines, el panel del hilo y la lista de la rama muestran un número corto del tablero («#1», «#2»…) por fecha de creación, derivado al vuelo; el código CB-… queda en el tooltip y sigue siendo la referencia de agentes y CLI. En un comentario «resuelto · te toca», «No está bien» va al lado de «✓ Verificar»: enfoca la caja de respuesta y exige decir qué falta; al enviar reabre el comentario y vuelve al agente.
 - **Creative Board: el pin del comentario también se ve en la rama que lo atendió** (BL-034): un comentario de un carril (contrato §8.2) se dibuja además sobre la pantalla equivalente de la tarjeta de la rama, con marca «atendido» y su estado; anclado al elemento si existe ahí, o en la posición guardada con estilo aproximado; el clic abre su hilo. Es el mismo comentario, no se duplica.
 - **Creative Board: la burbuja «💬 N» de la cabecera muestra los comentarios de la pantalla**: abre la bandeja filtrada por esa pantalla y tamaño, con «+ Comentar esta pantalla» aparte; sin comentarios sigue comentando, con el tooltip «Comentar pantalla».

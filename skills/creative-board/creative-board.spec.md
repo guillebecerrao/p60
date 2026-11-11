@@ -233,7 +233,7 @@ Del rediseño del hogar (versión 0.3, solo documentos):
 - [x] `SKILL.md`, `references/primer-uso.md`, `README.md`, la referencia de `orquestar-pb` y ADR-004 dicen lo mismo.
 - [x] `tools/p60-lint.sh` sin fallas ni avisos.
 
-De la implementación del hogar en contexto (versión 0.4; cada casilla tiene su prueba en `scripts/tests/` y, las de navegador, capturas en `user-workbench/creative-board/evidencia-bl-014/` del taller):
+De la implementación del hogar en contexto (versión 0.4; cada casilla tiene su prueba en `scripts/tests/`):
 
 - [x] Dado un perfil con `contexto:` y un repo de contexto con `p60/creative-board/`, cuando se ejecuta cualquier
       comando de `cb.py` desde el repo de código, desde uno de sus worktrees o desde el repo de contexto, entonces
