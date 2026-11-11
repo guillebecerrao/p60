@@ -217,14 +217,20 @@
     // La pantalla recibe la rueda directamente. Si no hay nada que desplazar en esa dirección (página completa, o una
     // página que cabe entera), la rueda se le pasa al lienzo para que no quede bloqueado; si lo hay, se desplaza la
     // pantalla y, al llegar al final, el desplazamiento no se encadena al lienzo (overscroll-behavior).
-    var puedeDesplazar = function (el, vertical) {
+    // Qué hacer con una rueda sin Ctrl sobre la pantalla (pura, para probarla): `puede` = algo bajo el puntero se desplaza
+    // en esa dirección; `hay` = algo se desplaza en alguna dirección de ese eje. Safari no siempre respeta
+    // overscroll-behavior, así que en el tope o el final se frena la rueda a mano y no se encadena al lienzo.
+    cb.decidirRueda = function (puede, hay) { return puede ? 'nativa' : hay ? 'frenar' : 'lienzo'; };
+    var desplazable = function (el, vertical, signo) {       // signo: 0 = en cualquier dirección del eje
       for (; el && el.nodeType === 1; el = el.parentElement) {
         var s = getComputedStyle(el), o = vertical ? s.overflowY : s.overflowX;
         var raiz = el === document.documentElement || el === document.body;
-        if (!raiz && o !== 'auto' && o !== 'scroll') continue;
-        var cabe = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
-        if (raiz && (o === 'hidden')) continue;
-        if (cabe > 1) return true;
+        if (raiz ? o === 'hidden' : (o !== 'auto' && o !== 'scroll')) continue;
+        var pos = vertical ? el.scrollTop : el.scrollLeft;
+        var max = vertical ? el.scrollHeight - el.clientHeight : el.scrollWidth - el.clientWidth;
+        if (raiz) pos = vertical ? (window.pageYOffset || 0) : (window.pageXOffset || 0);
+        if (max <= 1) continue;
+        if (!signo || (signo > 0 && pos < max - 1) || (signo < 0 && pos > 0)) return true;
       }
       return false;
     };
@@ -232,9 +238,12 @@
       if (e.ctrlKey || e.metaKey || e.defaultPrevented) return;
       var k = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
       var dx = e.deltaX * k, dy = e.deltaY * k, vertical = Math.abs(dy) >= Math.abs(dx) && !e.shiftKey;
-      if (puedeDesplazar(e.target, vertical)) return;
+      var d = vertical ? dy : (e.shiftKey && !dx ? dy : dx);
+      var h = e.shiftKey && !dx ? false : vertical;
+      var que = cb.decidirRueda(desplazable(e.target, h, d < 0 ? -1 : 1), desplazable(e.target, h, 0));
+      if (que === 'nativa') return;
       e.preventDefault();
-      enviar({ type: 'cb:pan', dx: dx, dy: dy, shift: !!e.shiftKey });
+      if (que === 'lienzo') enviar({ type: 'cb:pan', dx: dx, dy: dy, shift: !!e.shiftKey });
     }, { passive: false });
     // Mantener la barra espaciadora mueve el lienzo aunque el puntero esté sobre la pantalla: el foco puede estar aquí
     // dentro, así que se le avisa al lienzo. No se toca donde la barra es parte de usar la página (campos, botones).
