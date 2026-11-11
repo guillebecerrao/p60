@@ -236,5 +236,30 @@ class TestVariosOrigenes(Base):
         self.assertEqual(r["cambia"], ["inicio"])
 
 
+class PantallaVivaDirectaTest(unittest.TestCase):
+    """BL-031: una pantalla encendida se usa directo; sin paso «Usar». La interacción real se verifica en navegador."""
+    V = Path(__file__).resolve().parents[1] / "visor"
+
+    def leer(self, n):
+        return (self.V / n).read_text(encoding="utf-8")
+
+    def test_no_queda_el_paso_usar(self):
+        js, css = self.leer("lienzo.js"), self.leer("lienzo.css")
+        for rastro in ("S.activa", "activar(", "'Usar'", "'dblclick'"):
+            self.assertNotIn(rastro, js)
+        self.assertNotIn(".tarjeta.activa", css)
+
+    def test_el_marco_recibe_el_puntero_salvo_al_mover_la_vista(self):
+        css = self.leer("lienzo.css")
+        self.assertRegex(css, r"\.marco iframe \{[^}]*pointer-events: auto")
+        self.assertIn("#escenario.mano .marco iframe, #escenario.arrastrando .marco iframe { pointer-events: none; }", css)
+
+    def test_la_pantalla_pasa_la_rueda_y_el_espacio_al_lienzo(self):
+        pantalla, js = self.leer("pantalla.js"), self.leer("lienzo.js")
+        for m in ("cb:pan", "cb:espacio"):
+            self.assertIn(m, pantalla)
+            self.assertIn("alMensaje['%s']" % m, js)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

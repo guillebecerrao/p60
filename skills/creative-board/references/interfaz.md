@@ -456,6 +456,8 @@ hablan con `postMessage`. El script solo acepta mensajes del origen del lienzo y
 | `cb:lista` | pantalla → lienzo | `url`, `titulo`, `alto` | La página terminó de cargar. |
 | `cb:preparar` | lienzo → pantalla | `pasos` | Aplica los pasos del estado (`contrato.md` §4). Responde `cb:preparada` con `{ok, paso_fallido}`. |
 | `cb:rueda` | pantalla → lienzo | `dy`, `x`, `y` | La pinza del trackpad (rueda con Ctrl) ocurrió sobre la pantalla, en el punto `x`, `y` de su ventana. La pantalla la frena, para que el navegador no agrande la página, y el lienzo acerca su vista hacia ese punto. El desplazamiento sin Ctrl no se avisa: es de la pantalla. |
+| `cb:pan` | pantalla → lienzo | `dx`, `dy`, `shift` | La rueda sin Ctrl ocurrió sobre una pantalla que no tiene nada que desplazar en esa dirección: la pantalla la frena y el lienzo se mueve. |
+| `cb:espacio` | pantalla → lienzo | `abajo` | La barra espaciadora se presionó (`true`) o se soltó (`false`) con el foco dentro de la pantalla (fuera de campos y botones): el lienzo pasa a «mano» mientras dure. |
 | `cb:cajas` | lienzo → pantalla | `selectores` | Pide medir los elementos que disparan transiciones (`desde.selector` de las conexiones de esa pantalla). Se manda al cargar, tras `cb:preparada` y cuando cambian los selectores del mapa. |
 | `cb:cajas-listas` | pantalla → lienzo | `cajas` | Por cada selector, su caja `{x, y, w, h}` en la ventana de la pantalla, o `null` si no existe o no se ve. La pantalla la reenvía al desplazarse, al cambiar de tamaño y poco después de la petición (por si la página termina de pintarse). Nada se guarda: la posición del elemento se mide en vivo, así que el mapa sigue siendo la única fuente. |
 | `cb:modo` | lienzo → pantalla | `comentar` (booleano) | Entra o sale del modo comentar: la app deja de reaccionar a los clics. |
@@ -499,8 +501,13 @@ Lo que el código hace distinto de lo escrito arriba, por decisión de la implem
 - **`ver` y la copia ausente.** `copia_absoluta` es `null` y se dice «la copia se hizo en otra máquina» solo con el hogar
   en contexto; en modo de respaldo se mantiene la ruta de siempre, con el aviso «el archivo no está».
 - **Moverse por el lienzo.** Dos dedos en el trackpad, o la rueda, desplazan la vista en cualquier dirección (Mayús + rueda,
-  de lado). La pinza y Ctrl/⌘ + rueda acercan hacia el cursor. Arrastrar con clic también mueve la vista. Sobre una
-  pantalla en modo «usar», el desplazamiento es de la pantalla; la pinza sigue acercando el lienzo (`cb:rueda`).
+  de lado). La pinza y Ctrl/⌘ + rueda acercan hacia el cursor. Arrastrar con clic también mueve la vista. Una pantalla
+  encendida recibe el mouse, el teclado y la rueda directamente, sin paso previo para «usarla». Sobre una pantalla en «Vista» la
+  rueda desplaza solo la pantalla, también al llegar a su final; sobre una sin nada que desplazar (la de «Página completa», o
+  una página que cabe entera) mueve el lienzo (`cb:pan`). Mantener la barra espaciadora y arrastrar mueve el lienzo aunque
+  el puntero esté sobre una pantalla (mientras tanto sus marcos no reciben el puntero; `cb:espacio` avisa cuando el foco está
+  dentro de ella). La pinza sigue acercando el lienzo (`cb:rueda`). Una pantalla que muestra su copia guardada no es
+  interactiva. Las pantallas se mueven arrastrando su cabecera.
 - **Barra de herramientas.** Flota abajo y al centro del lienzo, con los modos del tablero y su atajo de una tecla:
   Seleccionar (V), Mover la vista (H), Comentar (C) y Comentar el lienzo (L). El modo activo va relleno y con su nombre
   escrito; al pasar el cursor por un botón se ven su nombre, su tecla y para qué sirve. «Enviar ronda · N» aparece en la

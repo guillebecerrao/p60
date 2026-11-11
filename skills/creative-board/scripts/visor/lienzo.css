@@ -106,10 +106,11 @@ kbd { display: inline-block; min-width: 19px; padding: 0 5px; border: 1px solid 
 .tarjeta { position: absolute; background: #ffffff; border-radius: 4px; z-index: 1;
   box-shadow: 0 0 0 calc(1px * var(--ls)) #ffffff1f, 0 10px 40px #000a; }
 .tarjeta.nueva { outline: calc(3px * var(--ls)) solid var(--acento); outline-offset: calc(3px * var(--ls)); }
-.tarjeta.activa { outline: calc(3px * var(--ls)) solid var(--navegacion); outline-offset: calc(3px * var(--ls)); z-index: 2; }
 .marco { position: absolute; inset: 0; overflow: hidden; border-radius: 4px; background: #fff; }
-.marco iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: none; }
-.tarjeta.activa .marco iframe { pointer-events: auto; }
+.marco iframe { position: absolute; left: 0; top: 0; border: 0; background: #fff; pointer-events: auto; }
+/* Una pantalla viva recibe el mouse, el teclado y la rueda directamente (BL-031). Solo mientras se mueve la vista (mano,
+   barra espaciadora o un arrastre en curso) los marcos se hacen a un lado para que el gesto no se lo trague la pantalla. */
+#escenario.mano .marco iframe, #escenario.arrastrando .marco iframe { pointer-events: none; }
 
 /* Lo que no es una pantalla viva de la app lleva un marco de trazos y su rótulo: prototipo, no reproducible y en
    construcción. El trazo y el texto lo dicen; el color solo acompaña. */
@@ -244,7 +245,7 @@ kbd { display: inline-block; min-width: 19px; padding: 0 5px; border: 1px solid 
    intentarlo lo dicen (`.negada` y el aviso). */
 .tarjeta.movible { cursor: move; }
 #escenario.mano .tarjeta.movible, #mundo.comentando .tarjeta.movible { cursor: inherit; }
-#escenario:not(.mano):not(.arrastrando) #mundo:not(.comentando) .tarjeta.movible:hover:not(.activa):not(.nueva):not(.moviendo) {
+#escenario:not(.mano):not(.arrastrando) #mundo:not(.comentando) .tarjeta.movible:hover:not(.nueva):not(.moviendo) {
   outline: calc(2px * var(--ls)) solid var(--navegacion); outline-offset: calc(9px * var(--ls)); }
 .asa { flex: none; width: 12px; text-align: center; color: #7c7c88; font-size: 14px; line-height: 1; }
 .tarjeta.movible:hover .asa { color: var(--texto); }
