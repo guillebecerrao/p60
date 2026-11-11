@@ -1,0 +1,98 @@
+/* Plato Listo: app de maqueta para el tablero de ejemplo de Creative Board.
+   Baja fidelidad a propósito: blanco, negro y grises, sin imágenes, una sola tipografía del sistema. */
+*, *::before, *::after { box-sizing: border-box; }
+html { font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; background: #fff; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.6rem; line-height: 1.2; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+/* Marcador de posición: una caja con una X y un rótulo. Reemplaza a toda imagen. */
+.ph { position: relative; display: grid; place-items: center; min-height: 72px; border: 2px solid #111; color: #555;
+  font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; text-align: center; overflow: hidden;
+  background:
+    linear-gradient(to top right, transparent calc(50% - 1px), #bbb calc(50% - 1px), #bbb calc(50% + 1px), transparent calc(50% + 1px)),
+    linear-gradient(to bottom right, transparent calc(50% - 1px), #bbb calc(50% - 1px), #bbb calc(50% + 1px), transparent calc(50% + 1px)),
+    #f4f4f4; }
+.ph span { background: #f4f4f4; padding: 2px 8px; }
+.ph.logo { width: 40px; min-height: 40px; flex: none; }
+.ph.chica { width: 88px; min-height: 88px; flex: none; }
+.ph.alta { min-height: 220px; }
+.ph.mapa { min-height: 260px; }
+
+/* Cabecera */
+.barra { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 2px solid #111; }
+.barra .marca { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.1rem; text-decoration: none; }
+.barra nav { margin-left: auto; display: flex; gap: 16px; font-size: .95rem; }
+
+main { flex: 1; width: 100%; max-width: 1080px; margin: 0 auto; padding: 24px 20px 40px; display: grid; gap: 20px; align-content: start; }
+.pie { border-top: 2px solid #111; padding: 12px 20px; font-size: .8rem; color: #555; }
+.migas { font-size: .9rem; color: #555; }
+.suave { color: #555; }
+.precio { font-weight: 700; white-space: nowrap; }
+
+/* Botones */
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 10px 20px;
+  border: 2px solid #111; background: #111; color: #fff; font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+.boton.secundario { background: #fff; color: #111; }
+.boton.ancho { width: 100%; }
+.boton[aria-disabled="true"] { background: #ddd; border-color: #999; color: #666; pointer-events: none; }
+.boton:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid #111; outline-offset: 3px; }
+
+/* Cajas y listas */
+.caja { border: 2px solid #111; padding: 16px; display: grid; gap: 10px; }
+.caja.gris { background: #f4f4f4; }
+.fila { display: flex; align-items: center; gap: 14px; }
+.fila > .crece { flex: 1; min-width: 0; }
+.entre { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.lista { display: grid; gap: 14px; list-style: none; margin: 0; padding: 0; }
+.rejilla { display: grid; gap: 16px; grid-template-columns: 1fr; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 2px solid #111; padding: 4px 12px; font-size: .9rem; }
+.chip.activo { background: #111; color: #fff; }
+.total { border-top: 2px solid #111; padding-top: 10px; font-size: 1.15rem; font-weight: 700; }
+
+/* Avisos de los casos de borde */
+.aviso { border: 2px dashed #111; padding: 16px; display: grid; gap: 10px; background: #f4f4f4; }
+.aviso h2::before { content: "! "; }
+.aviso.error { border-style: solid; border-width: 3px; }
+.apagado { opacity: .45; }
+
+/* Formulario */
+label.campo { display: grid; gap: 4px; font-size: .9rem; }
+input[type="text"] { min-height: 44px; padding: 8px 10px; border: 2px solid #111; font: inherit; width: 100%; background: #fff; }
+.opcion { display: flex; align-items: center; gap: 10px; border: 2px solid #111; padding: 12px; }
+.contador { display: inline-flex; align-items: center; border: 2px solid #111; }
+.contador button { width: 44px; height: 44px; border: 0; background: #fff; font: inherit; font-size: 1.2rem; cursor: pointer; }
+.contador output { min-width: 40px; text-align: center; font-weight: 700; }
+
+/* Seguimiento */
+.pasos { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.pasos li { position: relative; padding: 0 0 22px 34px; }
+.pasos li::before { content: ""; position: absolute; left: 0; top: 2px; width: 18px; height: 18px; border: 2px solid #111; border-radius: 50%; background: #fff; }
+.pasos li::after { content: ""; position: absolute; left: 8px; top: 22px; bottom: 0; width: 2px; background: #111; }
+.pasos li:last-child { padding-bottom: 0; }
+.pasos li:last-child::after { display: none; }
+.pasos li.hecho::before { background: #111; }
+.pasos li.actual { font-weight: 700; }
+.pasos li.actual::before { box-shadow: 0 0 0 4px #bbb; background: #111; }
+.pasos li.pendiente { color: #777; }
+
+.centro { text-align: center; justify-items: center; }
+.barra-fija { position: sticky; bottom: 0; background: #fff; border-top: 2px solid #111; padding: 12px 20px; }
+.barra-fija .boton { max-width: 1040px; margin: 0 auto; display: flex; }
+
+/* Escritorio */
+@media (min-width: 800px) {
+  h1 { font-size: 2rem; }
+  main { padding: 32px 32px 56px; gap: 24px; }
+  .barra { padding: 14px 32px; }
+  .rejilla.tres { grid-template-columns: repeat(3, 1fr); }
+  .rejilla.dos { grid-template-columns: 1.4fr 1fr; align-items: start; }
+  .rejilla.mitades { grid-template-columns: 1fr 1fr; align-items: start; }
+  .ph.alta { min-height: 340px; }
+  .angosto { max-width: 560px; margin: 0 auto; width: 100%; }
+}

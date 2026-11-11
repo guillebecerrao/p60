@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "guia-4-comentar",
+  "nombre": "4 · Comentar",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/4-comentar.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/4-comentar.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [
+    {
+      "id": "siguiente",
+      "desde": {
+        "selector": "a.siguiente",
+        "texto": "Sigue: paso 5"
+      },
+      "hacia": "guia-5-tu-comentario",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

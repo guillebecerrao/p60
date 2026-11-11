@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Menú · Plato Listo</title>
+<link rel="stylesheet" href="/maqueta.css">
+</head>
+<body>
+<header class="barra">
+  <a class="marca" href="/"><span class="ph logo" aria-hidden="true"></span>Plato Listo</a>
+  <nav><a href="/carrito/">Carrito (2)</a></nav>
+</header>
+
+<main>
+  <p class="migas"><a href="/">Locales</a> / Cocina casera</p>
+
+  <section class="fila" id="local">
+    <div class="ph chica"><span>Foto</span></div>
+    <div class="crece">
+      <h1>Cocina casera</h1>
+      <p class="suave" data-si="normal">Abierto hasta las 23:00 · Envío $ 1.500</p>
+      <p class="suave" data-si="cerrado" hidden>Cerrado ahora</p>
+    </div>
+  </section>
+
+  <section data-si="cerrado" class="aviso" id="local-cerrado" hidden>
+    <h2>Este local está cerrado</h2>
+    <p>Abre mañana a las 12:00. Puedes mirar el menú, pero no pedir.</p>
+    <a class="boton" href="/">Elegir otro local</a>
+  </section>
+
+  <nav class="chips" aria-label="Categorías">
+    <span class="chip activo">Platos</span><span class="chip">Entradas</span><span class="chip">Bebidas</span><span class="chip">Postres</span>
+  </nav>
+
+  <section id="platos">
+    <h2>Platos</h2>
+    <ul class="lista rejilla mitades" style="margin-top:12px">
+      <li class="caja" id="plato-1">
+        <div class="fila">
+          <div class="ph chica"><span>Foto</span></div>
+          <div class="crece">
+            <h3>Plato de ejemplo 1</h3>
+            <p class="suave">Descripción breve del plato, en una línea.</p>
+            <p class="precio">$ 6.200</p>
+          </div>
+        </div>
+        <a class="boton secundario ancho" data-si="normal" href="/plato/">Ver plato</a>
+        <span class="boton secundario ancho" data-si="cerrado" aria-disabled="true" hidden>No disponible</span>
+      </li>
+      <li class="caja" id="plato-2">
+        <div class="fila">
+          <div class="ph chica"><span>Foto</span></div>
+          <div class="crece">
+            <h3>Plato de ejemplo 2</h3>
+            <p class="suave">Descripción breve del plato, en una línea.</p>
+            <p class="precio">$ 4.700</p>
+          </div>
+        </div>
+        <a class="boton secundario ancho" data-si="normal" href="/plato/">Ver plato</a>
+        <span class="boton secundario ancho" data-si="cerrado" aria-disabled="true" hidden>No disponible</span>
+      </li>
+      <li class="caja" id="plato-3">
+        <div class="fila">
+          <div class="ph chica"><span>Foto</span></div>
+          <div class="crece">
+            <h3>Plato de ejemplo 3</h3>
+            <p class="suave">Descripción breve del plato, en una línea.</p>
+            <p class="precio">$ 5.900</p>
+          </div>
+        </div>
+        <a class="boton secundario ancho" data-si="normal" href="/plato/">Ver plato</a>
+        <span class="boton secundario ancho" data-si="cerrado" aria-disabled="true" hidden>No disponible</span>
+      </li>
+      <li class="caja" id="plato-4">
+        <div class="fila">
+          <div class="ph chica"><span>Foto</span></div>
+          <div class="crece">
+            <h3>Plato de ejemplo 4</h3>
+            <p class="suave">Descripción breve del plato, en una línea.</p>
+            <p class="precio">$ 7.100</p>
+          </div>
+        </div>
+        <a class="boton secundario ancho" data-si="normal" href="/plato/">Ver plato</a>
+        <span class="boton secundario ancho" data-si="cerrado" aria-disabled="true" hidden>No disponible</span>
+      </li>
+    </ul>
+  </section>
+</main>
+
+<div class="barra-fija" data-si="normal">
+  <a class="boton ancho" id="ver-carrito" href="/carrito/">Ver carrito · 2 platos · $ 10.900</a>
+</div>
+<script src="/maqueta.js"></script>
+</body>
+</html>

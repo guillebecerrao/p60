@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "origenes": [
+    {
+      "id": "web",
+      "nombre": "App",
+      "tipo": "app",
+      "repo": "."
+    }
+  ]
+}

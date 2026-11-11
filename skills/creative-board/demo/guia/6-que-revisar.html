@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6 · Cuándo hay algo que revisar · Guía de Creative Board</title>
+<link rel="stylesheet" href="guia.css">
+<style>
+  /* Esta lámina lleva más contenido que las demás: letra un punto menor y dibujo más ancho. */
+  html { font-size: 22.5px; }
+  .cuerpo { gap: 28px; }
+  .dibujo { font-size: 18px; }
+  .mini { width: 104px; height: 78px; font-size: 15px; }
+  .rotulo { font-size: 15.5px; }
+</style>
+</head>
+<body>
+<header>
+  <p class="paso">Empieza aquí · 6 de 8</p>
+  <h1>Cuándo hay algo que revisar</h1>
+</header>
+
+<div class="cuerpo">
+  <div class="texto">
+    <p>Un agente no cambia la app de los flujos: trabaja en una <strong>rama</strong>, una copia aparte. En el tablero, cada rama en curso es un <strong>carril</strong>.</p>
+    <p><strong>Cómo sabes que hay uno:</strong> arriba dice <span class="boton">carriles: 1</span> y, debajo de todos los flujos, hay una franja con <strong>borde de línea segmentada</strong>.</p>
+    <p><strong>Qué trae:</strong> las pantallas <strong>nuevas</strong> y, por cada una que cambió, dos versiones juntas: <strong>«integrada»</strong> (como está hoy) y <strong>«rama»</strong> (como quedaría).</p>
+    <p id="aprobar-carril"><strong>Si te convence:</strong> <span class="boton">Aprobar</span>, aparte del interruptor. Ves qué agrega y qué cambia, confirmas, y el orquestador integrará la rama. Es en local: no publica nada.</p>
+    <p class="chico" id="aprobar-en-el-ejemplo">En este ejemplo nadie está conectado para integrarla: quedará «aprobado, esperando al orquestador» y puedes retirarla.</p>
+  </div>
+
+  <div class="dibujo" aria-hidden="true">
+    <div class="franja">
+      <b>Armar el pedido</b>
+      <div class="fila"><div class="mini">Menú</div><div class="flecha"></div><div class="mini">Plato</div><div class="flecha"></div><div class="mini">Carrito</div></div>
+    </div>
+    <p class="baja">↓<br><span class="rotulo">más abajo</span></p>
+    <div class="franja carril">
+      <b>BL-012 · Alérgenos del plato</b>
+      <div class="fila" style="justify-content:start; gap:8px"><span class="boton" style="font-size:16px">Interruptor «Encendido»</span><span class="boton" style="font-size:16px; background:#111; color:#fff">Aprobar</span></div>
+      <div class="fila" style="align-items:start; gap:16px">
+        <div class="columna"><div class="mini nueva">Ingred.</div><p class="rotulo"><b>nueva</b><br>solo en la rama</p></div>
+        <div class="columna"><div class="mini borde">Plato</div><p class="rotulo"><b>integrada</b><br>como está hoy</p></div>
+        <div class="columna"><div class="mini">Plato +</div><p class="rotulo"><b>rama BL-012</b><br>como quedaría</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="prueba">
+    <strong>Pruébalo</strong>
+    <p>Baja al carril «BL-012», activa el interruptor de encendido y compara las dos versiones de «Detalle del plato». Después pulsa «Aprobar».</p>
+  </div>
+  <a class="siguiente" href="7-cerrar-el-ciclo.html">Sigue:<br>paso 7 →</a>
+</footer>
+</body>
+</html>

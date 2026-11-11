@@ -1,0 +1,89 @@
+/* Guía «Empieza aquí» del tablero de ejemplo de Creative Board.
+   Cada lámina mide 1000 × 900 (el tamaño «guia» de mapa.json) y se lee desde lejos: letra grande, poco texto.
+   Blanco y negro, como la maqueta; el color aparece solo en los dibujos, con los mismos colores del tablero. */
+*, *::before, *::after { box-sizing: border-box; }
+:root { --nav: #3f6fe0; --cambio: #c98300; --error: #d93636; --pin: #ff3d7f; --ok: #1f9d55; --carril: #3d5599; }
+html { font: 26px/1.34 system-ui, -apple-system, "Segoe UI", sans-serif; color: #111; background: #fff; }
+body { margin: 0; min-height: 100vh; padding: 44px 52px 40px; display: grid; grid-template-rows: auto 1fr auto; gap: 26px; }
+h1, h2, p, ul, ol { margin: 0; }
+strong { font-weight: 750; }
+
+header .paso { font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; color: #555; }
+header h1 { font-size: 2.15rem; line-height: 1.08; letter-spacing: -.02em; margin-top: 6px; }
+
+.cuerpo { display: grid; grid-template-columns: 1fr 1fr; gap: 34px; align-items: center; min-height: 0; }
+.cuerpo.ancho { grid-template-columns: 1fr; align-items: start; }
+.texto { display: grid; gap: 16px; align-content: center; }
+.texto ul, .texto ol { padding-left: 1.05em; display: grid; gap: 10px; }
+.chico { font-size: .8rem; color: #444; }
+.tecla { display: inline-block; border: 2px solid #111; border-bottom-width: 4px; border-radius: 8px; padding: 0 9px; font-size: .82em; font-weight: 700; background: #fff; white-space: nowrap; }
+.boton { display: inline-block; border: 2px solid #111; border-radius: 999px; padding: 0 12px; font-size: .82em; font-weight: 700; background: #f1f1f1; white-space: nowrap; }
+
+footer { display: grid; grid-template-columns: 1fr auto; gap: 22px; align-items: stretch; }
+.prueba { border: 3px solid #111; padding: 14px 20px; background: #f4f4f4; }
+.prueba strong { display: block; font-size: .74rem; text-transform: uppercase; letter-spacing: .09em; margin-bottom: 2px; }
+a.siguiente { display: grid; place-items: center; padding: 0 24px; background: #111; color: #fff; font-weight: 700; text-decoration: none; text-align: center; font-size: .9rem; }
+
+/* ---- piezas de los dibujos ---- */
+.dibujo { display: grid; gap: 16px; justify-items: center; font-size: 20px; line-height: 1.2; }
+.franja { width: 100%; border-radius: 22px; background: #ececec; padding: 14px 16px 16px; display: grid; gap: 10px; }
+.franja > b { font-size: 20px; }
+.franja.carril { background: #eef1fa; outline: 3px dashed var(--carril); outline-offset: -3px; }
+.fila { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.mini { width: 118px; height: 88px; border: 3px solid #111; background: #fff; position: relative; flex: none; display: grid; align-content: end; padding: 6px; font-size: 16px; font-weight: 700; }
+.mini::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 15px; background: #111; }
+.mini.movil { width: 52px; }
+.mini.borde { border-style: dashed; }
+.mini.nueva { outline: 4px solid var(--pin); outline-offset: 3px; }
+.rotulo { font-size: 17px; color: #333; text-align: center; }
+.columna { display: grid; gap: 5px; justify-items: center; }
+.pareja { display: flex; gap: 6px; align-items: end; }
+
+/* flechas: una línea con punta, del color de cada tipo de conexión */
+.flecha { flex: 1 1 26px; min-width: 26px; height: 0; border-top: 4px solid var(--nav); position: relative; color: var(--nav); }
+.flecha::after { content: ""; position: absolute; right: -2px; top: -9px; border: 7px solid transparent; border-left: 11px solid currentColor; border-right: 0; }
+.flecha.cambio { border-top-style: dashed; border-color: var(--cambio); color: var(--cambio); }
+.flecha.error { border-top-style: dotted; border-color: var(--error); color: var(--error); }
+.leyenda { display: grid; gap: 9px; width: 100%; font-size: 20px; }
+.leyenda > div { display: flex; align-items: center; gap: 12px; }
+.leyenda .flecha { flex: 0 0 64px; }
+
+/* pines y estados de un comentario */
+.pin { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50% 50% 50% 6px; border: 3px solid #fff; box-shadow: 0 0 0 2px #111;
+  background: var(--pin); color: #fff; font-size: 15px; font-weight: 800; flex: none; }
+.pin.borrador { background: #fff; color: var(--pin); box-shadow: 0 0 0 2px var(--pin); }
+.pin.resuelto { background: var(--ok); }
+.estados { display: grid; gap: 8px; width: 100%; }
+.estado { display: grid; grid-template-columns: 38px 1fr; gap: 12px; align-items: center; border: 2px solid #111; padding: 7px 12px; background: #fff; }
+.estado b { font-size: 22px; }
+.estado span { font-size: 17.5px; color: #333; display: block; }
+.estado .pin { display: inline-grid; font-size: 16px; color: #fff; }
+.estado .pin.borrador { color: var(--pin); }
+.estado.tuyo { background: #111; color: #fff; }
+.estado.tuyo span { color: #ddd; }
+.baja { text-align: center; font-size: 24px; line-height: .7; }
+.antes-despues { display: grid; gap: 8px; width: 100%; }
+.antes-despues .franja { padding: 10px 12px; }
+.antes-despues .mini { width: 84px; height: 62px; font-size: 14px; }
+.antes-despues .gran-flecha { font-size: 30px; font-weight: 800; line-height: .8; text-align: center; }
+
+/* barra del tablero, para señalar dónde está cada botón */
+.barra-tablero { width: 100%; background: #1f1f25; color: #ececf1; border-radius: 12px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 18px; }
+.barra-tablero span { border: 1.5px solid #55555f; border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.barra-tablero .aqui { background: #fff; color: #111; border-color: #fff; font-weight: 800; box-shadow: 0 0 0 4px var(--pin); }
+.cabecera-pantalla { width: 100%; background: #1f1f25; color: #ececf1; border-radius: 12px; padding: 12px 14px; display: grid; gap: 9px; font-size: 18px; }
+.cabecera-pantalla .linea { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.cabecera-pantalla b { font-size: 23px; }
+.cabecera-pantalla span { border: 1.5px solid #55555f; border-radius: 999px; padding: 1px 9px; white-space: nowrap; }
+.cabecera-pantalla .aqui { background: #fff; color: #111; border-color: #fff; font-weight: 800; }
+.nota-dibujo { font-size: 18px; color: #333; text-align: center; }
+
+.dos-caminos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; width: 100%; }
+.camino { border: 3px solid #111; padding: 12px 14px; display: grid; gap: 6px; align-content: start; font-size: 20px; }
+.camino b { font-size: 25px; }
+.texto .camino { font-size: .86rem; }
+.texto .camino b { font-size: 1.05rem; }
+.tres { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.tarjeta { border: 3px solid #111; padding: 12px 14px; display: grid; gap: 6px; align-content: start; font-size: .82rem; }
+.tarjeta b { font-size: .95rem; }
+.numero { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: #111; color: #fff; font-weight: 800; font-size: .8em; margin-right: 6px; }

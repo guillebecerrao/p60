@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "carrito",
+  "nombre": "Carrito",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/carrito/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/carrito/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "ir-a-pagar",
+      "desde": {
+        "selector": "#ir-a-pagar",
+        "texto": "Ir a pagar"
+      },
+      "hacia": "pago",
+      "tipo": "navegacion",
+      "nota": null
+    },
+    {
+      "id": "vaciar",
+      "desde": {
+        "selector": "#vaciar",
+        "texto": "Vaciar carrito"
+      },
+      "hacia": "carrito--vacio",
+      "tipo": "cambio-estado",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

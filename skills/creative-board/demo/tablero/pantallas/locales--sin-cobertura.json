@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "locales--sin-cobertura",
+  "nombre": "Elegir local · sin cobertura",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/"
+  },
+  "estado": {
+    "nombre": "sin-cobertura",
+    "reproducible": true,
+    "pasos": [
+      {
+        "accion": "url",
+        "consulta": "?estado=sin-cobertura"
+      }
+    ],
+    "nota": "Ningún local entrega en la dirección elegida."
+  },
+  "tamanos": [
+    "movil"
+  ],
+  "item": null,
+  "archivos": [
+    "app/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "otra-direccion",
+      "desde": {
+        "selector": "#sin-cobertura a",
+        "texto": "Usar otra dirección"
+      },
+      "hacia": "locales",
+      "tipo": "cambio-estado",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

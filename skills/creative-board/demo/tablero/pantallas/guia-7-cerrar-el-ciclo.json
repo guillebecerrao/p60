@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "guia-7-cerrar-el-ciclo",
+  "nombre": "7 · Cerrar el ciclo",
+  "flujo": "empieza-aqui",
+  "origen": {
+    "de": "contexto",
+    "tipo": "prototipo",
+    "valor": "guia/7-cerrar-el-ciclo.html"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "guia"
+  ],
+  "item": null,
+  "archivos": [
+    "guia/7-cerrar-el-ciclo.html",
+    "guia/guia.css"
+  ],
+  "conexiones": [
+    {
+      "id": "siguiente",
+      "desde": {
+        "selector": "a.siguiente",
+        "texto": "Sigue: paso 8"
+      },
+      "hacia": "guia-8-ordenar",
+      "tipo": "navegacion",
+      "nota": null
+    }
+  ],
+  "retirada": null
+}

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creative Board</title>
+<link rel="stylesheet" href="/visor/lienzo.css">
+<link rel="stylesheet" href="/visor/comentarios.css">
+<link rel="stylesheet" href="/visor/carriles.css">
+</head>
+<body>
+<header id="barra">
+  <strong id="titulo">Creative Board</strong>
+  <div id="chips">
+    <span class="chip" id="chip-app" title="Servidor de desarrollo de la rama principal">app: —</span>
+    <span class="chip" id="chip-commit" title="Commit actual de la rama principal"></span>
+    <span class="chip" id="chip-vivo" title="Conexión con el visor">● conectado</span>
+  </div>
+  <span class="espacio"></span>
+  <button id="btn-errores" class="chip aviso" hidden></button>
+</header>
+
+<main id="escenario" tabindex="0" aria-label="Lienzo de pantallas">
+  <div id="mundo">
+    <svg id="conexiones" width="1" height="1" aria-hidden="true">
+      <defs>
+        <!-- Llegada: una punta distinta por tipo (llena, hueca, llena con barra). Salida: un punto. -->
+        <marker id="flecha-navegacion" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7aa2ff"/></marker>
+        <marker id="flecha-cambio-estado" viewBox="0 0 10 10" refX="9.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto"><path d="M1,1 L9,5 L1,9 z" fill="#131317" stroke="#ffb020" stroke-width="1.5" stroke-linejoin="round"/></marker>
+        <marker id="flecha-error" viewBox="-5 0 15 10" refX="9.5" refY="5" markerWidth="9" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ff6b6b"/><path d="M-3.5,0 L-3.5,10" stroke="#ff6b6b" stroke-width="1.8"/></marker>
+        <marker id="origen-navegacion" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4.5" markerHeight="4.5"><circle cx="5" cy="5" r="4" fill="#7aa2ff"/></marker>
+        <marker id="origen-cambio-estado" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4.5" markerHeight="4.5"><circle cx="5" cy="5" r="3.2" fill="#131317" stroke="#ffb020" stroke-width="1.6"/></marker>
+        <marker id="origen-error" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="4.5" markerHeight="4.5"><circle cx="5" cy="5" r="4" fill="#ff6b6b"/></marker>
+      </defs>
+      <g id="capa-lineas"></g>
+    </svg>
+    <div id="capa-bandas"></div>
+    <div id="capa-tarjetas"></div>
+    <div id="capa-etiquetas"></div>
+  </div>
+
+  <div id="avisos">
+    <div id="pista" hidden>
+      <span><b>Arrastra una pantalla para moverla.</b> Con dos dedos te desplazas por el lienzo y con la pinza acercas.</span>
+      <button id="pista-cerrar">Entendido</button>
+    </div>
+    <div id="aviso" role="status" hidden></div>
+  </div>
+
+  <div id="vacio" hidden>
+    <h2>El mapa está vacío</h2>
+    <p>Agrega la primera pantalla como un archivo <code>creative-board/pantallas/&lt;id&gt;.json</code>
+       (formato en <code>references/contrato.md</code> §4). Aparecerá aquí sin recargar.</p>
+  </div>
+
+  <aside id="panel-errores" hidden></aside>
+
+  <footer id="leyenda">
+    <span class="navegacion"><i class="trazo navegacion"></i><i class="signo"></i>navegación</span>
+    <span class="cambio-estado"><i class="trazo cambio-estado"></i><i class="signo"></i>cambio de estado</span>
+    <span class="error"><i class="trazo error"></i><i class="signo"></i>error</span>
+    <span title="Cada conexión sale de una pantalla con un punto y llega a otra con una flecha">● sale, ▲ llega</span>
+    <i class="sep"></i>
+    <span><i class="muestra prototipo"></i>prototipo</span>
+    <span><i class="muestra inerte"></i>sin pantalla viva</span>
+    <span hidden class="ayuda" title="Dos dedos o la rueda mueven la vista; la pinza o Ctrl/⌘ + rueda acercan. Arrastrar una pantalla la mueve; arrastrar el lienzo vacío, o con la barra espaciadora, mueve la vista. V: seleccionar y mover pantallas. H: mano. Las pantallas encendidas se usan directamente.">Dos dedos mueven la vista y la pinza acerca. Arrastra una pantalla por su cabecera para moverla; las pantallas encendidas se usan directo.</span>
+  </footer>
+
+  <!-- Barra de herramientas flotante: los modos del tablero, con el activo siempre a la vista (lienzo.js los registra). -->
+  <nav id="herramientas" role="toolbar" aria-label="Herramientas del tablero">
+    <div id="herramientas-modos"></div>
+    <div id="herramientas-extra"></div>
+    <i class="sep" aria-hidden="true"></i>
+    <button id="btn-atajos" class="herr" aria-label="Gestos y atajos (tecla ?)" aria-expanded="false" aria-controls="atajos">
+      <b aria-hidden="true">?</b><span class="tip" aria-hidden="true"><b>Gestos y atajos</b><kbd>?</kbd></span>
+    </button>
+  </nav>
+  <aside id="atajos" hidden aria-label="Gestos y atajos">
+    <h3>Moverse</h3>
+    <dl>
+      <dt>Dos dedos o rueda</dt><dd>mueven la vista</dd>
+      <dt>Pinza o Ctrl/⌘ + rueda</dt><dd>acercan hacia el cursor</dd>
+      <dt><kbd>Espacio</kbd> + arrastrar</dt><dd>mueve la vista desde cualquier modo, también sobre una pantalla</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd></dt><dd>acercar, alejar, ver todo</dd>
+    </dl>
+    <h3>Pantallas</h3>
+    <dl>
+      <dt>Arrastrar la cabecera de una pantalla</dt><dd>la mueve (con Seleccionar)</dd>
+      <dt>Doble clic</dt><dd>la usas como en la app; <kbd>Esc</kbd> la suelta</dd>
+    </dl>
+    <h3 id="atajos-teclas-t">Modos</h3>
+    <dl id="atajos-teclas"></dl>
+  </aside>
+  <div id="zoom" role="group" aria-label="Zoom">
+    <button id="btn-menos" title="Alejar (−)">−</button>
+    <button id="btn-zoom" title="Zoom actual; clic para volver a 100 %">100 %</button>
+    <button id="btn-mas" title="Acercar (+)">+</button>
+    <i class="sep" aria-hidden="true"></i>
+    <button id="btn-ajustar" title="Ver todo (0)">Ver todo</button>
+  </div>
+</main>
+<script src="/visor/disparador.js"></script>
+<script src="/visor/scrollpareja.js"></script>
+<script src="/visor/numeracion.js"></script>
+<script src="/visor/lienzo.js"></script>
+<script src="/visor/comentarios.js"></script>
+<script src="/visor/carriles.js"></script>
+</body>
+</html>

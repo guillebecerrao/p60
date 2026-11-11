@@ -37,6 +37,7 @@ p60/
 ├── experimentacion/                # ── Sub-process 6 ── launch and read experiments (designed in Handoff; Build = 5, in code)
 │   └── pipeline.md
 │
+├── creative-board/                 # screens and comments board (Creative Board); free zone
 ├── bitacora/                       # memory: agentic + human (searchable)
 ├── presentaciones/                 # executive HTML for stakeholders
 └── _historia/ · legacy/            # backup (do NOT read by default)

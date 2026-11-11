@@ -72,6 +72,22 @@ revisado: AAAA-MM-DD   # última vez que se contrastó con cómo se trabaja de v
 - **Calendario que manda:** fechas externas que ordenan prioridades.
 - **Commits en el context repo (ciclo completo):** quién commitea lo que el orquestador escribe al cerrar un lote.
 
+## Creative Board
+
+<!-- Opcional. Si no existe, orquestar-pb lo ofrece una vez (references/creative-board.md §1). Formato: creative-board/references/contrato.md §9. -->
+
+- **Activado:** sí | no (AAAA-MM-DD, motivo)
+- **Origen:** `app` <!-- con repo de contexto separado: el id de esta app en origenes.json -->
+- **Levantar la app:** `comando con {puerto}, escuchando en 127.0.0.1`
+- **Carpeta de la app:** `.`
+- **Listar rutas:** `comando que imprime una ruta por línea, empezando con /`
+- **Puerto:** <!-- opcional: puerto fijo de la base si otra app la llama por uno conocido -->
+- **Espera de arranque:** 60
+- **Tope de servidores:** 3
+- **Analítica a bloquear:** por defecto
+
+<!-- Una app más en el mismo repo: otra sección `## Creative Board: <id>` con las mismas claves menos Activado, Origen y Tope. -->
+
 ## Dónde queda cada cosa
 
 - **Punto de retorno:** `backlog/RETORNO.md`

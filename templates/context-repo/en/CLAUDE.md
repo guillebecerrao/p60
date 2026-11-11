@@ -41,6 +41,7 @@ The **product operating system** of [PRODUCTO]: discovery, specs, evidence and d
 | An assumption and its test | `p60/validate/oportunidades/[opp]/[idea]/` (map + PRD-brief) | `p60/handoff-delivery/` (only validated work arrives there) |
 | A development spec | `p60/handoff-delivery/epicas/[epic]/features/[feature]/` | `p60/validate/` (that's brief level) |
 | Build operational state (backlog, batches, delivery reviews) | `backlog/` at the root of the code repo (managed by `orquestar-pb`) | `p60/` (only context lives here) |
+| The screens board and its comments (Creative Board) | `p60/creative-board/` (free zone; written by Creative Board, not edited by hand except `origenes.json` and `mapa.json`) | the phase folders: it is the conversation about screens, not their specification |
 | Something you don't know where to file | `p60/contexto/evidencia/_inbox/` — resolved when processed | a newly invented folder |
 
 ## Local rules

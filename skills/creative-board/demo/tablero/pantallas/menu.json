@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "menu",
+  "nombre": "Menú del local",
+  "flujo": "armar-el-pedido",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/menu/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/menu/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "ver-plato",
+      "desde": {
+        "selector": "#plato-1 a",
+        "texto": "Ver plato"
+      },
+      "hacia": "plato",
+      "tipo": "navegacion",
+      "nota": null
+    },
+    {
+      "id": "ver-carrito",
+      "desde": {
+        "selector": "#ver-carrito",
+        "texto": "Ver carrito"
+      },
+      "hacia": "carrito",
+      "tipo": "navegacion",
+      "nota": null
+    },
+    {
+      "id": "fuera-de-horario",
+      "desde": null,
+      "hacia": "menu--local-cerrado",
+      "tipo": "cambio-estado",
+      "nota": "Fuera del horario del local."
+    }
+  ],
+  "retirada": null
+}

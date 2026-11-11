@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "pago",
+  "nombre": "Pago",
+  "flujo": "pagar-y-recibir",
+  "origen": {
+    "de": "web",
+    "tipo": "ruta",
+    "valor": "/pago/"
+  },
+  "estado": {
+    "nombre": "normal",
+    "reproducible": true,
+    "pasos": []
+  },
+  "tamanos": [
+    "movil",
+    "escritorio"
+  ],
+  "item": null,
+  "archivos": [
+    "app/pago/index.html"
+  ],
+  "conexiones": [
+    {
+      "id": "pagar",
+      "desde": {
+        "selector": "#pagar",
+        "texto": "Pagar"
+      },
+      "hacia": "confirmado",
+      "tipo": "navegacion",
+      "nota": null
+    },
+    {
+      "id": "banco-rechaza",
+      "desde": null,
+      "hacia": "pago--rechazado",
+      "tipo": "error",
+      "nota": "Si el banco rechaza el cobro."
+    }
+  ],
+  "retirada": null
+}
