@@ -513,6 +513,15 @@ class TestComentariosDelCarril(Escenario):
         self.assertEqual(cb_carriles.comentarios_del_carril(cs, dict(car, commits_rama=[])), ["propio"])   # sin git: solo el campo
         self.assertEqual(cb_carriles.comentarios_del_carril([dict(cs[0], origen="web")], car), [])
 
+    def test_visor_dibuja_el_pin_atendido_en_la_tarjeta_del_carril(self):
+        # BL-034: el pin sale de la misma lista de ids que el contador (`carriles[].comentarios`); sin copia de datos.
+        v = Path(cb.__file__).parent / "visor"
+        js, css = (v / "comentarios.js").read_text(), (v / "comentarios.css").read_text()
+        self.assertIn("function atendidoEn", js)
+        self.assertIn("x.comentarios || []", js)
+        self.assertIn("if (!(c && atendidoEn(c, ficha))) guardarVigencia(r)", js)   # lo visto en la rama no pisa la vigencia
+        self.assertIn(".cb-pin.atendido.aprox", css)
+
     def test_sin_base_no_hay_commits(self):
         self.assertEqual(cb_carriles.commits_de_rama(self.wts / "a", None), [])
 

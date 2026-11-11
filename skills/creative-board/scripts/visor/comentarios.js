@@ -91,6 +91,14 @@
     var k = a.pantalla + '@' + a.tamano;
     return S.tarjetas.has(k) ? k : null;
   }
+  // BL-034: un comentario que la rama atendió (contrato §8.2: `carriles[].comentarios`) también se dibuja sobre la pantalla
+  // equivalente de la tarjeta de ese carril. Es el mismo comentario, solo dibujado en dos lugares; no se duplica nada.
+  function atendidoEn(c, ficha) {
+    var k = ficha.carril;
+    if (!k || k.rol === 'integrada' || !c.ancla || c.ancla.pantalla !== ficha.p.id || c.ancla.tamano !== ficha.t || esDeFicha(c, ficha)) return false;
+    var lista = (S.estado && S.estado.carriles && S.estado.carriles.carriles) || [];
+    return lista.some(function (x) { return x.id === k.id && (x.origen || 'app') === (k.origen || 'app') && (x.comentarios || []).indexOf(c.id) >= 0; });
+  }
   function esDeFicha(c, ficha) { return c.ancla.pantalla === ficha.p.id && c.ancla.tamano === ficha.t && claveDeComentario(c) === ficha.key; }
 
   function fichaDe(pantalla, tamano) { return S.tarjetas.get(pantalla + '@' + tamano) || null; }
@@ -237,7 +245,11 @@
     abrirCompositor({ ancla: ancla, ficha: ficha, vista: m.vista, url: m.url });
   };
   CB.alMensaje['cb:ubicado'] = function (ficha, m) {
-    (m.resultados || []).forEach(function (r) { ficha.cbRes[r.id] = r; guardarVigencia(r); });
+    (m.resultados || []).forEach(function (r) {
+      ficha.cbRes[r.id] = r;
+      var c = porId(r.id);
+      if (!(c && atendidoEn(c, ficha))) guardarVigencia(r);       // lo que se ve en la rama no cambia la vigencia del comentario
+    });
     pintarPinesDe(ficha);
   };
   CB.alMensaje['cb:copia-lista'] = function (ficha, m) {
@@ -251,7 +263,7 @@
   function anclasDe(ficha) {
     return comentarios().filter(function (c) {
       var a = c.ancla;
-      return (esAbierto(c) || esperaAlBuilder(c)) && esDeFicha(c, ficha) &&
+      return (esAbierto(c) || esperaAlBuilder(c)) && (esDeFicha(c, ficha) || atendidoEn(c, ficha)) &&
              (a.tipo === 'elemento' || (a.tipo === 'region' && a.cerca));
     });
   }
@@ -329,13 +341,23 @@
     var arriba = 0, abajo = 0, perdidos = 0;
     comentarios().forEach(function (c) {
       var a = c.ancla;
-      if (!esDeFicha(c, ficha) || (a.tipo !== 'elemento' && a.tipo !== 'region') || esCerrado(c)) return;
+      var atendido = atendidoEn(c, ficha);
+      if (!(esDeFicha(c, ficha) && !esCerrado(c)) && !atendido) return;
+      if (a.tipo !== 'elemento' && a.tipo !== 'region') return;
       var res = ficha.cbRes && ficha.cbRes[c.id];
       var marca = res ? res.marca : c.vigencia.marca;
-      var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
-        title: 'CB-' + numero(c) + ' · ' + NOMBRE_ESTADO[c.estado] + ' — ' + recorta(c.texto, 90),
-        onclick: function (e) { e.stopPropagation(); abrirDetalle(c.id); } });
-      if (marca === 'ancla-perdida') {                  // sube al nivel de la pantalla: pila en la esquina
+      var aprox = false;
+      if (atendido) {                                    // en la rama el elemento puede no estar: se queda en la posición guardada, marcada como aproximada
+        aprox = !res || res.marca === 'ancla-perdida' || !res.caja || a.tipo !== 'elemento';
+        if (res && res.marca === 'ancla-perdida') res = null;
+        marca = (res && res.marca) || 'vigente';
+      }
+      var extra = atendido ? ' atendido' + (aprox ? ' aprox' : '') : '';
+      var pin = h('button', { clase: 'cb-pin ' + claseDe(c, marca) + extra + (C.abierto === c.id && C.vista === 'detalle' ? ' sel' : ''), texto: numero(c),
+        title: (atendido ? 'Atendido en esta rama' + (aprox ? ' (posición aproximada: el elemento no se encontró aquí)' : '') + ' · ' : '') +
+               'CB-' + numero(c) + ' · ' + NOMBRE_ESTADO[c.estado] + ' — ' + recorta(c.texto, 90),
+        onclick: function (e) { e.stopPropagation(); if (atendido && CB.abrirComentario) CB.abrirComentario(c); else abrirDetalle(c.id); } });
+      if (marca === 'ancla-perdida' && !atendido) {                  // sube al nivel de la pantalla: pila en la esquina
         pin.style.left = (w - 18 - perdidos * 28) + 'px'; pin.style.top = '18px';
         perdidos++; capa.appendChild(pin); return;
       }
@@ -345,7 +367,7 @@
       if (y + caja.alto < 0) { arriba++; return; }
       if (y > alto) { abajo++; return; }
       if (x + caja.ancho < 0 || x > w) return;
-      var rect = h('div', { clase: 'cb-caja ' + claseDe(c, marca) });
+      var rect = h('div', { clase: 'cb-caja ' + claseDe(c, marca) + extra });
       rect.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + caja.ancho + 'px;height:' + caja.alto + 'px';
       capa.appendChild(rect);
       pin.style.left = Math.max(0, x) + 'px'; pin.style.top = Math.max(0, y) + 'px';

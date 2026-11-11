@@ -115,3 +115,10 @@ textarea { resize: vertical; }
 .cb-entrega { padding: 0 7px; border-radius: 999px; font-size: 11px; border: 1px solid var(--linea); color: var(--suave); }
 .cb-entrega.sin-entregar { color: var(--aviso); border-color: var(--aviso); }
 .cb-entrega.entregada { color: var(--ok); border-color: var(--ok); }
+
+/* BL-034: comentario atendido por la rama, dibujado también sobre la pantalla del carril */
+.cb-pin.atendido { box-shadow: 0 0 0 2px var(--ok, #4ade80); }
+.cb-pin.atendido::after { content: '✓'; position: absolute; right: -9px; top: -9px; width: 14px; height: 14px; border-radius: 50%; background: #fff; color: #05260f; font-size: 10px; line-height: 14px; text-align: center; }
+.cb-pin.atendido.aprox { opacity: .7; border-style: dashed; }
+.cb-caja.atendido { border-style: dotted; }
+.cb-caja.atendido.aprox { display: none; }
