@@ -103,6 +103,10 @@
   function atendidoEn(c, ficha) {
     var k = ficha.carril;
     if (!k || k.rol === 'integrada' || !c.ancla || c.ancla.pantalla !== ficha.p.id || c.ancla.tamano !== ficha.t || esDeFicha(c, ficha)) return false;
+    return enCarril(c, k);
+  }
+  // ¿El comentario es de ese carril? (regla de BL-030, calculada por el servidor en carriles[].comentarios)
+  function enCarril(c, k) {
     var lista = (S.estado && S.estado.carriles && S.estado.carriles.carriles) || [];
     return lista.some(function (x) { return x.id === k.id && (x.origen || 'app') === (k.origen || 'app') && (x.comentarios || []).indexOf(c.id) >= 0; });
   }
@@ -517,7 +521,15 @@
     return h('span', { clase: 'cb-vig v-' + m, texto: t });
   }
 
-  function delaFicha(c, ficha) { return (esDeFicha(c, ficha) && !esCerrado(c)) || atendidoEn(c, ficha); }
+  // En la tarjeta de un carril se cuentan todos los comentarios de esa rama, también los ya verificados: es lo que se
+  // revisa ahí. En el resto, solo los abiertos, como siempre.
+  function delaFicha(c, ficha) {
+    if (esDeFicha(c, ficha)) {
+      var k = ficha.carril;
+      return !esCerrado(c) || !!(k && k.rol !== 'integrada' && enCarril(c, k));
+    }
+    return atendidoEn(c, ficha);
+  }
   function comentarPantalla(ficha) {
     setModo(false);
     abrirCompositor({ ancla: { tipo: 'pantalla', pantalla: ficha.p.id, tamano: ficha.t }, ficha: ficha });
